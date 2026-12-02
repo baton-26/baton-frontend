@@ -1,0 +1,265 @@
+/* Keep the footer below the page, including its sidebar and any in-flow actions. */
+.baton-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.baton-route-content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.baton-route-content
+  > :is(.svc-app, .auth-prototype, .guide-prototype, .svc-auth-page) {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+.baton-route-content .svc-app > .svc-sidebar,
+.baton-route-content .auth-layout {
+  min-height: 0;
+}
+
+.site-footer.business-footer {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  background: #f6f8fb;
+  color: #344158;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.business-footer .bf-wrap {
+  width: min(1120px, calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.bf-nav-band {
+  background: #fff;
+  border-bottom: 1px solid #e3e8f0;
+}
+
+.bf-nav,
+.bf-nav-group,
+.bf-bottom,
+.bf-contact {
+  display: flex;
+  align-items: center;
+}
+
+.bf-nav {
+  min-height: 50px;
+  justify-content: space-between;
+  column-gap: 20px;
+}
+
+.bf-nav-group {
+  gap: 20px;
+}
+
+.bf-nav a,
+.bf-contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #4f5e76;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.bf-nav .bf-privacy {
+  color: #303d53;
+  font-weight: 600;
+}
+
+.business-footer a:hover {
+  color: #3554c5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.business-footer a:focus-visible {
+  outline: 2px solid #3e60da;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.bf-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.9fr) minmax(0, 2.1fr);
+  gap: 40px;
+  padding-block: 26px 24px;
+}
+
+.bf-brand .brand {
+  font-size: 20px;
+}
+
+.bf-brand .brand-mark {
+  width: 24px;
+  height: 24px;
+  mix-blend-mode: multiply;
+}
+
+.bf-brand p {
+  margin: 6px 0 0;
+  color: #5a6880;
+  font-size: 12px;
+}
+
+.bf-business h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #303d53;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 20px;
+}
+
+.bf-business h2 small {
+  color: #66748a;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.bf-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: 24px;
+}
+
+.bf-fields {
+  display: grid;
+  align-content: start;
+  row-gap: 5px;
+  margin: 0;
+}
+
+.bf-field {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 9px;
+  line-height: 19px;
+}
+
+.bf-fields + .bf-fields .bf-field {
+  grid-template-columns: 152px minmax(0, 1fr);
+}
+
+.bf-field dt {
+  color: #5a6880;
+}
+
+.bf-field dd {
+  margin: 0;
+  color: #344158;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.bf-bottom {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px solid #dfe5ee;
+  color: #606d82;
+}
+
+.bf-copyright {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.bf-copyright span {
+  white-space: nowrap;
+}
+
+.bf-contact {
+  flex: none;
+  gap: 8px;
+}
+.bf-contact > span {
+  color: #8491a6;
+}
+
+.bf-contact .bf-phone {
+  color: #606d82;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 850px) {
+  .bf-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .bf-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .bf-brand p {
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .business-footer .bf-wrap {
+    width: calc(100% - 40px);
+  }
+
+  .bf-nav {
+    flex-wrap: wrap;
+    min-height: 46px;
+    gap: 0 14px;
+  }
+  .bf-nav-group {
+    gap: 12px;
+  }
+  .bf-nav a,
+  .bf-contact a {
+    min-height: 44px;
+  }
+
+  .bf-body {
+    gap: 18px;
+    padding-block: 20px;
+  }
+  .bf-brand {
+    gap: 10px;
+  }
+  .bf-brand p {
+    font-size: 11px;
+  }
+
+  .bf-business h2 {
+    margin-bottom: 8px;
+  }
+  .bf-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .bf-fields .bf-field,
+  .bf-fields + .bf-fields .bf-field {
+    grid-template-columns: 152px minmax(0, 1fr);
+  }
+
+  .bf-contact {
+    gap: 7px;
+  }
+}
