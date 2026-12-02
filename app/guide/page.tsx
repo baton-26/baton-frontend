@@ -1,0 +1,19 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import { GuidePrototype } from "@/components/guide-prototype";
+import { previewOptions } from "@/app/_preview";
+
+/** 역할별 이용 안내 화면을 표시한다. */
+async function Screen({ searchParams }: PageProps<"/guide">) {
+  const { role } = await previewOptions(searchParams, "owner");
+  return <GuidePrototype initialRole={role} />;
+}
+
+/** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
+export default function Page(props: PageProps<"/guide">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Screen {...props} />
+    </Suspense>
+  );
+}

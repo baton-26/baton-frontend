@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import { PublicHeader, Status, PageHeading } from "./layout";
+
+/** Open the specific policy requested by the visitor's footer link. */
+export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
+  const initialTab =
+    initial === "terms" ? "서비스 이용약관" : "개인정보 처리방침";
+  const [tab, setTab] = useState(initialTab);
+  return (
+    <>
+      <PublicHeader />
+      <main className="svc-legal-page">
+        <PageHeading
+          eyebrow="바톤 정책 안내 · 검토용 예시"
+          title="약관과 개인정보 안내"
+          description="아래 문구와 정책은 프로토타입 검토를 위한 예시이며, 실제 시행 전 법률 검토와 확정이 필요합니다."
+        />
+        <div className="svc-legal-tabs">
+          {["서비스 이용약관", "개인정보 처리방침", "문의"].map((t) => (
+            <button
+              className={tab === t ? "active" : ""}
+              onClick={() => setTab(t)}
+              key={t}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        {tab === "개인정보 처리방침" ? (
+          <div className="svc-legal-layout">
+            <nav>
+              <b>이 문서의 내용</b>
+              {[
+                "수집 항목 및 목적",
+                "정보 공개 대상과 시점",
+                "보유 및 파기",
+                "이용자 권리",
+                "문의처",
+              ].map((x, i) => (
+                <a href={`#legal-${i}`} key={x}>
+                  {x}
+                </a>
+              ))}
+            </nav>
+            <article className="svc-panel svc-legal-body">
+              <div className="svc-policy-meta">
+                <Status tone="amber">검토용 예시</Status>
+                <span>버전 0.1</span>
+                <span>예시 시행일 2026.12.01</span>
+              </div>
+              <h2>{tab}</h2>
+              <p>
+                바톤은 학원과 강사가 필요한 조건을 확인하고, 상호 동의에 따라
+                면접과 채용을 진행할 수 있도록 돕는 비공개 매칭 서비스입니다. 본
+                문서는 화면 디자인을 위한 예시이며 정식 정책이 아닙니다.
+              </p>
+              <h3 id="legal-0">수집 항목 및 목적</h3>
+              <div className="svc-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>구분</th>
+                      <th>수집 항목 예시</th>
+                      <th>이용 목적</th>
+                      <th>보유 시점</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>계정</td>
+                      <td>이메일, 비밀번호 해시, 역할</td>
+                      <td>가입·로그인·계정 관리</td>
+                      <td>회원 탈퇴 시까지</td>
+                    </tr>
+                    <tr>
+                      <td>학원</td>
+                      <td>학원명, 주소, 담당자 연락처, 인증 서류</td>
+                      <td>학원 운영 권한 검수 및 구인 등록</td>
+                      <td>인증 및 분쟁 처리 기간</td>
+                    </tr>
+                    <tr>
+                      <td>강사</td>
+                      <td>경력, 과목, 희망 지역·일정·급여</td>
+                      <td>익명 조건 매칭 및 제안 처리</td>
+                      <td>회원 탈퇴 또는 삭제 요청까지</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3 id="legal-1">정보 공개 대상과 시점</h3>
+              <p>
+                면접 일정이 양측 확정되고 학원과 강사가 각각 공개에 동의한
+                이후에만, 상대방에게 이름·연락처·상세 장소 등 필요한 정보를
+                공개하는 것을 원칙으로 합니다. 동의 전 화면에는 강사 이름, 실제
+                학원명, 상세 주소, 전화번호가 표시되지 않습니다.
+              </p>
+              <h3 id="legal-2">보유 및 파기</h3>
+              <p>
+                목적 달성 또는 탈퇴 요청 시 관련 법령의 보관 의무를 확인한 뒤
+                지체 없이 파기하는 것을 기준으로 합니다. 실제 보유 기간은 법률
+                검토 후 확정해야 합니다.
+              </p>
+              <h3 id="legal-3">이용자 권리</h3>
+              <p>
+                이용자는 개인정보 열람, 정정, 삭제, 처리 정지를 요청할 수
+                있습니다. 서비스 운영자는 본인 확인 후 관련 절차를 안내합니다.
+              </p>
+              <h3 id="legal-4">문의처</h3>
+              <p>
+                개인정보 관련 문의는{" "}
+                <a href="mailto:help@baton.example">help@baton.example</a>로
+                보내 주세요. (예시 주소)
+              </p>
+            </article>
+          </div>
+        ) : (
+          <section className="svc-panel svc-legal-body">
+            <h2>{tab}</h2>
+            {tab === "서비스 이용약관" ? (
+              <p>서비스 이용약관은 준비 중입니다.</p>
+            ) : (
+              <p>
+                <a href="mailto:help@baton.example">이메일로 문의하기</a>
+              </p>
+            )}
+          </section>
+        )}
+      </main>
+    </>
+  );
+}

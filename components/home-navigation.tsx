@@ -1,0 +1,194 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  Bell,
+  ChevronDown,
+  House,
+  LogOut,
+  Menu,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
+import { memberLinks, type MemberRole } from "./member-home";
+import { readPreviewRole, storePreviewRole } from "./member-preview";
+import { BatonBrand } from "./site-footer";
+
+/** Expose account destinations in a keyboard-accessible disclosure, including local preview logout. */
+function MemberHeaderActions({ role }: { role: MemberRole }) {
+  const router = useRouter();
+  const member = memberLinks(role);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    /** 계정 메뉴 밖을 누르면 메뉴를 닫는다. */
+    function outside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    /** Escape를 누르면 계정 메뉴를 닫고 버튼으로 돌아간다. */
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  /** Remove only the local preview session; no real authentication token is used by this prototype. */
+  function logout() {
+    storePreviewRole(null);
+    setOpen(false);
+    router.replace("/");
+  }
+
+  return (
+    <div className="member-header-actions">
+      <Link className="member-home-shortcut" href={member.home}>
+        내 홈 <ArrowRight size={14} />
+      </Link>
+      <Link
+        className="member-notification"
+        href={`/notifications?role=${role}`}
+        aria-label="알림 · 읽지 않은 알림 있음"
+      >
+        <Bell size={19} />
+        <span />
+      </Link>
+      <div
+        className="member-account"
+        ref={root}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node))
+            setOpen(false);
+        }}
+      >
+        <button
+          type="button"
+          className="member-account-trigger"
+          ref={trigger}
+          aria-label={`${member.name} 계정 메뉴`}
+          aria-expanded={open}
+          aria-controls="member-account-panel"
+          onClick={() => setOpen(!open)}
+        >
+          <span className="member-avatar">{member.owner ? "한" : "이"}</span>
+          <span className="member-account-name">
+            {member.name}
+            <small>{member.roleName}</small>
+          </span>
+          <ChevronDown size={15} />
+        </button>
+        {open && (
+          <div id="member-account-panel" className="member-account-panel">
+            <div className="member-account-intro">
+              <b>{member.greeting}</b>
+              <span>{member.roleName}으로 이용 중</span>
+            </div>
+            <Link href={member.home}>
+              <House size={16} /> 내 홈
+            </Link>
+            <Link href={member.profile}>
+              <Users size={16} /> {member.profileLabel}
+            </Link>
+            <Link href={`/account?role=${role}`}>
+              <Settings size={16} /> 내 계정
+            </Link>
+            <button type="button" onClick={logout}>
+              <LogOut size={16} /> 로그아웃
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Keep public navigation available while showing role-specific account actions after login. */
+export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (memberRole) {
+      storePreviewRole(memberRole);
+      return;
+    }
+    const savedRole = readPreviewRole();
+    if (savedRole)
+      router.replace(`/?state=logged-in&role=${savedRole}`, { scroll: false });
+  }, [memberRole, router]);
+  return (
+    <header
+      className="site-header"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          event.currentTarget
+            .querySelector<HTMLButtonElement>(".menu-toggle")
+            ?.focus();
+        }
+      }}
+    >
+      <div className="header-inner">
+        <BatonBrand href="#top" />
+        <nav
+          className={open ? "main-nav is-open" : "main-nav"}
+          id="home-navigation"
+          aria-label="주요 메뉴"
+          onClick={() => setOpen(false)}
+        >
+          <a href="#how">이용 방법</a>
+          <a href="#academy">학원 원장님</a>
+          <a href="#teacher">강사님</a>
+          <a href="#trust">안전한 연결</a>
+          {memberRole && (
+            <Link
+              className="member-mobile-links"
+              href={memberLinks(memberRole).home}
+            >
+              내 홈으로 이동 <ArrowRight size={15} />
+            </Link>
+          )}
+        </nav>
+        {memberRole ? (
+          <MemberHeaderActions role={memberRole} />
+        ) : (
+          <div className="header-actions">
+            <Link className="login-link" href="/auth">
+              로그인
+            </Link>
+            <Link
+              className="button button-small button-primary"
+              href="/auth?mode=signup"
+            >
+              바톤 시작하기 <ArrowRight size={16} />
+            </Link>
+          </div>
+        )}
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label={open ? "메뉴 닫기" : "메뉴 열기"}
+          aria-expanded={open}
+          aria-controls="home-navigation"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+      </div>
+    </header>
+  );
+}
