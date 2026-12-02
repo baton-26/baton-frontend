@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 import "@/components/baton-prototype.css";
-import "@/components/instructor-prototype.css";
-import "@/components/condition-forms.css";
 import "@/components/member-home.css";
 import "@/components/prototype-refinements.css";
 import "@/components/footer-contact.css";

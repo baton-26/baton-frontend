@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
-import { LegalPage } from "@/components/owner-pages";
+import { LegalPage } from "@/components/owner/legal";
 import { previewOptions } from "@/app/_preview";
 
 /** 약관과 개인정보 안내 화면을 표시한다. */
