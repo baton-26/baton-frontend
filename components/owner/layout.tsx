@@ -1,4 +1,13 @@
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  ChevronDown,
+  CircleHelp,
+  ClipboardCheck,
+  House,
+  Settings,
+} from "lucide-react";
+import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -53,6 +62,12 @@ const Brand = () => (
     <b>바톤</b>
   </Link>
 );
+const ownerNav = [
+  { name: "홈 · 내 구인", href: "/owner", icon: House },
+  { name: "제안함", href: "/proposals?role=owner", icon: ClipboardCheck },
+  { name: "학원 정보", href: "/owner/academy", icon: House },
+  { name: "내 계정", href: "/account?role=owner", icon: Settings },
+];
 /** 정책 페이지에서 안내와 가입 화면으로 이동하는 메뉴를 제공한다. */
 export function PublicHeader() {
   return (
@@ -71,6 +86,93 @@ export function PublicHeader() {
         </div>
       </div>
     </header>
+  );
+}
+/** 원장 메뉴에서 현재 위치를 표시한다. */
+function Sidebar({ path }: { path: string }) {
+  const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
+  return (
+    <aside className="svc-sidebar">
+      <Brand />
+      <div className="svc-side-label">원장님 메뉴</div>
+      <nav aria-label="원장 메뉴">
+        {ownerNav.map(({ name, href, icon: Icon }) => (
+          <ServiceLink
+            key={href}
+            href={href}
+            aria-current={href === activePath ? "page" : undefined}
+            className={href === activePath ? "is-active" : ""}
+          >
+            <Icon size={18} />
+            {name}
+          </ServiceLink>
+        ))}
+      </nav>
+      <div className="svc-side-help">
+        <CircleHelp size={18} />
+        <b>도움이 필요하신가요?</b>
+        <small>바톤 이용 방법과 자주 묻는 질문</small>
+        <ServiceLink href="/guide?role=owner">
+          이용 안내 보기 <ArrowRight size={14} />
+        </ServiceLink>
+      </div>
+      <div className="svc-side-user">
+        <span className="svc-avatar">한</span>
+        <span>
+          <b>한길학원</b>
+          <small>원장 계정</small>
+        </span>
+        <ChevronDown size={16} />
+      </div>
+    </aside>
+  );
+}
+/** 데스크톱 사이드바와 모바일 메뉴를 감싸는 원장 영역 레이아웃이다. */
+export function AppFrame({
+  children,
+  path,
+}: {
+  children: React.ReactNode;
+  path: string;
+}) {
+  const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
+  const current =
+    ownerNav.find((item) => item.href === activePath)?.name ?? "홈 · 내 구인";
+  return (
+    <div className="svc-app">
+      <Sidebar path={path} />
+      <div className="svc-main">
+        <header className="svc-topbar">
+          <MobileMenuDrawer
+            items={ownerNav.map(({ name, href, icon }) => ({
+              label: name,
+              href,
+              icon,
+            }))}
+            current={current}
+            title="원장 메뉴"
+          />
+          <div className="svc-crumb">
+            <span>원장 서비스</span>
+            <span>/</span>
+            <b>한길학원</b>
+          </div>
+          <div>
+            <ServiceLink
+              href="/notifications?role=owner"
+              className="svc-icon-btn"
+              aria-label="알림"
+            >
+              <Bell size={19} />
+              <i />
+            </ServiceLink>
+            <span className="svc-top-user">한길학원 원장님</span>
+            <span className="svc-avatar small">한</span>
+          </div>
+        </header>
+        <main className="svc-content">{children}</main>
+      </div>
+    </div>
   );
 }
 /** 화면 제목 위에 현재 업무를 표시한다. */
