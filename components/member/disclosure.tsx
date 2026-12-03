@@ -4,8 +4,8 @@ import { ConfirmationDialog } from "./confirmation-dialog";
 import {
   defaultSlots,
   slotLabels,
-  useMatchPreviews,
-  updateMatchPreview,
+  useDisclosurePreview,
+  saveDisclosureConsent,
 } from "./match-preview";
 
 import type { MatchScreenProps } from "./sample-matches";
@@ -26,33 +26,37 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
   const [notice, setNotice] = useState(false);
   const router = useRouter();
   const [copyFeedback, setCopyFeedback] = useState("");
-  const progress = useMatchPreviews()[match.id] ?? {};
-  const consentStatus = progress.disclosure?.[role];
+  const [failedAction, setFailedAction] = useState<
+    "consented" | "withdrawn" | null
+  >(null);
+  const progress = useDisclosurePreview(match.id);
+  const owner = role === "owner";
+  const otherName = owner ? "강사" : "학원";
+  const mine = progress?.disclosure[role];
+  const theirs = progress?.disclosure[owner ? "instructor" : "owner"];
+  const withdrawn = mine === "withdrawn" || theirs === "withdrawn";
+  // 최초 S06 시안은 양측 동의 예시다. 실제로 저장된 철회는 어떤 예시 주소보다 우선한다.
   const unlocked =
-    state === "unlocked" ||
-    (state !== "locked" && consentStatus === "consented");
-  const slot =
-    (progress.slots ?? defaultSlots).find(
-      (slot) => slot.id === progress.selection,
-    ) ?? defaultSlots[1];
-  const labels = slotLabels(slot);
-  /** 이번 역할과 매칭에서만 동의 여부를 변경한다. */
+    !withdrawn &&
+    state !== "locked" &&
+    (mine === "consented" || state === "unlocked");
+  const waiting = mine === "consented" && theirs === "withdrawn";
+
+  /** 현재 당사자의 의사만 기록하고 대표 URL에서 저장 결과를 다시 표시한다. */
   function changeConsent(approved: boolean) {
-    updateMatchPreview(match.id, {
-      disclosure: {
-        ...progress.disclosure,
-        [role]: approved ? "consented" : "withdrawn",
-      },
-    });
+    const value = approved ? "consented" : "withdrawn";
+    try {
+      saveDisclosureConsent(match.id, role, value);
+    } catch {
+      setFailedAction(value);
+      setNotice(false);
+      return;
+    }
+    setFailedAction(null);
     setNotice(false);
     setConsent(false);
-    router.replace(
-      roleUrl(
-        match.path + "/disclosure",
-        role,
-        approved ? "&state=unlocked" : "&state=locked",
-      ),
-    );
+    setCopyFeedback("");
+    router.replace(roleUrl(match.path + "/disclosure", role));
   }
   /** 복사 가능 여부에 따라 접근 가능한 상태 메시지를 표시한다. */
   async function copyPhone(phone: string) {
@@ -63,7 +67,44 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
       setCopyFeedback("복사할 수 없어요. 표시된 번호를 직접 선택해 주세요.");
     }
   }
-  const owner = role === "owner";
+  if (!progress || failedAction)
+    return (
+      <>
+        <Heading
+          eyebrow={match.subject + " · 정보 공개 동의"}
+          title="면접 정보 공개"
+          description="이 브라우저에서 동의 상태를 확인한 후 면접 정보를 표시합니다."
+        />
+        <section className="svc-panel" role="status">
+          <LockKeyhole size={18} />{" "}
+          {failedAction
+            ? "변경을 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요."
+            : "동의 상태를 확인할 때까지 연락처와 면접 장소를 숨깁니다."}
+          {failedAction && (
+            <Action
+              variant="outline"
+              onClick={() => changeConsent(failedAction === "consented")}
+            >
+              저장 다시 시도
+            </Action>
+          )}
+        </section>
+      </>
+    );
+  const slot =
+    (progress.slots ?? defaultSlots).find(
+      (slot) => slot.id === progress.selection,
+    ) ?? defaultSlots[1];
+  const labels = slotLabels(slot);
+  const withdrawalDialog = notice && (
+    <ConfirmationDialog
+      title="동의 철회를 요청할까요?"
+      onConfirm={() => changeConsent(false)}
+      onClose={() => setNotice(false)}
+    >
+      <p>철회를 확인하면 이 매칭의 연락처와 장소를 다시 숨깁니다.</p>
+    </ConfirmationDialog>
+  );
   if (unlocked)
     return (
       <>
@@ -184,15 +225,7 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
         <p className="svc-save-feedback" role="status">
           {copyFeedback}
         </p>
-        {notice && (
-          <ConfirmationDialog
-            title="동의 철회를 요청할까요?"
-            onConfirm={() => changeConsent(false)}
-            onClose={() => setNotice(false)}
-          >
-            <p>철회를 확인하면 이 매칭의 연락처와 장소를 다시 숨깁니다.</p>
-          </ConfirmationDialog>
-        )}
+        {withdrawalDialog}
       </>
     );
   return (
@@ -205,10 +238,9 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
         title="면접 정보 공개를 확인해 주세요"
         description="가입 약관 동의와 별개의 동의입니다. 이 매칭 상대에게만 정보를 제공합니다."
         action={
-          <Pill tone="green">
-            {owner
-              ? "일정 확정 · 강사 동의 완료"
-              : "일정 확정 · 학원 동의 완료"}
+          <Pill tone={theirs === "withdrawn" ? "amber" : "green"}>
+            일정 확정 · {otherName}{" "}
+            {theirs === "withdrawn" ? "동의 대기" : "동의 완료"}
           </Pill>
         }
       />
@@ -229,11 +261,13 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
               <span>학원 내 면접실 · 정확한 장소는 양측 동의 후 확인</span>
             </div>
             <div className="svc2-consent-status">
-              <span>
-                <Check size={15} />{" "}
-                {owner ? "강사 동의 완료" : "학원 동의 완료"}
+              <span className={theirs === "withdrawn" ? "pending" : undefined}>
+                {theirs === "withdrawn" ? "◷" : <Check size={15} />} {otherName}{" "}
+                {theirs === "withdrawn" ? "동의 대기" : "동의 완료"}
               </span>
-              <span className="pending">◷ 내 동의 필요</span>
+              <span className={waiting ? undefined : "pending"}>
+                {waiting ? "✓ 내 동의 완료" : "◷ 내 동의 필요"}
+              </span>
             </div>
           </section>
           <section className="svc-panel">
@@ -242,12 +276,20 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
               <div>
                 <small>내가 제공하는 정보</small>
                 <b>
-                  {owner
-                    ? match.disclosedSchool + " · 담당자"
-                    : match.teacherName + " · 강사"}
+                  {withdrawn
+                    ? owner
+                      ? "학원 · 담당자"
+                      : "강사"
+                    : owner
+                      ? match.disclosedSchool + " · 담당자"
+                      : match.teacherName + " · 강사"}
                 </b>
-                <span>연락처 {owner ? match.phone : match.teacherPhone}</span>
-                {owner && <span>{match.address}</span>}
+                <span>
+                  {withdrawn
+                    ? "연락처 비공개"
+                    : "연락처 " + (owner ? match.phone : match.teacherPhone)}
+                </span>
+                {owner && !withdrawn && <span>{match.address}</span>}
                 <small>면접 상대에게만 공개</small>
               </div>
               <div>
@@ -261,38 +303,57 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
             </div>
           </section>
           <section className="svc-panel svc2-consent-box">
-            <label>
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-              />
-              <span>
-                <b>이 매칭 상대에게만 위 정보가 공개되는 것에 동의합니다.</b>
-                <small>
-                  정보 공개 동의는 회원가입 약관과 별도이며, 다른 사용자에게
-                  공개되지 않습니다.
-                </small>
-              </span>
-            </label>
-            <p
-              id="disclosure-consent-hint"
-              className="svc2-consent-guidance"
-              role="status"
-            >
-              {consent
-                ? "동의가 선택되었습니다. 확인 후에만 정보 공개 화면으로 이동합니다."
-                : "위 내용을 확인하고 동의 항목을 체크하면 다음 단계로 진행할 수 있습니다."}
-            </p>
-            <Action
-              disabled={!consent}
-              aria-describedby="disclosure-consent-hint"
-              onClick={() => {
-                if (consent) changeConsent(true);
-              }}
-            >
-              동의하고 면접 정보 확인 <ArrowRight size={15} />
-            </Action>
+            {waiting ? (
+              <>
+                <p role="status">
+                  내 동의가 기록되었습니다. {otherName}에서 다시 동의하면 면접
+                  정보를 확인할 수 있어요.
+                </p>
+                <Action variant="outline" onClick={() => setNotice(true)}>
+                  내 동의 철회 요청
+                </Action>
+              </>
+            ) : (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  <span>
+                    <b>
+                      이 매칭 상대에게만 위 정보가 공개되는 것에 동의합니다.
+                    </b>
+                    <small>
+                      정보 공개 동의는 회원가입 약관과 별도이며, 다른 사용자에게
+                      공개되지 않습니다.
+                    </small>
+                  </span>
+                </label>
+                <p
+                  id="disclosure-consent-hint"
+                  className="svc2-consent-guidance"
+                  role="status"
+                >
+                  {consent
+                    ? "동의가 선택되었습니다. 확인 후에만 정보 공개 화면으로 이동합니다."
+                    : "위 내용을 확인하고 동의 항목을 체크하면 다음 단계로 진행할 수 있습니다."}
+                </p>
+                <Action
+                  disabled={!consent}
+                  aria-describedby="disclosure-consent-hint"
+                  onClick={() => {
+                    if (consent) changeConsent(true);
+                  }}
+                >
+                  {theirs === "withdrawn"
+                    ? "내 동의 기록"
+                    : "동의하고 면접 정보 확인"}{" "}
+                  <ArrowRight size={15} />
+                </Action>
+              </>
+            )}
           </section>
         </div>
         <aside className="svc-stack">
@@ -328,6 +389,7 @@ export function Disclosure({ role, state, match }: MatchScreenProps) {
           </section>
         </aside>
       </div>
+      {withdrawalDialog}
     </>
   );
 }
