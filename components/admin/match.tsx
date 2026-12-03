@@ -16,7 +16,7 @@ import { Heading, Chip, AdminButton } from "./ui";
 import { useAdminPreview, HistoryEntries } from "./preview";
 
 import { ConfirmationDialog } from "../member/confirmation-dialog";
-import { useMatchPreviews } from "../member/match-preview";
+import { useDisclosurePreview } from "../member/match-preview";
 /** 매칭 당사자의 조건과 동의 내역을 확인하고 업무를 기록한다. */
 export function MatchManagement() {
   const { state, record, error } = useAdminPreview();
@@ -33,11 +33,18 @@ export function MatchManagement() {
   const [reason, setReason] = useState("");
   const [action, setAction] = useState("");
   const [result, setResult] = useState("");
-  const recordedConsents = useMatchPreviews()["match-101"]?.disclosure;
-  const consents = {
-    instructor: recordedConsents?.instructor !== "withdrawn",
-    owner: recordedConsents?.owner === "consented",
-  };
+  const recordedConsents = useDisclosurePreview("match-101")?.disclosure;
+  // 초기 시안에 표시한 강사 동의 일시는 새로 저장한 동의 기록과 구분한다.
+  const instructorApproved =
+    !!recordedConsents && recordedConsents.instructor !== "withdrawn";
+  const ownerApproved = recordedConsents?.owner === "consented";
+  const instructorNote = !recordedConsents
+    ? "동의 기록을 확인하는 중"
+    : recordedConsents.instructor === "withdrawn"
+      ? "당사자가 공개 동의를 철회함"
+      : recordedConsents.instructor === "consented"
+        ? "당사자가 직접 동의함"
+        : "당사자 직접 동의 · 12월 2일 14:35";
   const outcomes =
     action === "참석 확인 기록"
       ? ["참석", "불참"]
@@ -176,23 +183,31 @@ export function MatchManagement() {
               <div>
                 <span>
                   <b>강사 공개 동의</b>
-                  <small>
-                    {consents.instructor
-                      ? "당사자 직접 동의 · 12월 2일 14:35"
-                      : "당사자가 공개 동의를 철회함"}
-                  </small>
+                  <small>{instructorNote}</small>
                 </span>
-                <Chip tone={consents.instructor ? "green" : "gray"}>
-                  {consents.instructor ? "동의 완료" : "대기"}
+                <Chip tone={instructorApproved ? "green" : "gray"}>
+                  {!recordedConsents
+                    ? "확인 중"
+                    : instructorApproved
+                      ? "동의 완료"
+                      : "대기"}
                 </Chip>
               </div>
               <div>
                 <span>
                   <b>학원 공개 동의</b>
-                  <small>당사자 직접 동의 기록만 반영</small>
+                  <small>
+                    {recordedConsents?.owner === "withdrawn"
+                      ? "당사자가 공개 동의를 철회함"
+                      : "당사자 직접 동의 기록만 반영"}
+                  </small>
                 </span>
-                <Chip tone={consents.owner ? "green" : "amber"}>
-                  {consents.owner ? "동의 완료" : "대기"}
+                <Chip tone={ownerApproved ? "green" : "amber"}>
+                  {!recordedConsents
+                    ? "확인 중"
+                    : ownerApproved
+                      ? "동의 완료"
+                      : "대기"}
                 </Chip>
               </div>
               <p>
