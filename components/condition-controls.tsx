@@ -189,14 +189,21 @@ export function ChoicePopover({
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   useEffect(() => {
-    if (!open) return;
-    root.current
-      ?.querySelector(".cf-popover-panel")
+    const element = root.current;
+    if (!open || !element) return;
+    element
+      .querySelector(".cf-popover-panel")
       ?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    /** 선택기 바깥을 누르면 목록을 닫는다. */
-    function dismiss(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    }
+
+    /**
+     * 레이블을 누르면 체크박스가 선택되기 전에 기존 포커스가 잠시 풀린다.
+     * 포인터나 키보드 포커스가 선택기 바깥에 도착했을 때 목록을 닫는다.
+     */
+    const dismissOutside = (event: PointerEvent | FocusEvent) => {
+      if (event.target instanceof Node && !element.contains(event.target)) {
+        setOpen(false);
+      }
+    };
     /** Escape로 닫은 뒤 포커스를 열기 버튼으로 돌린다. */
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -205,26 +212,20 @@ export function ChoicePopover({
         trigger.current?.focus();
       }
     }
-    document.addEventListener("pointerdown", dismiss);
-    root.current?.addEventListener("keydown", escape);
-    const element = root.current;
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    element.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      element?.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+      element.removeEventListener("keydown", escape);
     };
   }, [open]);
   const filtered = options.filter((option) =>
     option.replaceAll(" ", "").includes(query.replaceAll(" ", "")),
   );
   return (
-    <div
-      className="cf-popover"
-      ref={root}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node))
-          setOpen(false);
-      }}
-    >
+    <div className="cf-popover" ref={root}>
       <button
         ref={trigger}
         type="button"
