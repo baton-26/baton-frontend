@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { notFound } from "next/navigation";
+import { isOwnerJobId } from "@/components/job-identifiers";
 const demoIds = ["job-101", "job-102"];
 /** 디자인에 제공된 예시 주소를 빌드에 사용한다. */
 export function generateStaticParams() {
@@ -12,7 +13,7 @@ async function FixtureLayout({
   children,
 }: LayoutProps<"/owner/jobs/[jobId]">) {
   const { jobId } = await params;
-  if (!demoIds.includes(jobId)) notFound();
+  if (!isOwnerJobId(jobId)) notFound();
   return children;
 }
 

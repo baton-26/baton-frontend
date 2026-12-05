@@ -1,6 +1,12 @@
 "use client";
 import { usePreviewValue, writePreviewValue } from "../preview-storage";
 
+import {
+  PROFILE_KEY,
+  readProfile,
+  instructorRegionSummary,
+} from "../instructor-condition-form";
+import { weeklySummary } from "../weekly-hours";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -16,6 +22,7 @@ import { Action, Heading, Pill } from "./ui";
 
 /** 강사의 구직 상태, 받은 제안과 예정된 면접을 표시한다. */
 export function ProfileHome() {
+  const savedProfile = readProfile(usePreviewValue(PROFILE_KEY));
   const seeking = usePreviewValue("baton:preview:seeking") !== "paused";
   return (
     <>
@@ -184,11 +191,17 @@ export function ProfileHome() {
               </div>
               <div>
                 <dt>희망 지역</dt>
-                <dd>구미시 · 인근 지역</dd>
+                <dd>{instructorRegionSummary(savedProfile.regions)}</dd>
               </div>
               <div>
                 <dt>가능 시간</dt>
-                <dd>월·수·금 16:00–20:00</dd>
+                <dd>
+                  {weeklySummary(
+                    savedProfile.days,
+                    savedProfile.dayTimes,
+                    " / ",
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>희망 급여</dt>

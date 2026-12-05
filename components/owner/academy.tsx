@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { usePreviewValue, writePreviewValue } from "../preview-storage";
+import { ACADEMY_REGION_KEY, resolveWorkRegion } from "../work-regions";
+import { WorkRegionPicker } from "../work-region-picker";
 import { ArrowRight, FileText, Plus, ShieldCheck } from "lucide-react";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
@@ -6,12 +9,20 @@ import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 export function AcademyScreen({ state }: { state?: string }) {
   const basicForm = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
+  const savedRegion = usePreviewValue(ACADEMY_REGION_KEY);
+  const [editedRegion, setEditedRegion] = useState<string | null>(null);
+  const region = editedRegion ?? resolveWorkRegion(savedRegion ?? "").full;
   const [filename, setFilename] = useState("");
   const [fileError, setFileError] = useState("");
   /** 학원 정보 입력을 확인하고 현재 화면에서 저장 결과를 보여 준다. */
   function saveBasic() {
-    if (basicForm.current?.reportValidity())
-      setMessage("입력한 학원 정보를 확인했어요. (화면 시안)");
+    if (!basicForm.current?.reportValidity()) return;
+    try {
+      writePreviewValue(ACADEMY_REGION_KEY, region || null);
+      setMessage("이 브라우저에 학원 기본 지역을 저장했어요.");
+    } catch {
+      setMessage("지역을 저장하지 못했어요. 다시 시도해 주세요.");
+    }
   }
   const needsReview = state === "upload-error";
   const [uploadState, setUploadState] = useState(
@@ -48,6 +59,18 @@ export function AcademyScreen({ state }: { state?: string }) {
             <Field label="사업자등록번호" value="000-00-00000" />
             <Field label="학원 주소" value="경북 구미시 인동중앙로 32, 3층" />
             <Field label="담당자 연락처" value="010-0000-0001" />
+          </div>
+          <div className="svc-field">
+            <b>학원 기본 지역</b>
+            <WorkRegionPicker
+              required={false}
+              value={region}
+              onChange={(value) => {
+                setEditedRegion(value);
+                setMessage("");
+              }}
+            />
+            <small>새 공고의 근무 지역에 자동으로 입력돼요.</small>
           </div>
           <label className="svc-check">
             <input type="checkbox" required defaultChecked /> 입력한 정보가

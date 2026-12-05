@@ -1,5 +1,8 @@
 "use client";
 
+import { isOwnerJobId } from "./job-identifiers";
+import { useBrowserPreviewValue } from "./preview-storage";
+import { PUBLISHED_KEY } from "./job-conditions";
 import { JobConditionForm } from "./job-condition-form";
 import { ActionButton, AppFrame, PageHeading } from "./owner/layout";
 import { HomeScreen } from "./owner/dashboard";
@@ -8,11 +11,36 @@ import { JobDetail } from "./owner/job-detail";
 import { Candidates, CandidateDetail, candidates } from "./owner/candidates";
 
 /** 원장 메뉴 경로에 맞는 화면을 공통 내비게이션 안에 표시한다. */
-export function OwnerPages({ path, state }: { path: string; state?: string }) {
+export function OwnerPages({
+  path,
+  state,
+  editId,
+}: {
+  path: string;
+  state?: string;
+  editId?: string;
+}) {
+  const segment = path.split("/")[3];
   const jobId =
-    path.split("/")[3] === "job-102" || state === "edit-102"
-      ? "job-102"
-      : "job-101";
+    segment && segment !== "new"
+      ? segment
+      : (editId ?? (state === "edit-102" ? "job-102" : "job-101"));
+  const snapshot = useBrowserPreviewValue(PUBLISHED_KEY + ":" + jobId);
+  const needsSavedJob = jobId !== "job-101" && jobId !== "job-102";
+  if (needsSavedJob && (!isOwnerJobId(jobId) || !snapshot)) {
+    return (
+      <AppFrame path={path}>
+        <PageHeading
+          title={
+            snapshot === undefined
+              ? "구인을 불러오는 중이에요"
+              : "구인을 찾을 수 없어요"
+          }
+          action={<ActionButton href="/owner">내 구인으로</ActionButton>}
+        />
+      </AppFrame>
+    );
+  }
   let content;
   if (path === "/owner") content = <HomeScreen />;
   else if (path === "/owner/academy") content = <AcademyScreen state={state} />;

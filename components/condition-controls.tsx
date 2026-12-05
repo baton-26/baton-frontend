@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import { Check, ChevronDown, LockKeyhole, Search, X } from "lucide-react";
 
-export const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
+import { WEEKDAYS, DEFAULT_RANGE, type DayTimes } from "./weekly-hours";
+export { WEEKDAYS };
 export const GRADES = [
   "초1",
   "초2",
@@ -17,21 +26,6 @@ export const GRADES = [
   "고1",
   "고2",
   "고3",
-];
-export const REGIONS = [
-  "구미시 인동동",
-  "구미시 진미동",
-  "구미시 양포동",
-  "구미시 형곡동",
-  "구미시 송정동",
-  "구미시 원평동",
-  "구미시 상모사곡동",
-  "구미시 선주원남동",
-  "구미시 고아읍",
-  "칠곡군 석적읍",
-  "칠곡군 북삼읍",
-  "대구 수성구",
-  "대구 북구",
 ];
 export const SUBJECTS = [
   "국어",
@@ -101,19 +95,23 @@ export function ConditionSelect({
   value,
   options,
   onChange,
+  placeholder,
 }: {
   label: string;
   value: string;
   options: string[];
   onChange: (value: string) => void;
+  placeholder?: string;
 }) {
   return (
     <div className="cf-select">
       <select
         aria-label={label}
         value={value}
+        disabled={!options.length}
         onChange={(event) => onChange(event.target.value)}
       >
+        {placeholder && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option}>{option}</option>
         ))}
@@ -165,6 +163,32 @@ export function toggleSelection(
   return options.filter((value) => next.includes(value));
 }
 
+/** 복수 선택 그룹의 전체 적용과 해제를 별도 버튼으로 제공한다. */
+export function BulkActions({
+  label,
+  onSelect,
+  onClear,
+}: {
+  label: string;
+  onSelect: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      className="cf-bulk-actions"
+      role="group"
+      aria-label={label + " 일괄 선택"}
+    >
+      <button type="button" onClick={onSelect}>
+        모두 선택
+      </button>
+      <button type="button" onClick={onClear}>
+        모두 해제
+      </button>
+    </div>
+  );
+}
+
 /** Offer searchable checkboxes in a dismissible popover while preserving keyboard access. */
 export function ChoicePopover({
   label,
@@ -174,6 +198,7 @@ export function ChoicePopover({
   search = false,
   single = false,
   invalid = false,
+  detailInput,
 }: {
   label: string;
   options: string[];
@@ -182,6 +207,7 @@ export function ChoicePopover({
   search?: boolean;
   single?: boolean;
   invalid?: boolean;
+  detailInput?: { option: string; ref: RefObject<HTMLInputElement | null> };
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -224,6 +250,29 @@ export function ChoicePopover({
   const filtered = options.filter((option) =>
     option.replaceAll(" ", "").includes(query.replaceAll(" ", "")),
   );
+
+  /** 추가 입력이 필요한 항목만 목록을 닫고 같은 클릭 안에서 새 입력란으로 포커스를 옮긴다. */
+  function applySelection(next: string[]) {
+    if (
+      detailInput &&
+      next.includes(detailInput.option) &&
+      !values.includes(detailInput.option)
+    ) {
+      // 모바일 키보드가 열리도록 사용자 입력 이벤트 안에서 입력란을 마운트하고 포커스한다.
+      flushSync(() => {
+        onChange(next);
+        setOpen(false);
+      });
+      detailInput.ref.current?.focus();
+      return;
+    }
+    onChange(next);
+    if (single) {
+      setOpen(false);
+      trigger.current?.focus();
+    }
+  }
+
   return (
     <div className="cf-popover" ref={root}>
       <button
@@ -259,6 +308,17 @@ export function ChoicePopover({
             </b>
             <span>{values.length}개 선택</span>
           </div>
+          {!single && (
+            <BulkActions
+              label={label}
+              onSelect={() =>
+                applySelection(
+                  options.filter((option) => option !== "수업 외 업무 없음"),
+                )
+              }
+              onClear={() => applySelection([])}
+            />
+          )}
           {search && (
             <label className="cf-search">
               <Search size={16} />
@@ -281,17 +341,13 @@ export function ChoicePopover({
                   type={single ? "radio" : "checkbox"}
                   name={single ? id : undefined}
                   checked={values.includes(option)}
-                  onChange={() => {
-                    onChange(
+                  onChange={() =>
+                    applySelection(
                       single
                         ? [option]
                         : toggleSelection(values, option, options),
-                    );
-                    if (single) {
-                      setOpen(false);
-                      trigger.current?.focus();
-                    }
-                  }}
+                    )
+                  }
                 />
                 <span>{option}</span>
                 {values.includes(option) && <Check size={14} />}
@@ -330,18 +386,25 @@ export function DayPicker({
   onChange: (values: string[]) => void;
 }) {
   return (
-    <div className="cf-days" role="group" aria-label="근무 요일">
-      {WEEKDAYS.map((day) => (
-        <button
-          type="button"
-          key={day}
-          aria-label={`${day}요일`}
-          aria-pressed={values.includes(day)}
-          onClick={() => onChange(toggleSelection(values, day, WEEKDAYS))}
-        >
-          {day}
-        </button>
-      ))}
+    <div className="cf-weekdays">
+      <BulkActions
+        label="요일"
+        onSelect={() => onChange([...WEEKDAYS])}
+        onClear={() => onChange([])}
+      />
+      <div className="cf-days" role="group" aria-label="근무 요일">
+        {WEEKDAYS.map((day) => (
+          <button
+            type="button"
+            key={day}
+            aria-label={`${day}요일`}
+            aria-pressed={values.includes(day)}
+            onClick={() => onChange(toggleSelection(values, day, WEEKDAYS))}
+          >
+            {day}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -353,17 +416,21 @@ export function TimeRange({
   onStart,
   onEnd,
   label = "근무",
+  errorId,
 }: {
   start: string;
   end: string;
   onStart: (value: string) => void;
   onEnd: (value: string) => void;
   label?: string;
+  errorId?: string;
 }) {
   return (
     <div className="cf-time-range">
       <input
         type="time"
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
         aria-label={`${label} 시작 시간`}
         value={start}
         onChange={(event) => onStart(event.target.value)}
@@ -371,11 +438,62 @@ export function TimeRange({
       <span>—</span>
       <input
         type="time"
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
         aria-label={`${label} 종료 시간`}
         value={end}
         onChange={(event) => onEnd(event.target.value)}
       />
     </div>
+  );
+}
+
+/** 선택한 요일마다 독립된 시간 입력과 해당 구간의 오류를 표시한다. */
+export function WeeklyTimeInputs({
+  label,
+  days,
+  times,
+  errors,
+  onChange,
+}: {
+  label: string;
+  days: string[];
+  times: DayTimes;
+  errors: Record<string, string>;
+  onChange: (times: DayTimes) => void;
+}) {
+  const id = useId();
+  if (!days.length) return null;
+  return (
+    <ConditionField label={label} required wide>
+      <div className="cf-day-time-list">
+        {days.map((day) => {
+          const time = times[day] ?? DEFAULT_RANGE;
+          const error = errors["time-" + day];
+          const errorId = error ? id + day : undefined;
+          return (
+            <div key={day} className={error ? "cf-invalid" : undefined}>
+              <b>{day}요일</b>
+              <TimeRange
+                label={day + "요일"}
+                start={time.start}
+                end={time.end}
+                errorId={errorId}
+                onStart={(start) =>
+                  onChange({ ...times, [day]: { ...time, start } })
+                }
+                onEnd={(end) => onChange({ ...times, [day]: { ...time, end } })}
+              />
+              {error && (
+                <small id={errorId} role="alert" className="cf-error">
+                  {error}
+                </small>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </ConditionField>
   );
 }
 

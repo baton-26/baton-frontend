@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { usePreviewValue, writePreviewValue } from "./preview-storage";
+import { WorkRegionPicker } from "./work-region-picker";
+import {
+  preferredRegionSummary,
+  readPreferredRegions,
+  resolveWorkRegion,
+} from "./work-regions";
 import { Check, ShieldCheck } from "lucide-react";
 import {
   ChoicePopover,
@@ -14,25 +20,29 @@ import {
   DUTIES,
   GRADES,
   LESSONS,
-  REGIONS,
   SegmentedChoice,
   SUBJECTS,
-  TimeRange,
+  WeeklyTimeInputs,
 } from "./condition-controls";
 
-const PROFILE_KEY = "baton:profile-conditions:v2";
+import {
+  DEFAULT_RANGE,
+  readDayTimes,
+  timeErrors,
+  weeklySummary,
+  WEEKDAYS,
+} from "./weekly-hours";
+
+export const PROFILE_KEY = "baton:profile-conditions:v2";
 const DEFAULT_PROFILE = {
   subject: "수학",
   grades: ["중1", "중2", "중3"],
   scope: "중등 내신, 개념·문제 풀이",
   years: "3",
   months: "6",
-  regions: ["구미시 인동동", "구미시 진미동"],
+  regions: [] as string[],
   days: ["월", "수", "금"],
-  startTime: "16:00",
-  endTime: "20:00",
-  separateTimes: false,
-  dayTimes: {} as Record<string, { start: string; end: string }>,
+  dayTimes: readDayTimes(["월", "수", "금"]),
   scheduleNote: "월·수·금 15:30 이후 시작 협의 가능",
   lesson: "정규 강의",
   duration: "장기 근무",
@@ -50,20 +60,58 @@ const DEFAULT_PROFILE = {
   } as Record<string, string>,
 };
 
-/** 저장된 희망 조건을 예시 값과 결합해 새 항목을 보완한다. */
-function readProfile(raw: string | null): typeof DEFAULT_PROFILE {
+/** 기존 희망 조건을 복원하고 현재 목록과 대조할 수 없는 옛 지역명을 안내용으로 남긴다. */
+export function readProfile(raw: string | null): typeof DEFAULT_PROFILE {
   try {
-    return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
+    const saved = raw && JSON.parse(raw);
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      const { separateTimes, startTime, endTime, dayTimes, ...fields } = saved;
+      const regions = readPreferredRegions(saved.regions);
+      const days = WEEKDAYS.filter((day) =>
+        (saved.days ?? DEFAULT_PROFILE.days).includes(day),
+      );
+      return {
+        ...DEFAULT_PROFILE,
+        ...fields,
+        days,
+        regions: [...regions.paths, ...regions.legacy],
+        dayTimes: readDayTimes(
+          days,
+          separateTimes === false ? undefined : dayTimes,
+          {
+            start: startTime ?? DEFAULT_RANGE.start,
+            end: endTime ?? DEFAULT_RANGE.end,
+          },
+        ),
+      };
+    }
   } catch {
-    return DEFAULT_PROFILE;
+    /* 이전 값을 읽을 수 없으면 초기 입력 화면을 제공한다. */
   }
+  return DEFAULT_PROFILE;
+}
+
+/** 종전 분동을 명시적으로 유지한 강사에게 해당 범위까지 그대로 표시한다. */
+export function instructorRegionSummary(regions: string[]) {
+  const { paths, legacy } = readPreferredRegions(regions);
+  return (
+    [...(paths.length ? [preferredRegionSummary(paths)] : []), ...legacy].join(
+      " / ",
+    ) || "선택 전"
+  );
 }
 
 /** Let instructors define matching conditions using the same language as owner job forms. */
 export function InstructorConditionForm() {
   const saved = usePreviewValue(PROFILE_KEY);
+  const storedProfile = readProfile(saved);
   const [edited, setProfile] = useState<typeof DEFAULT_PROFILE | null>(null);
-  const profile = edited ?? readProfile(saved);
+  const profile = edited ?? storedProfile;
+  const { paths: selectedRegions, legacy: legacyRegions } =
+    readPreferredRegions(profile.regions);
+  const pendingAreas = legacyRegions.map(
+    (path) => resolveWorkRegion(path).full,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   /** Update one field without changing the instructor's separate job-seeking setting. */
@@ -71,19 +119,31 @@ export function InstructorConditionForm() {
     key: K,
     value: (typeof DEFAULT_PROFILE)[K],
   ) {
-    setProfile((current) => ({ ...(current ?? profile), [key]: value }));
+    setProfile((current) => {
+      const next = { ...(current ?? profile), [key]: value };
+      if (key === "days")
+        next.dayTimes = readDayTimes(next.days, next.dayTimes);
+      return next;
+    });
     setMessage("");
     setErrors((current) => {
+      if (
+        key === "regions" &&
+        Array.isArray(value) &&
+        !value.length &&
+        current.regions
+      )
+        return current;
       const next = { ...current };
       delete next[key];
-      if (
-        key === "startTime" ||
-        key === "endTime" ||
-        key === "dayTimes" ||
-        key === "separateTimes" ||
-        key === "days"
-      )
-        delete next.time;
+      if (key === "days" || key === "dayTimes") {
+        const schedule = { ...profile, [key]: value };
+        const remaining = timeErrors(schedule.days, schedule.dayTimes);
+        for (const field of Object.keys(next)) {
+          if (field.startsWith("time-") && !remaining[field])
+            delete next[field];
+        }
+      }
       return next;
     });
   }
@@ -93,23 +153,14 @@ export function InstructorConditionForm() {
     const next: Record<string, string> = {};
     if (!profile.grades.length)
       next.grades = "담당 학년을 하나 이상 선택해 주세요.";
-    if (!profile.regions.length)
-      next.regions = "희망 지역을 하나 이상 선택해 주세요.";
+    if (
+      !selectedRegions.length &&
+      !legacyRegions.some((path) => resolveWorkRegion(path).former)
+    )
+      next.regions = "희망 근무 지역을 한 곳 이상 선택해 주세요.";
     if (!profile.days.length)
       next.days = "가능한 요일을 하나 이상 선택해 주세요.";
-    const times = profile.separateTimes
-      ? profile.days.map(
-          (day) =>
-            profile.dayTimes[day] || {
-              start: profile.startTime,
-              end: profile.endTime,
-            },
-        )
-      : [{ start: profile.startTime, end: profile.endTime }];
-    if (
-      times.some((time) => !time.start || !time.end || time.start >= time.end)
-    )
-      next.time = "각 요일의 종료 시간은 시작 시간보다 늦어야 합니다.";
+    Object.assign(next, timeErrors(profile.days, profile.dayTimes));
     if (!profile.payMin || Number(profile.payMin) <= 0)
       next.payMin = "희망 최소 급여를 0보다 크게 입력해 주세요.";
     if (!profile.startFlexible && !profile.startDate)
@@ -118,7 +169,9 @@ export function InstructorConditionForm() {
     if (Object.keys(next).length) {
       requestAnimationFrame(() =>
         document
-          .querySelector<HTMLElement>(".cf-invalid input, .cf-invalid button")
+          .querySelector<HTMLElement>(
+            ".cf-invalid input, .cf-invalid button, .wr-trigger[data-invalid]",
+          )
           ?.focus(),
       );
       return;
@@ -139,17 +192,7 @@ export function InstructorConditionForm() {
       : profile.payUnit === "시급"
         ? "시급"
         : "회당";
-  const timeSummary = profile.separateTimes
-    ? profile.days
-        .map((day) => {
-          const time = profile.dayTimes[day] || {
-            start: profile.startTime,
-            end: profile.endTime,
-          };
-          return `${day} ${time.start}–${time.end}`;
-        })
-        .join(" / ")
-    : `${profile.days.join("·") || "요일 선택 전"} ${profile.startTime}–${profile.endTime}`;
+  const timeSummary = weeklySummary(profile.days, profile.dayTimes);
   return (
     <div className="cf-form-page">
       <div className="svc-page-heading">
@@ -200,6 +243,7 @@ export function InstructorConditionForm() {
             <ConditionField
               label="수업 경력"
               required
+              wide
               hint="본인 입력 · 경력 서류 확인 전"
             >
               <div className="cf-experience">
@@ -225,19 +269,51 @@ export function InstructorConditionForm() {
                 />
               </div>
             </ConditionField>
-            <ConditionField
-              label="희망 지역"
-              required
-              error={errors.regions}
-              hint="출근할 수 있는 지역을 여러 개 선택해 주세요."
-            >
-              <ChoicePopover
-                label="희망 지역"
-                options={REGIONS}
-                values={profile.regions}
-                onChange={(value) => update("regions", value)}
-                search
+            <ConditionField label="희망 근무 지역" required wide>
+              <WorkRegionPicker
+                multiple
+                values={selectedRegions}
+                error={errors.regions}
+                onChange={(value, clearedArea) => {
+                  const retained = legacyRegions.filter(
+                    (path) => resolveWorkRegion(path).parents !== clearedArea,
+                  );
+                  update("regions", [
+                    ...value.filter((path) => !pendingAreas.includes(path)),
+                    ...retained,
+                  ]);
+                }}
               />
+              {legacyRegions.map((path) => {
+                const target = resolveWorkRegion(path);
+                const others = profile.regions.filter((item) => item !== path);
+                return (
+                  <div className="wr-legacy" key={path}>
+                    <span>이전 선택 · {path}</span>
+                    {target.former && (
+                      <>
+                        <p>
+                          확인하기 전까지 기존 분동만 희망 지역으로 유지해요.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            update("regions", [...others, target.full])
+                          }
+                        >
+                          {target.locality} 전체로 변경
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => update("regions", others)}
+                    >
+                      이전 선택 해제
+                    </button>
+                  </div>
+                );
+              })}
             </ConditionField>
             <ConditionField label="수업 소개" wide>
               <textarea
@@ -253,68 +329,24 @@ export function InstructorConditionForm() {
             title="가능한 일정"
             description="요일과 시간을 선택해 주세요. 요일마다 다른 시간도 설정할 수 있어요."
           >
-            <ConditionField label="가능한 요일" required error={errors.days}>
+            <ConditionField
+              label="가능한 요일"
+              required
+              wide
+              error={errors.days}
+            >
               <DayPicker
                 values={profile.days}
                 onChange={(value) => update("days", value)}
               />
             </ConditionField>
-            <ConditionField
-              label="기본 가능 시간"
-              required
-              error={!profile.separateTimes ? errors.time : undefined}
-            >
-              <TimeRange
-                start={profile.startTime}
-                end={profile.endTime}
-                onStart={(value) => update("startTime", value)}
-                onEnd={(value) => update("endTime", value)}
-              />
-            </ConditionField>
-            <label className="cf-check cf-wide">
-              <input
-                type="checkbox"
-                checked={profile.separateTimes}
-                onChange={(event) =>
-                  update("separateTimes", event.target.checked)
-                }
-              />{" "}
-              요일별로 다른 시간 설정
-            </label>
-            {profile.separateTimes && (
-              <ConditionField label="요일별 가능 시간" error={errors.time} wide>
-                <div className="cf-day-time-list">
-                  {profile.days.map((day) => {
-                    const time = profile.dayTimes[day] || {
-                      start: profile.startTime,
-                      end: profile.endTime,
-                    };
-                    return (
-                      <div key={day}>
-                        <b>{day}요일</b>
-                        <TimeRange
-                          label={day}
-                          start={time.start}
-                          end={time.end}
-                          onStart={(value) =>
-                            update("dayTimes", {
-                              ...profile.dayTimes,
-                              [day]: { ...time, start: value },
-                            })
-                          }
-                          onEnd={(value) =>
-                            update("dayTimes", {
-                              ...profile.dayTimes,
-                              [day]: { ...time, end: value },
-                            })
-                          }
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </ConditionField>
-            )}
+            <WeeklyTimeInputs
+              label="요일별 가능 시간"
+              days={profile.days}
+              times={profile.dayTimes}
+              errors={errors}
+              onChange={(value) => update("dayTimes", value)}
+            />
             <ConditionField label="일정 추가 안내" wide>
               <input
                 aria-label="일정 추가 안내"
@@ -446,7 +478,7 @@ export function InstructorConditionForm() {
           rows={[
             ["담당 학년", profile.grades.join("·")],
             ["경력", `${profile.years}년 ${profile.months}개월 · 본인 입력`],
-            ["희망 지역", profile.regions.join(" · ")],
+            ["희망 근무 지역", instructorRegionSummary(profile.regions)],
             ["가능 일정", timeSummary],
             [
               "희망 급여",

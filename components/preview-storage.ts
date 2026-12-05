@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 const previewChange = "baton-preview-storage-change";
 
 /** 브라우저 안에서 저장한 변경과 다른 탭에서 저장한 변경을 모두 구독한다. */
-function subscribe(onChange: () => void) {
+export function subscribePreview(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener("pageshow", onChange);
   document.addEventListener("visibilitychange", onChange);
@@ -21,7 +21,7 @@ function subscribe(onChange: () => void) {
 /** 아직 읽지 못했으면 undefined, 읽었지만 저장 이력이 없으면 null을 반환한다. */
 export function useBrowserPreviewValue(key: string) {
   return useSyncExternalStore<string | null | undefined>(
-    subscribe,
+    subscribePreview,
     () => {
       try {
         return localStorage.getItem(key);
