@@ -1,3 +1,5 @@
+import { editJobUrl } from "../job-identifiers";
+import { weeklySummary } from "../weekly-hours";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -8,7 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { ConditionDialog } from "../condition-controls";
-import { useJobSnapshot, jobPay } from "../job-condition-form";
+import { useJobSnapshot, jobPay } from "../job-conditions";
 import Link from "next/link";
 import {
   ServiceLink,
@@ -67,12 +69,11 @@ export function Candidates({
   jobId: string;
 }) {
   const job = useJobSnapshot(jobId);
-  const summary = `${job.region} · ${job.days.join("·")} ${job.startTime}–${job.endTime} · ${jobPay(job).replace(" · 세전", "")}`;
-  const editHref =
-    "/owner/jobs/new?state=" + (jobId === "job-102" ? "edit-102" : "edit");
+  const summary = `${job.region} · ${weeklySummary(job.days, job.dayTimes, " / ")} · ${jobPay(job).replace(" · 세전", "")}`;
+  const editHref = editJobUrl(jobId);
   const [filter, setFilter] = useState("전체");
   const [sort, setSort] = useState("조건 등록 순");
-  if (state === "empty" || jobId === "job-102")
+  if (state === "empty" || jobId !== "job-101")
     return (
       <>
         <ServiceLink href={`/owner/jobs/${jobId}`} className="svc-back">
@@ -96,12 +97,12 @@ export function Candidates({
             <ActionButton
               kind="quiet"
               href={
-                jobId === "job-102"
-                  ? "/owner/jobs/job-102"
+                jobId !== "job-101"
+                  ? `/owner/jobs/${jobId}`
                   : "/owner/jobs/job-101/candidates"
               }
             >
-              {jobId === "job-102" ? "구인 상세로" : "필터 초기화"}
+              {jobId !== "job-101" ? "구인 상세로" : "필터 초기화"}
             </ActionButton>
           </div>
         </section>

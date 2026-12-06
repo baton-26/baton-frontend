@@ -1,5 +1,6 @@
 /* Structured condition forms share the established Baton color and type system. */
 .cf-form-page,
+.wr-picker,
 .cf-dialog {
   --cf-blue: #3e60da;
   --cf-ink: #17223b;
@@ -149,6 +150,25 @@
   font-size: 13px;
   font-weight: 700;
   line-height: 1.4;
+}
+.cf-other-subject {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 3px;
+}
+.cf-other-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cf-other-heading small {
+  flex: none;
+  color: var(--cf-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 .cf-field input:not([type="checkbox"]):not([type="radio"]),
 .cf-field select,
@@ -774,6 +794,11 @@
   margin: 0;
   font-weight: 600;
 }
+.cf-review-rows dd,
+.svc-detail-grid b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .cf-review-notes {
   padding: 16px 0;
   font-size: 12px;
@@ -998,4 +1023,299 @@
   .cf-draft-notice button {
     white-space: nowrap;
   }
+}
+
+/* 근무 지역에서 고정된 상위 단계와 선택할 읍·면·동을 구분한다. */
+.wr-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.wr-tag-group {
+  display: grid;
+  gap: 4px;
+}
+.wr-levels {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  align-items: start;
+}
+.wr-step {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wr-step-label {
+  color: #59677d;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.wr-fixed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid #e1e6ee;
+  border-radius: 9px;
+  background: #f5f7fa;
+  color: #4d5b71;
+  font-size: 13px;
+}
+.wr-fixed svg {
+  flex: none;
+  color: #7b8799;
+}
+.wr-fixed span,
+.wr-trigger > span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.wr-trigger[data-invalid] {
+  border-color: #c1535e;
+  background: #fffafa;
+}
+.wr-trigger:disabled {
+  color: #67748a;
+  background: #f5f7fa;
+  cursor: default;
+}
+.wr-menu {
+  min-width: min(224px, 100%);
+  top: calc(100% + 5px);
+  left: auto;
+  width: max(100%, 214px);
+}
+.wr-options {
+  max-height: min(264px, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wr-group {
+  padding: 10px 10px 2px;
+  color: #637086;
+  font-size: 11px;
+  font-weight: 700;
+}
+.wr-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #17223b;
+  text-align: left;
+  font-size: 13px !important;
+}
+.wr-option:hover,
+.wr-option:focus-visible {
+  background: #f2f5fc;
+}
+.wr-option[aria-selected="true"] {
+  background: #edf2ff;
+  color: #3356c8;
+  font-weight: 700;
+}
+.wr-option:focus-visible {
+  outline-offset: -3px !important;
+}
+@media (max-width: 650px) {
+  .wr-levels {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .wr-fixed {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .wr-menu {
+    width: 100%;
+  }
+  .wr-menu .cf-search input {
+    font-size: 16px !important;
+  }
+}
+
+.wr-step-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  line-height: 1;
+}
+.wr-multi-label {
+  color: #637086;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.wr-picker[data-multiple] .wr-menu {
+  width: max(100%, 238px);
+}
+.wr-picker[data-multiple] .wr-option {
+  justify-content: flex-start;
+}
+.wr-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #bac5d5;
+  border-radius: 4px;
+  background: white;
+}
+.wr-option[aria-selected="true"] .wr-check {
+  border-color: var(--cf-blue);
+  background: var(--cf-blue);
+  color: white;
+}
+.wr-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e9f1;
+  font-size: 12px;
+}
+.wr-menu-foot > span {
+  color: #546681;
+}
+.wr-menu-foot > button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #edf2ff;
+  color: #3457c2;
+  font-weight: 700;
+}
+.wr-picker[data-multiple] .cf-search:focus-within {
+  border-color: #728be8;
+  box-shadow: 0 0 0 2px #3e60da22;
+}
+.wr-picker[data-multiple] .cf-search input:focus-visible {
+  outline: none;
+}
+.wr-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 4px 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-tags li {
+  display: flex;
+  max-width: 100%;
+}
+.wr-tags button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 33px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid #dae2fb;
+  border-radius: 8px;
+  background: #f2f5ff;
+  color: #3654a8;
+  font-size: 12px;
+  font-weight: 600;
+}
+.wr-tags button:hover {
+  background: #e8eeff;
+}
+.wr-tags button span {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.wr-tags button svg {
+  flex: none;
+}
+@media (max-width: 650px) {
+  .wr-picker[data-multiple] .wr-menu {
+    width: 100%;
+  }
+  .wr-tags button,
+  .wr-menu-foot > button {
+    min-height: 44px;
+  }
+}
+
+/* 일괄 선택과 개별 입력은 같은 그룹에서 키보드로 이동할 수 있다. */
+.cf-bulk-actions,
+.wr-bulk-row,
+.wr-legacy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cf-bulk-actions {
+  justify-content: flex-end;
+}
+.cf-bulk-actions button,
+.wr-legacy button {
+  border: 0;
+  background: transparent;
+  color: #3654bc;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+.cf-bulk-actions button:hover,
+.wr-legacy button:hover {
+  text-decoration: underline;
+}
+.cf-weekdays {
+  display: grid;
+  gap: 4px;
+}
+.cf-popover-panel .cf-bulk-actions {
+  justify-content: flex-start;
+}
+.wr-bulk-row,
+.wr-legacy {
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #f1f4ff;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #42547a;
+}
+.wr-legacy p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.cf-day-time-list > div {
+  display: grid;
+  grid-template-columns: minmax(34px, auto) minmax(0, 1fr);
+}
+.cf-day-time-list .cf-error {
+  grid-column: 2;
+}
+.cf-day-time-list .cf-time-range,
+.cf-time-range input {
+  min-width: 0;
+}
+.cf-preview dd,
+.cf-review-rows dd {
+  white-space: pre-line;
 }

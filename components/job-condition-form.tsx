@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePreviewValue, writePreviewValue } from "./preview-storage";
+import { WorkRegionPicker } from "./work-region-picker";
+import { ACADEMY_REGION_KEY, resolveWorkRegion } from "./work-regions";
+import { OtherSubjectField } from "./other-subject-field";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,147 +21,39 @@ import {
   ConditionSection,
   ConditionSelect,
   DayPicker,
-  displayDate,
   DUTIES,
   GRADES,
   LESSONS,
-  REGIONS,
   SegmentedChoice,
   SUBJECTS,
-  TimeRange,
+  WeeklyTimeInputs,
 } from "./condition-controls";
 
-const DRAFT_KEY = "baton:job-draft:v2";
-const PUBLISHED_KEY = "baton:job-preview:v2";
-export const DEFAULT_JOB = {
-  title: "중등 수학 정규 강사",
-  subjects: ["수학"],
-  grades: ["중1", "중2", "중3"],
-  lesson: "정규 강의",
-  region: "구미시 인동동",
-  duration: "장기 근무",
-  startDate: "2027-01-04",
-  endDate: "",
-  startFlexible: false,
-  deadline: "2026-12-20",
-  people: "1",
-  days: ["월", "수", "금"],
-  startTime: "16:00",
-  endTime: "20:00",
-  payUnit: "월급",
-  payMin: "220",
-  payMax: "250",
-  experience: "1년 이상",
-  duties: ["교재 연구", "학생 상담"],
-  description: "중등 수학 내신 수업 가능, 수업 준비 및 학생 피드백",
-  note: "급여는 경력에 따라 협의 가능합니다.",
-  flexibility: {
-    "과목·학년": "필수",
-    "근무 일정": "필수",
-    "근무 기간": "필수",
-    급여: "협의 가능",
-    "필요 경력": "필수",
-    "수업 외 업무": "협의 가능",
-  } as Record<string, string>,
-};
-const ENGLISH_JOB = {
-  ...DEFAULT_JOB,
-  title: "초등 영어 파트 강사",
-  subjects: ["영어"],
-  grades: ["초4", "초5", "초6"],
-  lesson: "파트 강의",
-  days: ["화", "목"],
-  startTime: "14:00",
-  endTime: "18:00",
-  payUnit: "시급",
-  payMin: "2.8",
-  payMax: "3.2",
-  description: "초등 영어 수업, 수업 준비 및 학생 피드백",
-};
-/** 구인 작성과 검토 화면에서 공유하는 조건 값이다. */
-export type JobConditions = typeof DEFAULT_JOB;
-
-const SAMPLE_DRAFT: JobConditions = {
-  ...DEFAULT_JOB,
-  title: "중등 수학·과학 정규 강사",
-  subjects: ["수학", "과학"],
-  description: "중등 수학·과학 내신 수업, 수업 준비 및 학생 피드백",
-};
-
-/** Read both the original single-subject drafts and the current multi-subject format. */
-function readStoredJob(raw: string): JobConditions {
-  const saved = JSON.parse(raw);
-  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
-    throw new Error("구인 조건을 읽을 수 없습니다.");
-  }
-
-  const { subject, subjects, ...conditions } = saved;
-  const selected = Array.isArray(subjects) ? subjects : [subject];
-  return {
-    ...DEFAULT_JOB,
-    ...conditions,
-    subjects: SUBJECTS.filter((option) => selected.includes(option)),
-  };
-}
-
-/** Show all selected subjects and grades on separate lines wherever a job is reviewed. */
-export function jobTeachingRows(job: JobConditions): [string, string][] {
-  return [
-    ["과목", job.subjects.join(" · ") || "선택 전"],
-    ["대상 학년", job.grades.join(" · ") || "선택 전"],
-  ];
-}
-
-/** Convert the selected pay basis into a consistent readable amount. */
-export function jobPay(job: JobConditions) {
-  const basis =
-    job.payUnit === "월급" ? "월" : job.payUnit === "시급" ? "시급" : "회당";
-  return `${basis} ${job.payMin || "—"}–${job.payMax || "—"}만 원 · 세전`;
-}
-
-/** Reuse the same values in the preview, review step, and saved job detail. */
-export function jobRows(job: JobConditions): [string, string][] {
-  return [
-    ["지역", job.region],
-    ...jobTeachingRows(job),
-    ["형태·기간", `${job.lesson} · ${job.duration}`],
-    [
-      "일정",
-      `${job.days.join("·") || "요일 선택 전"} ${job.startTime}–${job.endTime}`,
-    ],
-    ["급여", jobPay(job)],
-    [
-      "근무 시작 예정일",
-      job.startFlexible ? "협의 가능" : displayDate(job.startDate),
-    ],
-    ...(job.duration === "단기 근무"
-      ? [["종료일", displayDate(job.endDate)] as [string, string]]
-      : []),
-    ["모집", `${job.people || "—"}명 · ${displayDate(job.deadline)} 마감`],
-  ];
-}
-
-/** Restore the explicit preview publication without treating it as a server-side record. */
-export function useJobSnapshot(jobId = "job-101") {
-  const stored = usePreviewValue(PUBLISHED_KEY + ":" + jobId);
-  if (stored) {
-    try {
-      return readStoredJob(stored);
-    } catch {
-      /* 이전 형식 또는 손상된 초안은 예시로 표시한다. */
-    }
-  }
-  return jobId === "job-102" ? ENGLISH_JOB : DEFAULT_JOB;
-}
+import {
+  DRAFT_KEY,
+  OWNER_EXAMPLES,
+  PUBLISHED_KEY,
+  OTHER_SUBJECT,
+  SAMPLE_DRAFT,
+  jobRows,
+  readStoredJob,
+  useJobSnapshot,
+  type JobConditions,
+} from "./job-conditions";
+import { newPostingId } from "./job-identifiers";
+import { readDayTimes, timeErrors } from "./weekly-hours";
 
 /** Check required selections and cross-field constraints before opening the review step. */
 function validateJob(job: JobConditions) {
   const errors: Record<string, string> = {};
   if (!job.title.trim()) errors.title = "구인 제목을 입력해 주세요.";
   if (!job.subjects.length) errors.subjects = "과목을 하나 이상 선택해 주세요.";
+  if (job.subjects.includes(OTHER_SUBJECT) && !job.otherSubjectName.trim())
+    errors.otherSubjectName = "기타 과목명을 입력해 주세요.";
   if (!job.grades.length)
     errors.grades = "대상 학년을 하나 이상 선택해 주세요.";
-  if (!job.region) errors.region = "근무 지역을 선택해 주세요.";
+  if (!resolveWorkRegion(job.region).full)
+    errors.region = "근무할 읍·면·동을 선택해 주세요.";
   if (!job.startFlexible && !job.startDate)
     errors.startDate =
       "근무 시작 예정일을 선택하거나 협의 가능을 체크해 주세요.";
@@ -174,8 +69,7 @@ function validateJob(job: JobConditions) {
   if (!Number.isInteger(Number(job.people)) || Number(job.people) < 1)
     errors.people = "모집 인원은 1명 이상의 정수로 입력해 주세요.";
   if (!job.days.length) errors.days = "근무 요일을 하나 이상 선택해 주세요.";
-  if (!job.startTime || !job.endTime || job.startTime >= job.endTime)
-    errors.time = "종료 시간은 시작 시간보다 늦어야 합니다.";
+  Object.assign(errors, timeErrors(job.days, job.dayTimes));
   if (
     !job.payMin ||
     Number(job.payMin) <= 0 ||
@@ -198,16 +92,27 @@ export function JobConditionForm({
 }) {
   const router = useRouter();
   const published = useJobSnapshot(jobId);
-  const draftKey = DRAFT_KEY + ":" + jobId;
-  const draft = usePreviewValue(draftKey);
+  const editing = state === "edit";
+  const draftKey = DRAFT_KEY + (editing ? ":edit:" + jobId : ":new");
+  const legacyKey = DRAFT_KEY + ":" + (editing ? jobId : "job-101");
+  const currentDraft = usePreviewValue(draftKey);
+  const legacyDraft = usePreviewValue(legacyKey);
+  const draft = currentDraft ?? legacyDraft;
+  const activeDraft = useRef<{ key: string; raw: string } | null>(null);
+  const academyRegion = resolveWorkRegion(
+    usePreviewValue(ACADEMY_REGION_KEY) ?? "",
+  ).full;
+  const submitting = useRef(false);
   const [edited, setJob] = useState<JobConditions | null>(null);
   const initial =
     state === "edit"
       ? published
       : state === "error"
         ? { ...SAMPLE_DRAFT, title: "", subjects: [], region: "" }
-        : SAMPLE_DRAFT;
+        : { ...SAMPLE_DRAFT, region: academyRegion };
   const job = edited ?? initial;
+  const otherSubjectInput = useRef<HTMLInputElement>(null);
+  const hasOtherSubject = job.subjects.includes(OTHER_SUBJECT);
   const [errors, setErrors] = useState<Record<string, string>>(() =>
     state === "error" ? validateJob(job) : {},
   );
@@ -218,21 +123,58 @@ export function JobConditionForm({
     key: K,
     value: JobConditions[K],
   ) {
-    setJob((current) => ({ ...(current ?? initial), [key]: value }));
+    const clearOther =
+      key === "subjects" &&
+      Array.isArray(value) &&
+      !value.includes(OTHER_SUBJECT);
+    setJob((current) => {
+      const next = { ...(current ?? initial), [key]: value };
+      if (key === "days")
+        next.dayTimes = readDayTimes(next.days, next.dayTimes);
+      if (clearOther) next.otherSubjectName = "";
+      return next;
+    });
     setMessage("");
     setErrors((current) => {
+      if (key === "region" && !value && current.region) return current;
+      if (
+        key === "otherSubjectName" &&
+        typeof value === "string" &&
+        !value.trim() &&
+        current.otherSubjectName
+      )
+        return current;
       const next = { ...current };
       delete next[key];
-      if (key === "startTime" || key === "endTime") delete next.time;
+      if (clearOther) delete next.otherSubjectName;
+      if (key === "dayTimes" || key === "days") {
+        const schedule = { ...job, [key]: value };
+        const remaining = timeErrors(schedule.days, schedule.dayTimes);
+        for (const field of Object.keys(next)) {
+          if (field.startsWith("time-") && !remaining[field])
+            delete next[field];
+        }
+      }
       if (key === "payMin" || key === "payMax") delete next.pay;
       return next;
     });
   }
 
+  /** 불러오거나 직접 저장한 버전만 정리해 다른 탭의 새 초안을 보존한다. */
+  function clearActiveDraft() {
+    const active = activeDraft.current;
+    if (active && localStorage.getItem(active.key) === active.raw)
+      writePreviewValue(active.key, null);
+    activeDraft.current = null;
+  }
+
   /** Persist a local draft only after an explicit save action. */
   function saveDraft() {
     try {
-      writePreviewValue(draftKey, JSON.stringify(job));
+      const raw = JSON.stringify(job);
+      writePreviewValue(draftKey, raw);
+      if (activeDraft.current?.key === legacyKey) clearActiveDraft();
+      activeDraft.current = { key: draftKey, raw };
       setMessage(
         "이 브라우저에 임시 저장했어요. 다음에 이어서 작성할 수 있습니다.",
       );
@@ -244,9 +186,13 @@ export function JobConditionForm({
   /** Restore a saved draft without silently replacing the currently visible sample. */
   function restoreDraft() {
     try {
-      const stored = localStorage.getItem(draftKey);
+      const stored = draft;
       if (stored) {
         setJob(readStoredJob(stored));
+        activeDraft.current = {
+          key: currentDraft ? draftKey : legacyKey,
+          raw: stored,
+        };
         setErrors({});
         setMessage("임시 저장한 조건을 불러왔어요.");
       }
@@ -255,29 +201,60 @@ export function JobConditionForm({
     }
   }
 
-  /** Stop on invalid values and move focus to the first field that needs attention. */
-  function openReview() {
+  /** 검토 또는 등록 직전의 조건을 검사하고 첫 번째 오류로 포커스를 옮긴다. */
+  function canSubmitJob() {
     const next = validateJob(job);
     setErrors(next);
     if (Object.keys(next).length) {
+      setReview(false);
       requestAnimationFrame(() => {
         const field = document.querySelector<HTMLElement>(
-          ".cf-invalid input, .cf-invalid button, .cf-invalid textarea",
+          ".cf-invalid input, .cf-invalid button, .cf-invalid textarea, .wr-trigger[data-invalid]",
         );
         field?.focus();
         field?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
-    } else setReview(true);
+      return false;
+    }
+    return true;
   }
 
-  /** Carry the reviewed conditions into the next prototype screen. */
+  /** 필수 입력을 마쳤으면 모집 전 검토 창을 연다. */
+  function openReview() {
+    if (canSubmitJob()) setReview(true);
+  }
+
+  /** 공개 가능 상태는 공고 하나의 저장으로 전환하고 수정 시 최초 게시 시각을 유지한다. */
   function confirmReview() {
+    if (submitting.current || !canSubmitJob()) return;
+    submitting.current = true;
     try {
-      writePreviewValue(PUBLISHED_KEY + ":" + jobId, JSON.stringify(job));
-      writePreviewValue(draftKey, null);
+      const id = state === "edit" ? jobId : newPostingId();
+      const key = PUBLISHED_KEY + ":" + id;
+      const previous = localStorage.getItem(key);
+      const original = previous && JSON.parse(previous);
+      const publishedAt =
+        original?.publishedAt ??
+        OWNER_EXAMPLES[id]?.publishedAt ??
+        new Date().toISOString();
+      writePreviewValue(
+        key,
+        JSON.stringify({
+          ...job,
+          otherSubjectName: job.otherSubjectName.trim(),
+          publishedAt,
+        }),
+      );
+      // 게시가 끝났으면 초안 정리 실패 때문에 같은 공고를 재등록하지 않는다.
+      try {
+        clearActiveDraft();
+      } catch {
+        /* 저장된 공고는 계속 열 수 있다. */
+      }
       setReview(false);
-      router.push(`/owner/jobs/${jobId}`);
+      router.push(`/owner/jobs/${id}`);
     } catch {
+      submitting.current = false;
       setMessage("조건을 저장하지 못했어요. 다시 시도해 주세요.");
       setReview(false);
     }
@@ -301,8 +278,8 @@ export function JobConditionForm({
           <b>*</b> 필수 입력
         </span>
         <span>
-          <ShieldCheck size={15} /> 학원 인증 완료 · 구인 조건은 비공개로
-          제안돼요
+          <ShieldCheck size={15} /> 학원 인증 완료 · 모집을 시작하면 익명 공고로
+          공개돼요
         </span>
       </div>
       {draft && (
@@ -345,7 +322,11 @@ export function JobConditionForm({
               label="과목 (복수 선택)"
               required
               error={errors.subjects}
-              hint="담당할 과목을 하나 이상 선택해 주세요."
+              hint={
+                hasOtherSubject
+                  ? undefined
+                  : "담당할 과목을 하나 이상 선택해 주세요."
+              }
             >
               <ChoicePopover
                 label="과목"
@@ -353,7 +334,16 @@ export function JobConditionForm({
                 values={job.subjects}
                 onChange={(values) => update("subjects", values)}
                 invalid={Boolean(errors.subjects)}
+                detailInput={{ option: OTHER_SUBJECT, ref: otherSubjectInput }}
               />
+              {hasOtherSubject && (
+                <OtherSubjectField
+                  inputRef={otherSubjectInput}
+                  value={job.otherSubjectName}
+                  error={errors.otherSubjectName}
+                  onChange={(value) => update("otherSubjectName", value)}
+                />
+              )}
             </ConditionField>
             <ConditionField
               label="대상 학년"
@@ -399,17 +389,13 @@ export function JobConditionForm({
             <ConditionField
               label="근무 지역"
               required
-              error={errors.region}
-              hint="등록한 학원의 지역을 기본으로 표시해요."
+              wide
+              hint="학원 기본 정보의 지역을 먼저 표시해요. 이 공고의 근무지는 변경할 수 있어요."
             >
-              <ChoicePopover
-                label="근무 지역"
-                options={REGIONS}
-                values={job.region ? [job.region] : []}
-                onChange={(value) => update("region", value[0] || "")}
-                search
-                single
-                invalid={Boolean(errors.region)}
+              <WorkRegionPicker
+                value={job.region}
+                error={errors.region}
+                onChange={(value) => update("region", value)}
               />
             </ConditionField>
             <ConditionField label="근무 기간" required>
@@ -471,25 +457,19 @@ export function JobConditionForm({
                 onChange={(event) => update("deadline", event.target.value)}
               />
             </ConditionField>
-            <ConditionField
-              label="근무 요일"
-              required
-              error={errors.days}
-              hint="복수 선택 가능 · 선택한 요일에 같은 시간이 적용돼요."
-            >
+            <ConditionField label="근무 요일" required error={errors.days} wide>
               <DayPicker
                 values={job.days}
                 onChange={(value) => update("days", value)}
               />
             </ConditionField>
-            <ConditionField label="근무 시간" required error={errors.time}>
-              <TimeRange
-                start={job.startTime}
-                end={job.endTime}
-                onStart={(value) => update("startTime", value)}
-                onEnd={(value) => update("endTime", value)}
-              />
-            </ConditionField>
+            <WeeklyTimeInputs
+              label="요일별 근무 시간"
+              days={job.days}
+              times={job.dayTimes}
+              errors={errors}
+              onChange={(value) => update("dayTimes", value)}
+            />
             <div className="cf-pay-block cf-wide">
               <div className="cf-pay-heading">
                 <h3>
@@ -701,8 +681,8 @@ export function JobConditionForm({
         <div className="cf-review-privacy">
           <ShieldCheck size={18} />
           <span>
-            구인은 공개 검색되지 않습니다. 모집 시작 후 익명 후보를 확인하고
-            개별 제안을 보낼 수 있어요.
+            모집을 시작하면 수업·동네·시간·급여가 익명 공고에 표시돼요.
+            학원명·상세 주소·연락처는 양측 동의 전까지 비공개예요.
           </span>
         </div>
         <div className="cf-dialog-actions">

@@ -1,3 +1,4 @@
+import { weeklySummary } from "../weekly-hours";
 import {
   ArrowRight,
   Clock3,
@@ -5,15 +6,22 @@ import {
   Plus,
   ShieldCheck,
 } from "lucide-react";
+import { publicNumber } from "../job-identifiers";
+import {
+  useOwnerJobIds,
+  usePublicJobs,
+  todayInKorea,
+} from "../public-job-data";
 import { usePreviewValue } from "../preview-storage";
-import { useJobSnapshot, jobPay } from "../job-condition-form";
+import { useJobSnapshot, jobPay } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
 /** 구인 목록과 제안·면접 요약을 표시한다. */
 export function HomeScreen() {
-  const firstPaused = usePreviewValue("baton:job-paused:job-101") === "true";
-  const secondPaused = usePreviewValue("baton:job-paused:job-102") === "true";
-  const openJobCount = Number(!firstPaused) + Number(!secondPaused);
+  const ids = useOwnerJobIds();
+  const { result } = usePublicJobs();
+  const visible = new Set(result?.jobs.map((job) => job.id));
+  const openJobCount = ids.filter((id) => visible.has(publicNumber(id))).length;
   return (
     <>
       <PageHeading
@@ -67,8 +75,19 @@ export function HomeScreen() {
               새 구인 등록 <ArrowRight size={15} />
             </ServiceLink>
           </div>
-          <JobCard jobId="job-101" count="제안 2 · 면접 1" />
-          <JobCard jobId="job-102" count="제안 1 · 면접 0" />
+          {ids.map((id) => (
+            <JobCard
+              key={id}
+              jobId={id}
+              count={
+                id === "job-101"
+                  ? "제안 2 · 면접 1"
+                  : id === "job-102"
+                    ? "제안 1 · 면접 0"
+                    : "제안 0 · 면접 0"
+              }
+            />
+          ))}
         </section>
         <div className="svc-stack">
           <section className="svc-panel">
@@ -134,14 +153,16 @@ function JobCard({ jobId, count }: { jobId: string; count: string }) {
       <div className="svc-job-title">
         <h3>{job.title}</h3>
         <Status tone={paused ? "amber" : "blue"}>
-          {paused ? "모집 중지" : "모집 중"}
+          {job.deadline < todayInKorea()
+            ? "마감"
+            : paused
+              ? "모집 중지"
+              : "모집 중"}
         </Status>
         <ArrowRight size={17} />
       </div>
       <div className="svc-job-meta">
-        <span>
-          {job.days.join("·")} {job.startTime}–{job.endTime}
-        </span>
+        <span>{weeklySummary(job.days, job.dayTimes, " / ")}</span>
         <i />
         <span>
           {jobId === "job-102"

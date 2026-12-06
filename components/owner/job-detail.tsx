@@ -1,7 +1,10 @@
+import { publicNumber, editJobUrl } from "../job-identifiers";
+import { todayInKorea } from "../public-job-data";
+import { weeklySummary } from "../weekly-hours";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Users } from "lucide-react";
 import { usePreviewValue, writePreviewValue } from "../preview-storage";
-import { useJobSnapshot, jobPay, jobTeachingRows } from "../job-condition-form";
+import { useJobSnapshot, jobPay, jobTeachingRows } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
 /** 구인 조건 요약과 제안·면접 현황을 전환한다. */
@@ -11,6 +14,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
   const hasCandidateExamples = jobId === "job-101";
   const pausedKey = "baton:job-paused:" + jobId;
   const paused = usePreviewValue(pausedKey) === "true";
+  const expired = job.deadline < todayInKorea();
+  const secondExample = jobId === "job-102";
   const [notice, setNotice] = useState("");
 
   /** 모집 표시 상태를 이 기기의 미리보기에 적용한다. */
@@ -33,7 +38,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
         description={`${job.region} · ${job.lesson} · ${job.people}명 모집`}
         action={
           <Status tone={paused ? "amber" : "blue"}>
-            {paused ? "모집 중지" : "모집 중"}
+            {expired ? "마감" : paused ? "모집 중지" : "모집 중"}
           </Status>
         }
       />
@@ -41,12 +46,17 @@ export function JobDetail({ jobId }: { jobId: string }) {
         <ActionButton kind="quiet" onClick={toggleRecruitment}>
           {paused ? "모집 재개" : "모집 중지"}
         </ActionButton>
-        <ActionButton
-          kind="outline"
-          href={`/owner/jobs/new?state=${jobId === "job-102" ? "edit-102" : "edit"}`}
-        >
+        <ActionButton kind="outline" href={editJobUrl(jobId)}>
           조건 수정
         </ActionButton>
+        {!expired && !paused && (
+          <ActionButton
+            kind="outline"
+            href={`/jobs/${publicNumber(jobId)}?role=owner`}
+          >
+            익명 공고 보기
+          </ActionButton>
+        )}
         <ActionButton href={`/owner/jobs/${jobId}/candidates`}>
           <Users size={16} /> 조건에 맞는 강사 보기
         </ActionButton>
@@ -63,7 +73,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
           className={tab === "제안·면접" ? "active" : ""}
           onClick={() => setTab("제안·면접")}
         >
-          제안·면접 <span>{hasCandidateExamples ? 3 : 1}</span>
+          제안·면접{" "}
+          <span>{hasCandidateExamples ? 3 : Number(secondExample)}</span>
         </button>
       </div>
       {tab === "조건 요약" ? (
@@ -78,10 +89,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
                 ...jobTeachingRows(job),
                 ["근무 형태", `${job.lesson} · ${job.duration}`],
                 ["근무지", job.region],
-                [
-                  "일정",
-                  `${job.days.join("·")} ${job.startTime}–${job.endTime}`,
-                ],
+                ["일정", `${weeklySummary(job.days, job.dayTimes, " / ")}`],
                 ["급여", jobPay(job)],
                 ["경력", job.experience],
                 [
@@ -127,7 +135,9 @@ export function JobDetail({ jobId }: { jobId: string }) {
                   </div>
                 </>
               ) : (
-                <p className="svc-muted">진행 중인 제안 1건</p>
+                <p className="svc-muted">
+                  진행 중인 제안 {Number(secondExample)}건
+                </p>
               )}
             </section>
             <section className="svc-panel">
@@ -170,7 +180,9 @@ export function JobDetail({ jobId }: { jobId: string }) {
               </ActionButton>
             </div>
           ) : (
-            <p className="svc-muted">진행 중인 제안 1건 · 예정된 면접 0건</p>
+            <p className="svc-muted">
+              진행 중인 제안 {Number(secondExample)}건 · 예정된 면접 0건
+            </p>
           )}
         </section>
       )}
