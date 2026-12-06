@@ -1,3 +1,5 @@
+import { jobFieldErrors } from "@/app/owner/_lib/job-validation";
+import { SAMPLE_DRAFT } from "@/components/job-conditions";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { OwnerPages } from "@/components/owner-pages";
@@ -11,6 +13,15 @@ async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
     <OwnerPages
       path="/owner/jobs/new"
       state={state}
+      initialErrors={
+        state === "contact"
+          ? jobFieldErrors(
+              { ...SAMPLE_DRAFT, title: "중등 수학 · 연락처 010-0000-0000" },
+              [],
+              true,
+            )
+          : undefined
+      }
       editId={typeof jobId === "string" ? jobId : undefined}
     />
   );

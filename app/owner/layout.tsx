@@ -2,16 +2,18 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Loading from "@/app/loading";
 import { AcademyProvider } from "@/components/owner/academy-context";
-import { AcademyValidation, ownerWorkspace } from "./_lib/academy-store";
+import { AcademyValidation, recruitmentAccess } from "./_lib/academy-store";
+import { ownerRecruitments } from "./_lib/owner-recruitments";
 import "@/components/owner/academies.css";
+import "@/components/owner/recruitment.css";
 
 /** 원장과 개인 시연 공간만 해당 학원 정보를 받는다. 강사 세션에는 상세 값을 전송하지 않는다. */
 async function OwnerWorkspace({ children }: { children: React.ReactNode }) {
-  const workspace = await ownerWorkspace().catch((error: unknown) => {
+  const access = await recruitmentAccess().catch((error: unknown) => {
     if (error instanceof AcademyValidation) return null;
     throw error;
   });
-  if (!workspace) {
+  if (!access) {
     return (
       <main className="missing-page">
         <h1>원장 계정에서 이용해 주세요.</h1>
@@ -19,7 +21,12 @@ async function OwnerWorkspace({ children }: { children: React.ReactNode }) {
       </main>
     );
   }
-  return <AcademyProvider workspace={workspace}>{children}</AcademyProvider>;
+  const { jobs, now } = await ownerRecruitments(access);
+  return (
+    <AcademyProvider workspace={access.workspace} jobs={jobs} now={now}>
+      {children}
+    </AcademyProvider>
+  );
 }
 
 /** 요청별 학원 정보를 읽는 동안 공통 로딩 상태를 표시한다. */

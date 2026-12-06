@@ -27,23 +27,7 @@ export const GRADES = [
   "고2",
   "고3",
 ];
-export const SUBJECTS = [
-  "국어",
-  "영어",
-  "수학",
-  "과학",
-  "사회",
-  "논술",
-  "기타",
-];
-export const LESSONS = ["정규 강의", "파트 강의", "특강", "대체 강의"];
-export const DUTIES = [
-  "교재 연구",
-  "학생 상담",
-  "학부모 상담",
-  "학습 관리",
-  "수업 외 업무 없음",
-];
+export { SUBJECTS, LESSONS, DUTIES } from "./job-options";
 
 /** Display a form field with a persistent label, required marker, and inline feedback. */
 export function ConditionField({
@@ -497,10 +481,7 @@ export function WeeklyTimeInputs({
   );
 }
 
-/** Format a stored ISO date for compact, unambiguous review text. */
-export function displayDate(value: string) {
-  return value ? value.replaceAll("-", ".") : "선택 전";
-}
+export { displayDate } from "./recruitment-time";
 
 /** Display a numbered section and keep the explanatory sentence close to its heading. */
 export function ConditionSection({

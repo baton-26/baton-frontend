@@ -1,6 +1,6 @@
-import { usePreviewValue } from "./preview-storage";
-import { displayDate, SUBJECTS } from "./condition-controls";
-import { readSubjectName } from "./other-subject-field";
+import { SUBJECTS, normalizeAudiences } from "./job-options";
+import { deadlineLabel, displayDate } from "./recruitment-time";
+import { readSubjectName } from "./subject-name";
 import { resolveWorkRegion } from "./work-regions";
 import {
   DEFAULT_RANGE,
@@ -24,6 +24,8 @@ export const DEFAULT_JOB = {
   endDate: "",
   startFlexible: false,
   deadline: "2026-12-20",
+  deadlineTime: "18:00",
+  board: false,
   people: "1",
   days: ["월", "수", "금"],
   dayTimes: readDayTimes(["월", "수", "금"], {
@@ -47,15 +49,15 @@ export const DEFAULT_JOB = {
 };
 const MATH_JOB = {
   ...DEFAULT_JOB,
-  experience: "경력 무관",
-  startFlexible: true,
-  deadline: "2026-12-13",
+  board: true,
+  flexibility: { ...DEFAULT_JOB.flexibility, 급여: "필수" },
 };
 const ENGLISH_JOB = {
   ...DEFAULT_JOB,
   title: "초등 영어 파트 강사",
   subjects: ["영어"],
-  grades: ["초4", "초5", "초6"],
+  grades: ["초등 고학년(4~6)"],
+  board: true,
   lesson: "파트 강의",
   days: ["화", "목"],
   dayTimes: {
@@ -85,6 +87,7 @@ export type JobConditions = typeof DEFAULT_JOB;
 
 export const SAMPLE_DRAFT: JobConditions = {
   ...DEFAULT_JOB,
+  deadlineTime: "",
   region: "",
   title: "중등 수학·과학 정규 강사",
   subjects: ["수학", "과학"],
@@ -116,6 +119,20 @@ export function readStoredJob(raw: string): JobConditions {
   return {
     ...DEFAULT_JOB,
     ...conditions,
+    grades: normalizeAudiences(
+      Array.isArray(saved.grades)
+        ? saved.grades.filter((g: unknown) => typeof g === "string")
+        : DEFAULT_JOB.grades,
+    ),
+    duration:
+      saved.duration === "단기"
+        ? "단기 근무"
+        : saved.duration === "장기"
+          ? "장기 근무"
+          : (saved.duration ?? DEFAULT_JOB.duration),
+    deadlineTime:
+      typeof saved.deadlineTime === "string" ? saved.deadlineTime : "23:59",
+    board: saved.board === true,
     days,
     dayTimes: readDayTimes(days, dayTimes, {
       start: startTime ?? DEFAULT_RANGE.start,
@@ -139,7 +156,7 @@ export function jobTeachingRows(job: JobConditions): [string, string][] {
   );
   return [
     ["과목", names.join(" · ") || "선택 전"],
-    ["대상 학년", job.grades.join(" · ") || "선택 전"],
+    ["수강 대상", job.grades.join(" · ") || "선택 전"],
   ];
 }
 
@@ -153,9 +170,10 @@ export function jobPay(job: JobConditions) {
 /** Reuse the same values in the preview, review step, and saved job detail. */
 export function jobRows(job: JobConditions): [string, string][] {
   return [
+    ["게시판 공개", job.board ? "공개" : "비공개"],
     ["근무 지역", resolveWorkRegion(job.region).full || "선택 전"],
     ...jobTeachingRows(job),
-    ["형태·기간", `${job.lesson} · ${job.duration}`],
+    ["형태·기간", `${job.lesson} · ${job.duration.replace(" 근무", "")}`],
     ["일정", weeklySummary(job.days, job.dayTimes)],
     ["급여", jobPay(job)],
     [
@@ -165,19 +183,7 @@ export function jobRows(job: JobConditions): [string, string][] {
     ...(job.duration === "단기 근무"
       ? [["종료일", displayDate(job.endDate)] as [string, string]]
       : []),
-    ["모집", `${job.people || "—"}명 · ${displayDate(job.deadline)} 마감`],
+    ["모집 인원", `${job.people || "—"}명`],
+    ["모집 마감", deadlineLabel(job.deadline, job.deadlineTime)],
   ];
-}
-
-/** Restore the explicit preview publication without treating it as a server-side record. */
-export function useJobSnapshot(jobId = "job-101") {
-  const stored = usePreviewValue(PUBLISHED_KEY + ":" + jobId);
-  if (stored) {
-    try {
-      return readStoredJob(stored);
-    } catch {
-      /* 이전 형식 또는 손상된 초안은 예시로 표시한다. */
-    }
-  }
-  return OWNER_EXAMPLES[jobId]?.job ?? DEFAULT_JOB;
 }

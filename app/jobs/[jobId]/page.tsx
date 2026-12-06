@@ -3,11 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Loading from "@/app/loading";
 import { BoardHeader, PublicJobDetail } from "@/components/public-job-detail";
-import {
-  currentBoardSession,
-  forViewer,
-  visibleSummaries,
-} from "../_lib/board-server";
+import { currentBoardSession, visibleJobs } from "../_lib/board-server";
 
 /** 시안의 공개 공고 경로로 동적 상세 셸을 검증한다. */
 export function generateStaticParams() {
@@ -18,7 +14,7 @@ export function generateStaticParams() {
 async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
   const { jobId } = await params;
   const { role, validUntil } = await currentBoardSession();
-  const row = (await visibleSummaries()).find((job) => job.id === jobId);
+  const row = (await visibleJobs(role)).find((job) => job.id === jobId);
   if (!row) notFound();
   const query = await searchParams;
   const filters = new URLSearchParams();
@@ -37,11 +33,7 @@ async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
     <>
       <BoardSessionRefresh validUntil={validUntil} />
       <BoardHeader role={role} path={"/jobs/" + jobId + suffix} />
-      <PublicJobDetail
-        role={role}
-        job={forViewer(row, role)}
-        back={"/jobs" + suffix}
-      />
+      <PublicJobDetail role={role} job={row} back={"/jobs" + suffix} />
     </>
   );
 }

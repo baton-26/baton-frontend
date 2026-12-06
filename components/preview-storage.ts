@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+export const ownerWorkspaceChangeKey = "baton:academy-updated";
 const previewChange = "baton-preview-storage-change";
 
 /** 브라우저 안에서 저장한 변경과 다른 탭에서 저장한 변경을 모두 구독한다. */

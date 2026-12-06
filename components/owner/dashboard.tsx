@@ -2,25 +2,24 @@ import { useOwnerAcademy } from "./academy-context";
 import { mainAcademyId, statusLabel } from "./academy-types";
 import { weeklySummary } from "../weekly-hours";
 import { ArrowRight, Clock3, LockKeyhole, ShieldCheck } from "lucide-react";
-import { publicNumber } from "../job-identifiers";
 import {
-  useOwnerJobIds,
-  useOwnerPublicationPreview,
-  todayInKorea,
-} from "../public-job-data";
-import { usePreviewValue } from "../preview-storage";
-import { useJobSnapshot, jobPay } from "../job-conditions";
+  effectiveState,
+  recruitmentLabels,
+  type OwnerRecruitment,
+} from "../recruitment";
+import { useManagedJobs } from "../public-job-data";
+import { jobPay } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
 /** 구인 목록과 제안·면접 요약을 표시한다. */
 export function HomeScreen() {
   const { academy } = useOwnerAcademy();
-  const ids = useOwnerJobIds(academy.id);
+  const { records, now } = useManagedJobs();
   const primary = academy.id === mainAcademyId;
   const approved = academy.status === "approved";
-  const { result } = useOwnerPublicationPreview();
-  const visible = new Set(result?.jobs.map((job) => job.id));
-  const openJobCount = ids.filter((id) => visible.has(publicNumber(id))).length;
+  const openJobCount = records.filter(
+    (record) => effectiveState(record, now) === "open",
+  ).length;
   return (
     <>
       <PageHeading
@@ -85,21 +84,11 @@ export function HomeScreen() {
               {approved ? "새 구인 등록" : "초안 작성"} <ArrowRight size={15} />
             </ServiceLink>
           </div>
-          {!ids.length && (
+          {!records.length && (
             <p className="oa-empty">이 학원에 등록한 구인이 아직 없어요.</p>
           )}
-          {ids.map((id) => (
-            <JobCard
-              key={id}
-              jobId={id}
-              count={
-                id === "job-101"
-                  ? "제안 2 · 면접 1"
-                  : id === "job-102"
-                    ? "제안 1 · 면접 0"
-                    : "제안 0 · 면접 0"
-              }
-            />
+          {records.map((record) => (
+            <JobCard key={record.id} record={record} now={now} />
           ))}
         </section>
         {primary && (
@@ -161,19 +150,19 @@ export function HomeScreen() {
   );
 }
 /** 구인 하나의 근무 조건과 진행 상황을 요약한다. */
-function JobCard({ jobId, count }: { jobId: string; count: string }) {
-  const job = useJobSnapshot(jobId);
-  const paused = usePreviewValue("baton:job-paused:" + jobId) === "true";
+function JobCard({ record, now }: { record: OwnerRecruitment; now: number }) {
+  const { job, id: jobId } = record;
+  const state = effectiveState(record, now);
   return (
     <ServiceLink href={`/owner/jobs/${jobId}`} className="svc-job-card">
       <div className="svc-job-title">
-        <h3>{job.title}</h3>
-        <Status tone={paused ? "amber" : "blue"}>
-          {job.deadline < todayInKorea()
-            ? "마감"
-            : paused
-              ? "모집 중지"
-              : "모집 중"}
+        <h3>{job.title || "제목 없는 구인 초안"}</h3>
+        <Status
+          tone={
+            state === "open" ? "green" : state === "paused" ? "amber" : "gray"
+          }
+        >
+          {recruitmentLabels[state]}
         </Status>
         <ArrowRight size={17} />
       </div>
@@ -188,7 +177,11 @@ function JobCard({ jobId, count }: { jobId: string; count: string }) {
       </div>
       <div className="svc-job-bottom">
         <small>{job.region}</small>
-        <b>{count}</b>
+        <b>
+          {state === "draft"
+            ? "작성 중"
+            : "진행 중인 추천 " + record.ongoing + "건"}
+        </b>
       </div>
     </ServiceLink>
   );

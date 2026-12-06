@@ -1,5 +1,16 @@
 "use client";
-import { issueBoardNumber } from "@/app/jobs/_lib/actions";
+import {
+  reviewRecruitment,
+  saveRecruitment,
+} from "@/app/owner/_lib/recruitment-actions";
+import {
+  effectiveState,
+  recruitmentLabels,
+  validateJob,
+  type OwnerRecruitment,
+} from "./recruitment";
+import { AUDIENCES, EXPERIENCE } from "./job-options";
+import { announceAcademyChange } from "./owner/academy-context";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -7,12 +18,12 @@ import { usePreviewValue, writePreviewValue } from "./preview-storage";
 import { WorkRegionPicker } from "./work-region-picker";
 import { useOwnerAcademy } from "./owner/academy-context";
 import { mainAcademyId, statusLabel } from "./owner/academy-types";
-import { resolveWorkRegion } from "./work-regions";
 import { OtherSubjectField } from "./other-subject-field";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   MapPin,
   ShieldCheck,
 } from "lucide-react";
@@ -25,7 +36,6 @@ import {
   ConditionSelect,
   DayPicker,
   DUTIES,
-  GRADES,
   LESSONS,
   SegmentedChoice,
   SUBJECTS,
@@ -34,100 +44,86 @@ import {
 
 import {
   DRAFT_KEY,
-  OWNER_EXAMPLES,
   PUBLISHED_KEY,
   OTHER_SUBJECT,
   SAMPLE_DRAFT,
   jobRows,
   readStoredJob,
-  useJobSnapshot,
   type JobConditions,
 } from "./job-conditions";
 import { newPostingRequestKey } from "./job-identifiers";
 import { readDayTimes, timeErrors } from "./weekly-hours";
 
-/** Check required selections and cross-field constraints before opening the review step. */
-function validateJob(job: JobConditions) {
-  const errors: Record<string, string> = {};
-  if (!job.title.trim()) errors.title = "구인 제목을 입력해 주세요.";
-  if (!job.subjects.length) errors.subjects = "과목을 하나 이상 선택해 주세요.";
-  if (job.subjects.includes(OTHER_SUBJECT) && !job.otherSubjectName.trim())
-    errors.otherSubjectName = "기타 과목명을 입력해 주세요.";
-  if (!job.grades.length)
-    errors.grades = "대상 학년을 하나 이상 선택해 주세요.";
-  if (!resolveWorkRegion(job.region).full)
-    errors.region = "근무할 읍·면·동을 선택해 주세요.";
-  if (!job.startFlexible && !job.startDate)
-    errors.startDate =
-      "근무 시작 예정일을 선택하거나 협의 가능을 체크해 주세요.";
-  if (
-    job.duration === "단기 근무" &&
-    (!job.endDate || (!job.startFlexible && job.endDate <= job.startDate))
-  )
-    errors.endDate = "근무 시작 예정일보다 늦은 종료일을 선택해 주세요.";
-  if (!job.deadline) errors.deadline = "모집 마감일을 선택해 주세요.";
-  else if (!job.startFlexible && job.startDate && job.deadline > job.startDate)
-    errors.deadline =
-      "모집 마감일은 근무 시작 예정일 이전 또는 같은 날로 선택해 주세요.";
-  if (!Number.isInteger(Number(job.people)) || Number(job.people) < 1)
-    errors.people = "모집 인원은 1명 이상의 정수로 입력해 주세요.";
-  if (!job.days.length) errors.days = "근무 요일을 하나 이상 선택해 주세요.";
-  Object.assign(errors, timeErrors(job.days, job.dayTimes));
-  if (
-    !job.payMin ||
-    Number(job.payMin) <= 0 ||
-    !job.payMax ||
-    Number(job.payMax) < Number(job.payMin)
-  )
-    errors.pay = "급여 하한은 0보다 크게, 상한은 하한 이상으로 입력해 주세요.";
-  if (!job.description.trim())
-    errors.description = "담당 수업과 필수 조건을 입력해 주세요.";
-  return errors;
-}
-
 /** Build the owner form from structured conditions and reflect every selection in the review. */
 export function JobConditionForm({
   state,
   jobId = "job-101",
+  record,
+  initialErrors,
 }: {
   state?: string;
   jobId?: string;
+  record?: OwnerRecruitment;
+  initialErrors?: Record<string, string>;
 }) {
   const router = useRouter();
-  const { academy } = useOwnerAcademy();
-  const published = useJobSnapshot(jobId);
-  const editing = state === "edit";
+  const { academy, academies, jobs, now } = useOwnerAcademy();
+  const [academyId, setAcademyId] = useState(record?.academyId ?? academy.id);
+  const school = academies.find((a) => a.id === academyId) ?? academy;
+  const postingRegion =
+    school.id === academy.id ? academy.region : school.region;
+  const editing = !!record && record.state !== "draft";
+  const [baseVersion] = useState(record?.version);
+  const stage = record ? effectiveState(record, now) : "draft";
+  const legacyState = record?.version === -1 ? stage : undefined;
+  const [activeDraft, setActiveDraft] = useState<{
+    id: string;
+    version: number;
+  } | null>(
+    record?.state === "draft"
+      ? { id: record.id, version: record.version }
+      : null,
+  );
   const draftKey =
     DRAFT_KEY +
     (editing
       ? ":edit:" + jobId
-      : academy.id === mainAcademyId
+      : school.id === mainAcademyId
         ? ":new"
-        : ":new:" + academy.id);
+        : ":new:" + school.id);
   const legacyKey = DRAFT_KEY + ":" + (editing ? jobId : "job-101");
   const currentDraft = usePreviewValue(draftKey);
   const legacyDraft = usePreviewValue(legacyKey);
-  const draft =
+  const localDraft =
     currentDraft ??
-    (editing || academy.id === mainAcademyId ? legacyDraft : null);
-  const activeDraft = useRef<{ key: string; raw: string } | null>(null);
-  const academyRegion = academy.region;
+    (editing || school.id === mainAcademyId ? legacyDraft : null);
+  const remoteDraft =
+    !record && !activeDraft
+      ? jobs.find((j) => j.academyId === school.id && j.state === "draft")
+      : undefined;
+  const draft = remoteDraft || localDraft;
+  const loadedLocal = useRef<{ key: string; raw: string } | null>(null);
   const submitting = useRef(false);
   const registrationKey = useRef<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [edited, setJob] = useState<JobConditions | null>(null);
-  const initial =
-    state === "edit"
-      ? published
-      : state === "error"
-        ? { ...SAMPLE_DRAFT, title: "", subjects: [], region: "" }
-        : { ...SAMPLE_DRAFT, region: academyRegion };
+  const initial: JobConditions = record?.job ?? {
+    ...SAMPLE_DRAFT,
+    region: postingRegion,
+    ...(state === "error" ? { title: "", subjects: [], region: "" } : {}),
+    ...(state === "contact"
+      ? { title: "중등 수학 · 연락처 010-0000-0000" }
+      : {}),
+    ...(state === "short" ? { duration: "단기 근무" } : {}),
+    ...(state === "review" ? { deadlineTime: "18:00" } : {}),
+  };
   const job = edited ?? initial;
   const otherSubjectInput = useRef<HTMLInputElement>(null);
   const hasOtherSubject = job.subjects.includes(OTHER_SUBJECT);
-  const [errors, setErrors] = useState<Record<string, string>>(() =>
-    state === "error" ? validateJob(job) : {},
+  const [errors, setErrors] = useState<Record<string, string>>(
+    () => initialErrors ?? (state === "error" ? validateJob(job, now) : {}),
   );
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState(state === "review");
   const [message, setMessage] = useState("");
   /** Clear stale feedback for edited data; full validation runs again on review. */
   function update<K extends keyof JobConditions>(
@@ -143,6 +139,7 @@ export function JobConditionForm({
       if (key === "days")
         next.dayTimes = readDayTimes(next.days, next.dayTimes);
       if (clearOther) next.otherSubjectName = "";
+      if (key === "duration" && value !== "단기 근무") next.endDate = "";
       return next;
     });
     setMessage("");
@@ -157,6 +154,9 @@ export function JobConditionForm({
         return current;
       const next = { ...current };
       delete next[key];
+      delete next.form;
+      if (key === "deadline") delete next.deadlineTime;
+      if (key === "duration") delete next.endDate;
       if (clearOther) delete next.otherSubjectName;
       if (key === "dayTimes" || key === "days") {
         const schedule = { ...job, [key]: value };
@@ -171,116 +171,151 @@ export function JobConditionForm({
     });
   }
 
-  /** 불러오거나 직접 저장한 버전만 정리해 다른 탭의 새 초안을 보존한다. */
-  function clearActiveDraft() {
-    const active = activeDraft.current;
-    if (active && localStorage.getItem(active.key) === active.raw)
-      writePreviewValue(active.key, null);
-    activeDraft.current = null;
+  /** 소속을 고르면 이 공고의 지역만 바꾸고 나머지 작성 내용은 유지한다. */
+  function chooseAcademy(id: string) {
+    const next = academies.find((a) => a.id === id);
+    if (!next || editing) return;
+    setAcademyId(id);
+    update("region", id === academy.id ? academy.region : next.region);
+    setErrors({});
   }
 
-  /** Persist a local draft only after an explicit save action. */
-  function saveDraft() {
-    try {
-      const raw = JSON.stringify(job);
-      writePreviewValue(draftKey, raw);
-      if (activeDraft.current?.key === legacyKey) clearActiveDraft();
-      activeDraft.current = { key: draftKey, raw };
-      setMessage(
-        "이 브라우저에 임시 저장했어요. 다음에 이어서 작성할 수 있습니다.",
-      );
-    } catch {
-      setMessage("임시 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
-    }
+  /** 불러온 구버전 초안만 지우고 다른 탭이 바꾼 값은 보존한다. */
+  function clearLoadedDraft() {
+    const saved = loadedLocal.current;
+    if (saved && localStorage.getItem(saved.key) === saved.raw)
+      writePreviewValue(saved.key, null);
+    loadedLocal.current = null;
   }
 
-  /** Restore a saved draft without silently replacing the currently visible sample. */
+  /** 선택한 원격 초안 또는 이 브라우저에 남은 예전 초안을 이어 쓴다. */
   function restoreDraft() {
     try {
-      const stored = draft;
-      if (stored) {
-        setJob(readStoredJob(stored));
-        activeDraft.current = {
+      if (remoteDraft) {
+        setActiveDraft({ id: remoteDraft.id, version: remoteDraft.version });
+        setJob(remoteDraft.job);
+      } else if (localDraft) {
+        setJob(readStoredJob(localDraft));
+        loadedLocal.current = {
           key: currentDraft ? draftKey : legacyKey,
-          raw: stored,
+          raw: localDraft,
         };
-        setErrors({});
-        setMessage("임시 저장한 조건을 불러왔어요.");
       }
+      registrationKey.current = null;
+      setErrors({});
+      setMessage("임시 저장한 조건을 불러왔어요.");
     } catch {
       setMessage("저장한 초안을 불러오지 못했어요.");
     }
   }
 
-  /** 검토 또는 등록 직전의 조건을 검사하고 첫 번째 오류로 포커스를 옮긴다. */
-  function canSubmitJob() {
-    const next = validateJob(job);
+  /** 서버가 지정한 입력란에 오류를 표시하고 첫 번째 항목으로 이동한다. */
+  function showErrors(next: Record<string, string>) {
     setErrors(next);
-    if (Object.keys(next).length) {
-      setReview(false);
-      requestAnimationFrame(() => {
-        const field = document.querySelector<HTMLElement>(
-          ".cf-invalid input, .cf-invalid button, .cf-invalid textarea, .wr-trigger[data-invalid]",
-        );
-        field?.focus();
-        field?.scrollIntoView({ block: "center", behavior: "smooth" });
-      });
-      return false;
-    }
-    return true;
+    setReview(false);
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>(
+        ".cf-invalid input,.cf-invalid select,.cf-invalid button,.cf-invalid textarea,.wr-trigger[data-invalid]",
+      );
+      field?.focus();
+      field?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }
 
-  /** 필수 입력을 마쳤으면 모집 전 검토 창을 연다. */
-  function openReview() {
-    if (canSubmitJob()) setReview(true);
-  }
-
-  /** 공개 가능 상태는 공고 하나의 저장으로 전환하고 수정 시 최초 게시 시각을 유지한다. */
-  async function confirmReview() {
-    if (submitting.current || !canSubmitJob()) return;
+  /** 사용자가 검토를 눌렀을 때 필수 조건과 식별 정보에 대한 서버 판단을 확인한다. */
+  async function openReview() {
+    if (submitting.current) return;
     submitting.current = true;
+    setBusy(true);
+    setMessage("");
     try {
+      const errors = await reviewRecruitment(
+        job,
+        school.id,
+        false,
+        editing ? jobId : undefined,
+        legacyState === "closed",
+      );
+      if (Object.keys(errors).length) {
+        showErrors(errors);
+        return;
+      }
+      setErrors({});
+      setReview(true);
+    } catch {
+      showErrors({
+        form: "검토하지 못했어요. 입력한 내용으로 다시 시도해 주세요.",
+      });
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  /** 임시 저장과 모집 확정을 구분하고 완료한 요청만 원장 홈과 게시판에 반영한다. */
+  async function save(draftOnly: boolean) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (draftOnly && editing) {
+        const problems = await reviewRecruitment(job, school.id, true);
+        if (Object.keys(problems).length) {
+          showErrors(problems);
+          return;
+        }
+        const raw = JSON.stringify(job);
+        writePreviewValue(draftKey, raw);
+        loadedLocal.current = { key: draftKey, raw };
+        setMessage(
+          "수정 중인 조건을 임시 저장했어요. 모집 중인 공고에는 반영되지 않아요.",
+        );
+        return;
+      }
       registrationKey.current ??= newPostingRequestKey();
-      // 계정 없는 이전 시연도 이 기기에 저장할 수 있지만 공개 번호는 발급하지 않는다.
-      const issued = editing
-        ? jobId
-        : await issueBoardNumber(registrationKey.current, academy.id);
-      if (issued === false) {
-        submitting.current = false;
-        setReview(false);
-        setMessage("선택한 학원의 인증이 완료된 뒤 모집을 시작할 수 있어요.");
+      const saved = await saveRecruitment({
+        contextId: academy.id,
+        academyId: school.id,
+        id: editing ? jobId : activeDraft?.id,
+        version: editing ? baseVersion : activeDraft?.version,
+        legacyState,
+        requestKey: registrationKey.current,
+        job,
+        draft: draftOnly,
+      });
+      if (!saved.ok) {
+        showErrors(saved.errors);
         router.refresh();
         return;
       }
-      const id = issued ?? "local-" + registrationKey.current;
-      const key = PUBLISHED_KEY + ":" + id;
-      const previous = localStorage.getItem(key);
-      const original = previous && JSON.parse(previous);
-      const publishedAt =
-        original?.publishedAt ??
-        OWNER_EXAMPLES[id]?.publishedAt ??
-        new Date().toISOString();
-      writePreviewValue(
-        key,
-        JSON.stringify({
-          ...job,
-          academyId: academy.id,
-          otherSubjectName: job.otherSubjectName.trim(),
-          publishedAt,
-        }),
-      );
-      // 게시가 끝났으면 초안 정리 실패 때문에 같은 공고를 재등록하지 않는다.
+      registrationKey.current = null;
+      setErrors({});
       try {
-        clearActiveDraft();
+        clearLoadedDraft();
+        if (!draftOnly && baseVersion === -1 && jobId !== saved.id)
+          writePreviewValue(PUBLISHED_KEY + ":" + jobId, null);
       } catch {
-        /* 저장된 공고는 계속 열 수 있다. */
+        /* 이미 반영된 공고는 다시 발행하지 않는다. */
       }
-      setReview(false);
-      router.push(`/owner/jobs/${id}`);
+      if (draftOnly) {
+        setActiveDraft({ id: saved.id, version: saved.version });
+        setJob(job);
+        setMessage(
+          "구인 초안을 임시 저장했어요. 다음에 이어서 작성할 수 있어요.",
+        );
+      } else {
+        setReview(false);
+        router.push("/owner/jobs/" + saved.id);
+      }
+      announceAcademyChange();
     } catch {
+      showErrors({
+        form: "조건을 저장하지 못했어요. 입력한 내용으로 다시 시도해 주세요.",
+      });
+    } finally {
       submitting.current = false;
-      setMessage("조건을 저장하지 못했어요. 다시 시도해 주세요.");
-      setReview(false);
+      setBusy(false);
     }
   }
 
@@ -291,22 +326,24 @@ export function JobConditionForm({
       </a>
       <div className="svc-page-heading">
         <div>
-          <div className="svc-label">구인 관리 / 새 구인</div>
-          <h1>{state === "edit" ? "구인 조건 수정" : "구인 조건 작성"}</h1>
+          <div className="svc-label">
+            구인 관리 / {editing ? "구인 수정" : "새 구인"}
+          </div>
+          <h1>{editing ? "구인 조건 수정" : "구인 조건 작성"}</h1>
           <p>조건을 선택하면 미리보기에 바로 반영돼요.</p>
         </div>
-        <span className="cf-draft-badge">모집 초안</span>
+        <span className="cf-draft-badge">{recruitmentLabels[stage]}</span>
       </div>
       <div className="cf-form-intro">
         <span>
           <b>*</b> 필수 입력
         </span>
         <span>
-          <ShieldCheck size={15} /> {academy.label} ·{" "}
-          {statusLabel[academy.status]}
+          <ShieldCheck size={15} /> {school.label} ·{" "}
+          {statusLabel[school.status]}
         </span>
       </div>
-      {academy.status !== "approved" && (
+      {school.status !== "approved" && (
         <p className="cf-draft-notice">
           이 학원은 초안을 저장할 수 있어요. 인증이 완료되면 모집을 시작할 수
           있어요.
@@ -314,8 +351,8 @@ export function JobConditionForm({
       )}
       {draft && (
         <div className="cf-draft-notice">
-          <span>이 브라우저에 저장한 초안이 있어요.</span>
-          <button type="button" onClick={restoreDraft}>
+          <span>이어서 작성할 초안이 있어요.</span>
+          <button type="button" disabled={busy} onClick={restoreDraft}>
             이어서 작성
           </button>
         </div>
@@ -323,11 +360,38 @@ export function JobConditionForm({
       {Object.keys(errors).length > 0 && (
         <div className="cf-error-summary" role="alert">
           <b>{Object.keys(errors).length}개 항목을 확인해 주세요</b>
+          {errors.form && <p>{errors.form}</p>}
           <span>표시된 안내에 따라 수정한 뒤 다시 검토할 수 있어요.</span>
         </div>
       )}
       <div className="cf-layout">
-        <div className="cf-form-stack">
+        <div className="cf-form-stack" inert={busy} aria-busy={busy}>
+          <section className="svc-panel jr-academy">
+            <label htmlFor="jr-academy">
+              <b>공고를 등록할 학원</b>
+            </label>
+            <p>
+              선택한 학원의 기본 지역을 불러와요. 공고별로 변경할 수 있어요.
+            </p>
+            <div className="cf-select">
+              <select
+                id="jr-academy"
+                value={school.id}
+                disabled={editing || busy}
+                onChange={(e) => chooseAcademy(e.target.value)}
+              >
+                {academies.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                    {item.status === "approved"
+                      ? ""
+                      : " · " + statusLabel[item.status]}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={17} />
+            </div>
+          </section>
           <ConditionSection
             number={1}
             title="담당 수업"
@@ -376,14 +440,14 @@ export function JobConditionForm({
               )}
             </ConditionField>
             <ConditionField
-              label="대상 학년"
+              label="수강 대상"
               required
               error={errors.grades}
               hint="여러 학년을 함께 선택할 수 있어요."
             >
               <ChoicePopover
-                label="대상 학년"
-                options={GRADES}
+                label="수강 대상"
+                options={AUDIENCES}
                 values={job.grades}
                 onChange={(value) => update("grades", value)}
                 invalid={Boolean(errors.grades)}
@@ -431,9 +495,14 @@ export function JobConditionForm({
             <ConditionField label="근무 기간" required>
               <SegmentedChoice
                 label="근무 기간"
-                options={["장기 근무", "단기 근무", "협의 가능"]}
-                value={job.duration}
-                onChange={(value) => update("duration", value)}
+                options={["장기", "단기", "협의 가능"]}
+                value={job.duration.replace(" 근무", "")}
+                onChange={(value) =>
+                  update(
+                    "duration",
+                    value === "협의 가능" ? value : value + " 근무",
+                  )
+                }
               />
             </ConditionField>
             <ConditionField
@@ -482,11 +551,28 @@ export function JobConditionForm({
               <input
                 type="date"
                 aria-label="모집 마감일"
+                aria-invalid={Boolean(errors.deadline)}
                 max={job.startFlexible ? undefined : job.startDate}
                 value={job.deadline}
                 onChange={(event) => update("deadline", event.target.value)}
               />
             </ConditionField>
+            <ConditionField
+              label="모집 마감 시각"
+              required
+              error={errors.deadlineTime}
+            >
+              <input
+                type="time"
+                aria-label="모집 마감 시각"
+                aria-invalid={Boolean(errors.deadlineTime)}
+                value={job.deadlineTime}
+                onChange={(e) => update("deadlineTime", e.target.value)}
+              />
+            </ConditionField>
+            <p className="cf-wide cf-hint">
+              한국 시간 기준이에요. 추천 응답은 이 시각까지 받을 수 있어요.
+            </p>
             <ConditionField label="근무 요일" required error={errors.days} wide>
               <DayPicker
                 values={job.days}
@@ -568,14 +654,7 @@ export function JobConditionForm({
               <ConditionSelect
                 label="필요 경력"
                 value={job.experience}
-                options={[
-                  "경력 무관",
-                  "신입 가능",
-                  "1년 이상",
-                  "3년 이상",
-                  "5년 이상",
-                  "10년 이상",
-                ]}
+                options={EXPERIENCE}
                 onChange={(value) => update("experience", value)}
               />
             </ConditionField>
@@ -625,6 +704,7 @@ export function JobConditionForm({
             </div>
             <ConditionField
               label="추가 안내"
+              error={errors.note}
               hint="조정할 수 있는 범위나 수업 운영 방식을 적어 주세요."
               wide
             >
@@ -636,19 +716,32 @@ export function JobConditionForm({
               />
             </ConditionField>
           </ConditionSection>
+          <section className="svc-panel jr-board">
+            <label>
+              <input
+                type="checkbox"
+                checked={job.board}
+                onChange={(e) => update("board", e.target.checked)}
+              />{" "}
+              <b>게시판에도 공개</b>
+            </label>
+            <p>켜면 익명 공고 게시판에 올라가요. 꺼 두어도 추천은 진행돼요.</p>
+          </section>
           <div className="cf-save-bar">
             <span>모집 시작 전 조건을 한 번 더 확인해요.</span>
             <div>
               <button
                 type="button"
                 className="cf-button quiet"
-                onClick={saveDraft}
+                disabled={busy}
+                onClick={() => save(true)}
               >
                 임시 저장
               </button>
               <button
                 type="button"
                 className="cf-button primary"
+                disabled={busy}
                 onClick={openReview}
               >
                 입력 내용 검토 <ArrowRight size={16} />
@@ -660,8 +753,12 @@ export function JobConditionForm({
           </p>
         </div>
         <ConditionPreview
-          title={job.title || "구인 제목 입력 전"}
-          subtitle="익명 구인 조건 · 모집 초안"
+          title={
+            errors.title
+              ? "구인 제목 확인 필요"
+              : job.title || "구인 제목 입력 전"
+          }
+          subtitle={"익명 구인 조건 · " + recruitmentLabels[stage]}
           rows={jobRows(job)}
         >
           <div className="cf-preview-footnote">
@@ -671,9 +768,11 @@ export function JobConditionForm({
       </div>
       <ConditionDialog
         open={review}
-        onClose={() => setReview(false)}
+        onClose={() => {
+          if (!busy) setReview(false);
+        }}
         title={
-          state === "edit"
+          editing
             ? "수정한 조건을 저장할까요?"
             : "이 조건으로 모집을 시작할까요?"
         }
@@ -681,6 +780,7 @@ export function JobConditionForm({
         <p className="cf-review-description">{job.title}</p>
         <dl className="cf-review-rows">
           {[
+            ["공고를 등록할 학원", school.label],
             ...jobRows(job),
             ["경력", job.experience],
             ["수업 외 업무", job.duties.join(" · ") || "선택 없음"],
@@ -720,6 +820,7 @@ export function JobConditionForm({
           <button
             type="button"
             className="cf-button outline"
+            disabled={busy}
             onClick={() => setReview(false)}
           >
             돌아가서 수정
@@ -727,11 +828,10 @@ export function JobConditionForm({
           <button
             type="button"
             className="cf-button primary"
-            disabled={!editing && academy.status !== "approved"}
-            onClick={confirmReview}
+            disabled={busy || (!editing && school.status !== "approved")}
+            onClick={() => save(false)}
           >
-            <Check size={16} />{" "}
-            {state === "edit" ? "수정 내용 저장" : "모집 시작"}
+            <Check size={16} /> {editing ? "수정 내용 저장" : "모집 시작"}
           </button>
         </div>
       </ConditionDialog>
