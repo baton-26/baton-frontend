@@ -7,6 +7,7 @@ import {
   House,
   Settings,
 } from "lucide-react";
+import { AcademySwitcher } from "./academy-switcher";
 import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
 import Image from "next/image";
@@ -64,7 +65,7 @@ const Brand = () => (
 );
 const ownerNav = [
   { name: "홈 · 내 구인", href: "/owner", icon: House },
-  { name: "제안함", href: "/proposals?role=owner", icon: ClipboardCheck },
+  { name: "추천함", href: "/proposals?role=owner", icon: ClipboardCheck },
   { name: "학원 정보", href: "/owner/academy", icon: House },
   { name: "내 계정", href: "/account?role=owner", icon: Settings },
 ];
@@ -99,7 +100,7 @@ function Sidebar({ path }: { path: string }) {
       <div className="svc-side-user">
         <span className="svc-avatar">한</span>
         <span>
-          <b>한길학원</b>
+          <b>내 학원</b>
           <small>원장 계정</small>
         </span>
         <ChevronDown size={16} />
@@ -111,9 +112,11 @@ function Sidebar({ path }: { path: string }) {
 export function AppFrame({
   children,
   path,
+  state,
 }: {
   children: React.ReactNode;
   path: string;
+  state?: string;
 }) {
   const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
   const current =
@@ -122,7 +125,7 @@ export function AppFrame({
     <div className="svc-app">
       <Sidebar path={path} />
       <div className="svc-main">
-        <header className="svc-topbar">
+        <header className="svc-topbar oa-topbar">
           <MobileMenuDrawer
             items={ownerNav.map(({ name, href, icon }) => ({
               label: name,
@@ -132,10 +135,9 @@ export function AppFrame({
             current={current}
             title="원장 메뉴"
           />
-          <div className="svc-crumb">
-            <span>원장 서비스</span>
-            <span>/</span>
-            <b>한길학원</b>
+          <div className="oa-switch-wrap">
+            <span className="oa-crumb">원장 서비스　 /</span>
+            <AcademySwitcher key={path + (state || "")} state={state} />
           </div>
           <div>
             <ServiceLink
@@ -146,7 +148,7 @@ export function AppFrame({
               <Bell size={19} />
               <i />
             </ServiceLink>
-            <span className="svc-top-user">한길학원 원장님</span>
+            <span className="svc-top-user">원장님</span>
             <span className="svc-avatar small">한</span>
           </div>
         </header>

@@ -1,5 +1,10 @@
 "use server";
 
+import {
+  academyCanRecruit,
+  ownerWorkspace,
+} from "@/app/owner/_lib/academy-store";
+import { postingAcademyId } from "@/components/owner/academy-types";
 import { cookies } from "next/headers";
 import { boardDemoPassword, demoAccountRole } from "./demo-accounts";
 import { currentBoardSession } from "./board-server";
@@ -37,7 +42,8 @@ export async function signOutBoardExample() {
 }
 
 /** 원장이 모집 시작을 확정했을 때만 새 네 자리 공고 번호를 발급한다. 게시 선택은 별도다. */
-export async function issueBoardNumber(requestKey: string) {
+export async function issueBoardNumber(requestKey: string, academyId: string) {
+  if (!(await academyCanRecruit(academyId))) return false;
   if ((await currentBoardSession()).role !== "owner") return null;
   return reservePublicNumber(requestKey);
 }
@@ -48,6 +54,16 @@ export async function changeBoardRecruitment(id: string, paused: boolean) {
     (id !== "BT-1048" && id !== "BT-1047") ||
     typeof paused !== "boolean" ||
     (await currentBoardSession()).role !== "owner"
+  )
+    return false;
+  const academyId = postingAcademyId(id === "BT-1047" ? "job-102" : "job-101");
+  const state = await ownerWorkspace();
+  if (
+    state.selectedId !== academyId ||
+    (!paused &&
+      !state.academies.some(
+        (a) => a.id === academyId && a.status === "approved",
+      ))
   )
     return false;
   await setPaused(id, paused);

@@ -1,0 +1,247 @@
+/* 학원 전환 팝오버는 원장 상단 바에 겹쳐서 본문과 모바일 메뉴의 위치를 유지한다. */
+.oa-topbar {
+  position: relative;
+  z-index: 8;
+  overflow: visible;
+}
+.oa-topbar .oa-switch-wrap {
+  min-width: 0;
+  gap: 16px;
+}
+.oa-crumb {
+  color: var(--baton-muted, #52617b);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.oa-switch {
+  position: relative;
+  min-width: 0;
+}
+.oa-trigger,
+.oa-menu > button,
+.oa-menu > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oa-trigger {
+  max-width: min(42vw, 270px);
+  padding: 7px 12px;
+  min-height: 36px;
+  background: white;
+  border: 1px solid var(--s-border, #d6dfee);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.oa-trigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oa-switch svg,
+.oa-files svg {
+  flex-shrink: 0;
+}
+.oa-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: min(230px, calc(100vw - 84px));
+  max-height: min(420px, 68dvh);
+  overflow-y: auto;
+  background: white;
+  border: 1px solid var(--s-border, #d6dfee);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #17284a16;
+  padding: 8px;
+  color: #192944;
+}
+.oa-menu > b {
+  display: block;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: #52617b;
+}
+.oa-menu > button {
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 7px;
+  background: white;
+  justify-content: space-between;
+}
+.oa-menu > button:hover,
+.oa-menu > button[aria-pressed="true"] {
+  background: #edf1ff;
+  color: #3759d2;
+}
+.oa-menu > button span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.oa-menu strong {
+  font-size: 14px;
+}
+.oa-menu small {
+  font-size: 12px;
+  color: #52617b;
+}
+.oa-menu em {
+  justify-self: start;
+  background: #fff2dc;
+  color: #805b10;
+  border-radius: 20px;
+  padding: 2px 7px;
+  font-style: normal;
+  font-size: 11px;
+}
+.oa-menu > a {
+  padding: 10px;
+  min-height: 40px;
+  border-top: 1px solid var(--s-border, #d6dfee);
+  color: #3759d2;
+  font-size: 14px;
+  font-weight: 650;
+}
+.oa-menu p,
+.oa-documents [role="alert"] {
+  overflow-wrap: anywhere;
+}
+.oa-form {
+  align-items: start;
+}
+.oa-form,
+.oa-form > *,
+.oa-form .svc-stack,
+.oa-form .svc-field-grid > *,
+.oa-documents,
+.oa-round .svc-review > div {
+  min-width: 0;
+}
+.oa-region {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.oa-form .svc-field-grid {
+  align-items: start;
+}
+.oa-form .svc-field input,
+.oa-region .cf-select select {
+  width: 100%;
+}
+.oa-form .svc-check {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.oa-save {
+  display: flex;
+  justify-content: flex-end;
+  border: 1px solid var(--s-border, #d6dfee);
+  padding: 12px;
+  border-radius: 10px;
+}
+.oa-form .svc-panel h2 {
+  margin-bottom: 6px;
+}
+.oa-documents > * + * {
+  margin-top: 12px;
+}
+.oa-form .oa-upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 15px 12px;
+  min-height: 51px;
+}
+.oa-upload small {
+  margin-left: auto;
+}
+.oa-form .oa-upload input {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.oa-upload:focus-within,
+.oa-switch :focus-visible {
+  outline: 3px solid #aabaf6;
+  outline-offset: 2px;
+}
+.oa-round .svc-review {
+  overflow-wrap: anywhere;
+}
+.oa-round .svc-review > .svc-status {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.oa-files {
+  padding: 0;
+  list-style: none;
+}
+.oa-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--s-border, #d6dfee);
+}
+.oa-files strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oa-files button {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 5px;
+}
+.oa-documents details {
+  font-size: 13px;
+}
+.oa-documents summary {
+  cursor: pointer;
+  color: #52617b;
+}
+.oa-empty {
+  padding: 18px 0;
+  color: #52617b;
+}
+.oa-form .svc-btn:disabled,
+.cf-dialog-actions .cf-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (max-width: 800px) {
+  .oa-crumb {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .oa-form .wr-levels {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+  }
+  .oa-trigger {
+    min-height: 40px;
+  }
+  .oa-save {
+    padding: 10px;
+  }
+  .oa-form .oa-upload {
+    flex-wrap: wrap;
+  }
+  .oa-round .svc-review {
+    flex-wrap: wrap;
+  }
+}

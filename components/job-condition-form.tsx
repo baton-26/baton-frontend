@@ -5,7 +5,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePreviewValue, writePreviewValue } from "./preview-storage";
 import { WorkRegionPicker } from "./work-region-picker";
-import { ACADEMY_REGION_KEY, resolveWorkRegion } from "./work-regions";
+import { useOwnerAcademy } from "./owner/academy-context";
+import { mainAcademyId, statusLabel } from "./owner/academy-types";
+import { resolveWorkRegion } from "./work-regions";
 import { OtherSubjectField } from "./other-subject-field";
 import {
   ArrowLeft,
@@ -92,17 +94,24 @@ export function JobConditionForm({
   jobId?: string;
 }) {
   const router = useRouter();
+  const { academy } = useOwnerAcademy();
   const published = useJobSnapshot(jobId);
   const editing = state === "edit";
-  const draftKey = DRAFT_KEY + (editing ? ":edit:" + jobId : ":new");
+  const draftKey =
+    DRAFT_KEY +
+    (editing
+      ? ":edit:" + jobId
+      : academy.id === mainAcademyId
+        ? ":new"
+        : ":new:" + academy.id);
   const legacyKey = DRAFT_KEY + ":" + (editing ? jobId : "job-101");
   const currentDraft = usePreviewValue(draftKey);
   const legacyDraft = usePreviewValue(legacyKey);
-  const draft = currentDraft ?? legacyDraft;
+  const draft =
+    currentDraft ??
+    (editing || academy.id === mainAcademyId ? legacyDraft : null);
   const activeDraft = useRef<{ key: string; raw: string } | null>(null);
-  const academyRegion = resolveWorkRegion(
-    usePreviewValue(ACADEMY_REGION_KEY) ?? "",
-  ).full;
+  const academyRegion = academy.region;
   const submitting = useRef(false);
   const registrationKey = useRef<string | null>(null);
   const [edited, setJob] = useState<JobConditions | null>(null);
@@ -233,11 +242,17 @@ export function JobConditionForm({
     try {
       registrationKey.current ??= newPostingRequestKey();
       // 계정 없는 이전 시연도 이 기기에 저장할 수 있지만 공개 번호는 발급하지 않는다.
-      const id =
-        state === "edit"
-          ? jobId
-          : ((await issueBoardNumber(registrationKey.current)) ??
-            "local-" + registrationKey.current);
+      const issued = editing
+        ? jobId
+        : await issueBoardNumber(registrationKey.current, academy.id);
+      if (issued === false) {
+        submitting.current = false;
+        setReview(false);
+        setMessage("선택한 학원의 인증이 완료된 뒤 모집을 시작할 수 있어요.");
+        router.refresh();
+        return;
+      }
+      const id = issued ?? "local-" + registrationKey.current;
       const key = PUBLISHED_KEY + ":" + id;
       const previous = localStorage.getItem(key);
       const original = previous && JSON.parse(previous);
@@ -249,6 +264,7 @@ export function JobConditionForm({
         key,
         JSON.stringify({
           ...job,
+          academyId: academy.id,
           otherSubjectName: job.otherSubjectName.trim(),
           publishedAt,
         }),
@@ -286,9 +302,16 @@ export function JobConditionForm({
           <b>*</b> 필수 입력
         </span>
         <span>
-          <ShieldCheck size={15} /> 학원 인증 완료 · 게시판에는 공개를 선택한 공고만 표시돼요
+          <ShieldCheck size={15} /> {academy.label} ·{" "}
+          {statusLabel[academy.status]}
         </span>
       </div>
+      {academy.status !== "approved" && (
+        <p className="cf-draft-notice">
+          이 학원은 초안을 저장할 수 있어요. 인증이 완료되면 모집을 시작할 수
+          있어요.
+        </p>
+      )}
       {draft && (
         <div className="cf-draft-notice">
           <span>이 브라우저에 저장한 초안이 있어요.</span>
@@ -688,8 +711,9 @@ export function JobConditionForm({
         <div className="cf-review-privacy">
           <ShieldCheck size={18} />
           <span>
-            게시판에서 비회원과 원장은 시·군까지, 로그인한 강사는 동네와 요일별 시간까지 볼 수 있어요.
-            학원명·상세 주소·연락처는 양측 동의 전까지 비공개예요.
+            게시판에서 비회원과 원장은 시·군까지, 로그인한 강사는 동네와 요일별
+            시간까지 볼 수 있어요. 학원명·상세 주소·연락처는 양측 동의 전까지
+            비공개예요.
           </span>
         </div>
         <div className="cf-dialog-actions">
@@ -703,6 +727,7 @@ export function JobConditionForm({
           <button
             type="button"
             className="cf-button primary"
+            disabled={!editing && academy.status !== "approved"}
             onClick={confirmReview}
           >
             <Check size={16} />{" "}

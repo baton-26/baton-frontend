@@ -1,5 +1,7 @@
 "use client";
 
+import { useOwnerAcademy } from "./owner/academy-context";
+import { postingAcademyId } from "./owner/academy-types";
 import { isOwnerJobId } from "./job-identifiers";
 import { useBrowserPreviewValue } from "./preview-storage";
 import { PUBLISHED_KEY } from "./job-conditions";
@@ -22,6 +24,7 @@ export function OwnerPages({
   editId?: string;
   boardPaused?: boolean;
 }) {
+  const { academy } = useOwnerAcademy();
   const segment = path.split("/")[3];
   const jobId =
     segment && segment !== "new"
@@ -29,12 +32,17 @@ export function OwnerPages({
       : (editId ?? (state === "edit-102" ? "job-102" : "job-101"));
   const snapshot = useBrowserPreviewValue(PUBLISHED_KEY + ":" + jobId);
   const needsSavedJob = jobId !== "job-101" && jobId !== "job-102";
-  if (needsSavedJob && (!isOwnerJobId(jobId) || !snapshot)) {
+  const existing = Boolean(
+    segment && (segment !== "new" || state === "edit" || state === "edit-102"),
+  );
+  const otherAcademy =
+    existing && postingAcademyId(jobId, snapshot) !== academy.id;
+  if (otherAcademy || (needsSavedJob && (!isOwnerJobId(jobId) || !snapshot))) {
     return (
       <AppFrame path={path}>
         <PageHeading
           title={
-            snapshot === undefined
+            needsSavedJob && snapshot === undefined
               ? "구인을 불러오는 중이에요"
               : "구인을 찾을 수 없어요"
           }
@@ -49,7 +57,7 @@ export function OwnerPages({
   else if (path === "/owner/jobs/new")
     content = (
       <JobConditionForm
-        key={jobId + (state ?? "")}
+        key={academy.id + jobId + (state ?? "")}
         jobId={jobId}
         state={state === "edit-102" ? "edit" : state}
       />
@@ -72,5 +80,9 @@ export function OwnerPages({
     content = <CandidateDetail key={candidate.id} candidate={candidate} />;
   } else
     content = <JobDetail key={jobId} jobId={jobId} boardPaused={boardPaused} />;
-  return <AppFrame path={path}>{content}</AppFrame>;
+  return (
+    <AppFrame path={path} state={state}>
+      {content}
+    </AppFrame>
+  );
 }

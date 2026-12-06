@@ -1,11 +1,7 @@
+import { useOwnerAcademy } from "./academy-context";
+import { mainAcademyId, statusLabel } from "./academy-types";
 import { weeklySummary } from "../weekly-hours";
-import {
-  ArrowRight,
-  Clock3,
-  LockKeyhole,
-  Plus,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Clock3, LockKeyhole, ShieldCheck } from "lucide-react";
 import { publicNumber } from "../job-identifiers";
 import {
   useOwnerJobIds,
@@ -18,28 +14,36 @@ import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
 /** 구인 목록과 제안·면접 요약을 표시한다. */
 export function HomeScreen() {
-  const ids = useOwnerJobIds();
+  const { academy } = useOwnerAcademy();
+  const ids = useOwnerJobIds(academy.id);
+  const primary = academy.id === mainAcademyId;
+  const approved = academy.status === "approved";
   const { result } = useOwnerPublicationPreview();
   const visible = new Set(result?.jobs.map((job) => job.id));
   const openJobCount = ids.filter((id) => visible.has(publicNumber(id))).length;
   return (
     <>
       <PageHeading
-        eyebrow="2026년 12월 1일 화요일"
-        title="안녕하세요, 한길학원 원장님"
-        description="오늘도 필요한 선생님을 찾는 일을 바톤이 함께할게요."
+        eyebrow={"원장 서비스 / " + academy.label}
+        title="내 구인 현황"
+        description="공고 조건에 맞는 강사를 바톤이 추천해요. 양쪽이 면접을 희망하면 일정을 조율해요."
         action={
           <ActionButton href="/owner/jobs/new">
-            <Plus size={17} /> 구인 등록하기
+            {approved ? "새 구인 작성" : "구인 초안 작성"}{" "}
+            <ArrowRight size={17} />
           </ActionButton>
         }
       />
       <div className="svc-notice">
         <ShieldCheck size={20} />
         <div>
-          <b>학원 인증 완료</b>
+          <b>
+            {academy.label} · {statusLabel[academy.status]}
+          </b>
           <p>
-            인증이 완료되어 모집 중인 구인과 비공개 제안을 진행할 수 있어요.
+            {approved
+              ? "이 학원의 구인을 등록하고 모집을 시작할 수 있어요."
+              : "초안을 저장할 수 있어요. 인증이 완료되면 이 학원으로 모집을 시작할 수 있어요."}
           </p>
         </div>
         <ServiceLink href="/owner/academy">
@@ -50,17 +54,23 @@ export function HomeScreen() {
         <article>
           <span>모집 중인 구인</span>
           <b>{openJobCount}</b>
-          <small>1건의 제안 검토가 필요해요</small>
+          <small>{academy.label}의 모집 현황</small>
         </article>
         <article>
           <span>응답 대기 제안</span>
-          <b>2</b>
-          <small>강사님의 답변을 기다리고 있어요</small>
+          <b>{primary ? 2 : 0}</b>
+          <small>
+            {primary
+              ? "강사님의 답변을 기다리고 있어요"
+              : "대기 중인 응답이 없어요"}
+          </small>
         </article>
         <article>
           <span>다가오는 면접</span>
-          <b>1</b>
-          <small>2026년 12월 12일 예정</small>
+          <b>{primary ? 1 : 0}</b>
+          <small>
+            {primary ? "2026년 12월 12일 예정" : "예정된 면접이 없어요"}
+          </small>
         </article>
       </section>
       <h2 className="svc-home-priority-heading">지금 확인할 일</h2>
@@ -72,9 +82,12 @@ export function HomeScreen() {
               <p>등록한 구인 조건과 진행 현황</p>
             </div>
             <ServiceLink href="/owner/jobs/new">
-              새 구인 등록 <ArrowRight size={15} />
+              {approved ? "새 구인 등록" : "초안 작성"} <ArrowRight size={15} />
             </ServiceLink>
           </div>
+          {!ids.length && (
+            <p className="oa-empty">이 학원에 등록한 구인이 아직 없어요.</p>
+          )}
           {ids.map((id) => (
             <JobCard
               key={id}
@@ -89,57 +102,60 @@ export function HomeScreen() {
             />
           ))}
         </section>
-        <div className="svc-stack">
-          <section className="svc-panel">
-            <div className="svc-panel-head">
-              <div>
-                <h2>응답이 온 제안</h2>
-                <p>확인 후 다음 단계를 진행해 주세요</p>
+        {primary && (
+          <div className="svc-stack">
+            <section className="svc-panel">
+              <div className="svc-panel-head">
+                <div>
+                  <h2>응답이 온 제안</h2>
+                  <p>확인 후 다음 단계를 진행해 주세요</p>
+                </div>
+                <ServiceLink href="/proposals?role=owner">
+                  모두 보기 <ArrowRight size={15} />
+                </ServiceLink>
               </div>
-              <ServiceLink href="/proposals?role=owner">
-                모두 보기 <ArrowRight size={15} />
-              </ServiceLink>
-            </div>
-            <div className="svc-list-row">
-              <span className="svc-avatar">강</span>
-              <div>
-                <b>강사 1042</b>
-                <small>중등 수학 · 3년 6개월</small>
+              <div className="svc-list-row">
+                <span className="svc-avatar">강</span>
+                <div>
+                  <b>강사 1042</b>
+                  <small>중등 수학 · 3년 6개월</small>
+                </div>
+                <Status tone="amber">일정 선택 대기</Status>
               </div>
-              <Status tone="amber">일정 선택 대기</Status>
-            </div>
-            <div className="svc-list-row">
-              <span className="svc-avatar gray">강</span>
-              <div>
-                <b>강사 1088</b>
-                <small>중등 수학 · 5년</small>
+              <div className="svc-list-row">
+                <span className="svc-avatar gray">강</span>
+                <div>
+                  <b>강사 1088</b>
+                  <small>중등 수학 · 5년</small>
+                </div>
+                <Status>면접 의사 확인</Status>
               </div>
-              <Status>면접 의사 확인</Status>
-            </div>
-          </section>
-          <section className="svc-panel">
-            <div className="svc-panel-head">
-              <div>
-                <h2>다가오는 면접</h2>
-                <p>상대에게만 공개된 일정</p>
+            </section>
+            <section className="svc-panel">
+              <div className="svc-panel-head">
+                <div>
+                  <h2>다가오는 면접</h2>
+                  <p>상대에게만 공개된 일정</p>
+                </div>
+                <Clock3 size={19} />
               </div>
-              <Clock3 size={19} />
-            </div>
-            <div className="svc-interview">
-              <span className="svc-date">
-                <b>12</b>
-                <small>12월</small>
-              </span>
-              <div>
-                <b>중등 수학 정규 강사</b>
-                <small>강사 1042 · 2026년 12월 12일 15:00</small>
-                <small className="private-note">
-                  <LockKeyhole size={12} /> 장소·연락처는 확정 및 동의 전 비공개
-                </small>
+              <div className="svc-interview">
+                <span className="svc-date">
+                  <b>12</b>
+                  <small>12월</small>
+                </span>
+                <div>
+                  <b>중등 수학 정규 강사</b>
+                  <small>강사 1042 · 2026년 12월 12일 15:00</small>
+                  <small className="private-note">
+                    <LockKeyhole size={12} /> 장소·연락처는 확정 및 동의 전
+                    비공개
+                  </small>
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { postingAcademyId } from "./owner/academy-types";
 import { subscribePreview } from "./preview-storage";
 import { GRADES, LESSONS, SUBJECTS } from "./condition-controls";
 import {
@@ -62,20 +63,31 @@ function publishedOwnerIds() {
   return [...ids];
 }
 
-/** 원장 대시보드에 기존 예시와 새로 등록한 모든 공고를 연결한다. */
-export function useOwnerJobIds() {
+/** 현재 학원의 공고만 원장 홈으로 전달한다. 이전 저장분은 기존 소속을 유지한다. */
+export function useOwnerJobIds(academyId: string) {
+  const seed = ["job-101", "job-102"]
+    .filter((id) => postingAcademyId(id) === academyId)
+    .join(",");
   const ids = useSyncExternalStore(
     subscribePreview,
     () => {
       try {
-        return publishedOwnerIds().join(",");
+        return publishedOwnerIds()
+          .filter(
+            (id) =>
+              postingAcademyId(
+                id,
+                localStorage.getItem(PUBLISHED_KEY + ":" + id),
+              ) === academyId,
+          )
+          .join(",");
       } catch {
-        return "job-101,job-102";
+        return seed;
       }
     },
-    () => "job-101,job-102",
+    () => seed,
   );
-  return ids.split(",");
+  return ids ? ids.split(",") : [];
 }
 
 /** 원장 홈 집계에는 현재 기기에서 관리하는 번호만 반환한다. */
