@@ -2,17 +2,24 @@
 import { createContext, useContext, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ACADEMY_REGION_KEY, resolveWorkRegion } from "../work-regions";
-import { usePreviewValue } from "../preview-storage";
+import { usePreviewValue, ownerWorkspaceChangeKey } from "../preview-storage";
+import { closingTime } from "../recruitment-time";
+import type { OwnerRecruitment } from "../recruitment";
 import { mainAcademyId, type AcademyWorkspace } from "./academy-types";
 
-const AcademyContext = createContext<AcademyWorkspace | null>(null);
-const refreshKey = "baton:academy-updated";
+/** 현재 학원에 허용된 구인과 응답 시각을 함께 전달한다. */
+type OwnerData = {
+  workspace: AcademyWorkspace;
+  jobs: OwnerRecruitment[];
+  now: number;
+};
+const AcademyContext = createContext<OwnerData | null>(null);
 
 /** 다른 탭에는 학원 정보 대신 다시 조회해야 한다는 신호만 보낸다. */
 export function announceAcademyChange() {
   try {
     localStorage.setItem(
-      refreshKey,
+      ownerWorkspaceChangeKey,
       crypto.getRandomValues(new Uint32Array(2)).join("-"),
     );
   } catch {
@@ -23,9 +30,13 @@ export function announceAcademyChange() {
 /** 원장 경로 사이에 현재 서버 응답을 공유하고 다른 탭의 전환·서류 제출을 반영한다. */
 export function AcademyProvider({
   workspace,
+  jobs,
+  now,
   children,
 }: {
   workspace: AcademyWorkspace;
+  jobs: OwnerRecruitment[];
+  now: number;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -33,7 +44,7 @@ export function AcademyProvider({
     /** 학원 또는 로그인 상태가 바뀌면 현재 요청의 권한으로 다시 조회한다. */
     function sync(event: StorageEvent) {
       if (
-        event.key === refreshKey ||
+        event.key === ownerWorkspaceChangeKey ||
         event.key === "baton:board-session-change"
       )
         router.refresh();
@@ -41,8 +52,20 @@ export function AcademyProvider({
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [router]);
+  useEffect(() => {
+    const ends = jobs
+      .filter((row) => row.state === "open" || row.state === "paused")
+      .map((row) => closingTime(row.job.deadline, row.job.deadlineTime))
+      .filter((end) => end > now);
+    if (!ends.length) return;
+    const timer = window.setTimeout(
+      () => router.refresh(),
+      Math.min(2147483647, Math.max(5, Math.min(...ends) - Date.now() + 5)),
+    );
+    return () => clearTimeout(timer);
+  }, [jobs, now, router]);
   return (
-    <AcademyContext.Provider value={workspace}>
+    <AcademyContext.Provider value={{ workspace, jobs, now }}>
       {children}
     </AcademyContext.Provider>
   );
@@ -50,9 +73,10 @@ export function AcademyProvider({
 
 /** 학원 ID로 선택을 해석하고 구버전에서 저장한 기본 지역은 본원에만 적용한다. */
 export function useOwnerAcademy() {
-  const workspace = useContext(AcademyContext);
+  const data = useContext(AcademyContext);
   const legacy = usePreviewValue(ACADEMY_REGION_KEY);
-  if (!workspace) throw new Error("학원 목록을 불러오지 못했어요.");
+  if (!data) throw new Error("학원 목록을 불러오지 못했어요.");
+  const { workspace, jobs, now } = data;
   const active = workspace.academies.find(
     (a) => a.id === workspace.selectedId,
   )!;
@@ -60,5 +84,5 @@ export function useOwnerAcademy() {
     active.id === mainAcademyId && !active.basicSaved && legacy !== null
       ? { ...active, region: resolveWorkRegion(legacy).full || "" }
       : active;
-  return { academy, academies: workspace.academies };
+  return { academy, academies: workspace.academies, jobs, now };
 }

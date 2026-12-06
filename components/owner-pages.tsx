@@ -1,10 +1,7 @@
 "use client";
 
 import { useOwnerAcademy } from "./owner/academy-context";
-import { postingAcademyId } from "./owner/academy-types";
-import { isOwnerJobId } from "./job-identifiers";
-import { useBrowserPreviewValue } from "./preview-storage";
-import { PUBLISHED_KEY } from "./job-conditions";
+import { useManagedJobs } from "./public-job-data";
 import { JobConditionForm } from "./job-condition-form";
 import { ActionButton, AppFrame, PageHeading } from "./owner/layout";
 import { HomeScreen } from "./owner/dashboard";
@@ -17,12 +14,12 @@ export function OwnerPages({
   path,
   state,
   editId,
-  boardPaused,
+  initialErrors,
 }: {
   path: string;
   state?: string;
   editId?: string;
-  boardPaused?: boolean;
+  initialErrors?: Record<string, string>;
 }) {
   const { academy } = useOwnerAcademy();
   const segment = path.split("/")[3];
@@ -30,22 +27,16 @@ export function OwnerPages({
     segment && segment !== "new"
       ? segment
       : (editId ?? (state === "edit-102" ? "job-102" : "job-101"));
-  const snapshot = useBrowserPreviewValue(PUBLISHED_KEY + ":" + jobId);
-  const needsSavedJob = jobId !== "job-101" && jobId !== "job-102";
-  const existing = Boolean(
-    segment && (segment !== "new" || state === "edit" || state === "edit-102"),
-  );
-  const otherAcademy =
-    existing && postingAcademyId(jobId, snapshot) !== academy.id;
-  if (otherAcademy || (needsSavedJob && (!isOwnerJobId(jobId) || !snapshot))) {
+  const { records } = useManagedJobs();
+  const record = records.find((row) => row.id === jobId);
+  const existing =
+    !!segment &&
+    (segment !== "new" || state === "edit" || state === "edit-102");
+  if (existing && !record) {
     return (
       <AppFrame path={path}>
         <PageHeading
-          title={
-            needsSavedJob && snapshot === undefined
-              ? "구인을 불러오는 중이에요"
-              : "구인을 찾을 수 없어요"
-          }
+          title="구인을 찾을 수 없어요"
           action={<ActionButton href="/owner">내 구인으로</ActionButton>}
         />
       </AppFrame>
@@ -59,11 +50,13 @@ export function OwnerPages({
       <JobConditionForm
         key={academy.id + jobId + (state ?? "")}
         jobId={jobId}
+        record={existing ? record : undefined}
+        initialErrors={initialErrors}
         state={state === "edit-102" ? "edit" : state}
       />
     );
   else if (path.endsWith("/candidates"))
-    content = <Candidates jobId={jobId} state={state} />;
+    content = <Candidates jobId={jobId} state={state} job={record!.job} />;
   else if (path.includes("/candidates/")) {
     const candidate = candidates.find((item) =>
       path.endsWith("/teacher-" + item.id),
@@ -78,8 +71,7 @@ export function OwnerPages({
         </AppFrame>
       );
     content = <CandidateDetail key={candidate.id} candidate={candidate} />;
-  } else
-    content = <JobDetail key={jobId} jobId={jobId} boardPaused={boardPaused} />;
+  } else content = <JobDetail key={jobId} record={record!} preview={state} />;
   return (
     <AppFrame path={path} state={state}>
       {content}

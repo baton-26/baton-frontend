@@ -10,7 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { ConditionDialog } from "../condition-controls";
-import { useJobSnapshot, jobPay } from "../job-conditions";
+import { type JobConditions, jobPay } from "../job-conditions";
 import Link from "next/link";
 import {
   ServiceLink,
@@ -62,13 +62,14 @@ export const candidates = [
 ];
 /** 익명 후보 목록을 조건과 경력 순서에 따라 표시한다. */
 export function Candidates({
+  job,
   state,
   jobId,
 }: {
+  job: JobConditions;
   state?: string;
   jobId: string;
 }) {
-  const job = useJobSnapshot(jobId);
   const summary = `${job.region} · ${weeklySummary(job.days, job.dayTimes, " / ")} · ${jobPay(job).replace(" · 세전", "")}`;
   const editHref = editJobUrl(jobId);
   const [filter, setFilter] = useState("전체");

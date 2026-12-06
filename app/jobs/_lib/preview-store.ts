@@ -18,13 +18,16 @@ const project = createHash("sha256")
   .update(process.cwd())
   .digest("hex")
   .slice(0, 16);
-const root = join(tmpdir(), "baton-board-preview-" + project);
+export const boardPreviewRoot = join(
+  tmpdir(),
+  "baton-board-preview-" + project,
+);
 export const sessionLifetime = 8 * 3600;
 export const sessionCookie = "baton-board-preview";
 
 /** 백엔드 연동 전까지 이 체크아웃의 서버만 쓰는 임시 저장소를 준비한다. */
 async function directory(name: string) {
-  const path = join(root, name);
+  const path = join(boardPreviewRoot, name);
   await mkdir(path, { recursive: true, mode: 0o700 });
   return path;
 }
@@ -53,7 +56,7 @@ export async function readSession(
   if (!key || !/^[a-f0-9]{64}$/.test(key)) return { role: "guest" };
   try {
     const record = JSON.parse(
-      await readFile(join(root, "sessions", key), "utf8"),
+      await readFile(join(boardPreviewRoot, "sessions", key), "utf8"),
     );
     if (
       record.until > Date.now() &&
@@ -69,24 +72,17 @@ export async function readSession(
 /** 로그아웃한 토큰으로 이전 강사 응답을 다시 읽지 못하도록 서버 기록도 삭제한다. */
 export async function revokeSession(key?: string) {
   if (key && /^[a-f0-9]{64}$/.test(key))
-    await rm(join(root, "sessions", key), { force: true });
+    await rm(join(boardPreviewRoot, "sessions", key), { force: true });
 }
 
 /** 서버에 중지로 기록된 예시 공고 번호를 읽는다. */
 export async function pausedNumbers() {
   try {
-    return new Set(await readdir(join(root, "paused")));
+    return new Set(await readdir(join(boardPreviewRoot, "paused")));
   } catch (error) {
     if (missing(error)) return new Set<string>();
     throw error;
   }
-}
-
-/** 모집 상태를 바꾸는 명시적인 원장 동작에서만 게시판 시연 상태를 기록한다. */
-export async function setPaused(id: string, paused: boolean) {
-  const path = join(await directory("paused"), id);
-  if (paused) await writeFile(path, "", { mode: 0o600 });
-  else await rm(path, { force: true });
 }
 
 /** 같은 등록 요청은 같은 번호를 돌려준다. 원자적 하드 링크 생성으로 동시 등록도 구분한다. */

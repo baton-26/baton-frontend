@@ -1,20 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type RefObject } from "react";
-import { graphemeSegments } from "unicode-segmenter/grapheme";
-
-const NAME_LIMIT = 20;
-
-/** 한 줄의 과목명을 화면에 보이는 글자 단위로 자르고 실제 글자 수도 함께 돌려준다. */
-export function readSubjectName(value: string, limit = NAME_LIMIT) {
-  const line = value.replace(/[\r\n]+/g, " ");
-  let count = 0;
-  for (const { index } of graphemeSegments(line)) {
-    if (count === limit) return { text: line.slice(0, index), count };
-    count += 1;
-  }
-  return { text: line, count };
-}
+import { NAME_LIMIT, readSubjectName } from "./subject-name";
 
 /** 기타 과목명을 입력받고 조합 중인 글자를 보존하면서 완성된 20자까지 폼에 반영한다. */
 export function OtherSubjectField({

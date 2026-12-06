@@ -1,0 +1,134 @@
+.jr-academy h2,
+.jr-detail h2 {
+  font-size: 18px;
+}
+.jr-academy p,
+.jr-board p,
+.jr-panels p {
+  margin: 6px 0 12px;
+  color: #52617b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.jr-academy .cf-select select {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  background: white;
+  border: 1px solid #cdd6e3;
+  border-radius: 9px;
+  color: #17223b;
+}
+.jr-board label,
+.jr-link,
+.jr-actions,
+.jr-title,
+.jr-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jr-board label {
+  cursor: pointer;
+  min-height: 40px;
+}
+.jr-board input {
+  width: 18px;
+  height: 18px;
+}
+.jr-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(250px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.jr-panels {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.jr-panels h2 {
+  margin: 0 0 10px;
+}
+.jr-panel-head {
+  justify-content: space-between;
+}
+.jr-title,
+.jr-actions {
+  flex-wrap: wrap;
+}
+.jr-title h1 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.jr-title .svc-status {
+  font-size: 13px;
+  line-height: 1.45;
+  flex: none;
+}
+.jr-rows {
+  margin: 16px 0 0;
+  display: grid;
+  border: 1px solid #dce3ee;
+}
+.jr-rows > div {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(90px, 28%) minmax(0, 1fr);
+  gap: 12px;
+  border-bottom: 1px solid #dce3ee;
+  line-height: 1.55;
+  align-items: center;
+}
+.jr-rows > div:last-child {
+  border-bottom: 0;
+}
+.jr-rows dt {
+  color: #52617b;
+  font-size: 13px;
+}
+.jr-rows dd {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cf-dialog .jr-destructive {
+  background: #a53638;
+  color: white;
+}
+.jr-link {
+  color: #3658cc;
+  font-weight: 650;
+  font-size: 14px;
+}
+.jr-detail .cf-dialog > p {
+  margin: 12px 0;
+}
+.jr-detail .svc-btn:disabled,
+.cf-save-bar button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 900px) {
+  .jr-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .jr-rows > div {
+    grid-template-columns: minmax(65px, 30%) minmax(0, 1fr);
+    padding: 9px 6px;
+    gap: 8px;
+  }
+  .jr-heading > .svc-btn {
+    width: 100%;
+  }
+  .jr-detail .svc-tabs {
+    display: flex;
+  }
+  .jr-heading .jr-title {
+    align-items: center;
+  }
+}

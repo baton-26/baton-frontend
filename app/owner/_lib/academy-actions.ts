@@ -17,8 +17,8 @@ import {
 import { pendingAcademy } from "./academy-fixtures";
 import {
   changeWorkspace,
+  ownerWorkspace,
   AcademyValidation,
-  academyCanRecruit,
 } from "./academy-store";
 
 /** 최신 목록과 필드 오류를 같은 형식으로 돌려준다. */
@@ -197,7 +197,13 @@ export async function submitAcademyDocuments(
   });
 }
 
-/** 로컬 공고도 모집 재개 버튼을 누를 때 최신 학원 인증 결과를 확인한다. */
+/** 구버전의 개인 로컬 공고를 재개할 때도 현재 학원의 확정 인증 상태를 조회한다. */
 export async function mayResumeRecruitment(academyId: string) {
-  return academyCanRecruit(academyId);
+  const workspace = await ownerWorkspace();
+  return (
+    workspace.selectedId === academyId &&
+    workspace.academies.some(
+      (a) => a.id === academyId && a.status === "approved",
+    )
+  );
 }

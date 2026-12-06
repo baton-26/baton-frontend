@@ -4,16 +4,12 @@ import Loading from "@/app/loading";
 import { PublicJobBoard } from "@/components/public-job-board";
 import { BoardHeader } from "@/components/public-job-detail";
 import { SERVICE_REGIONS } from "@/components/work-regions";
-import {
-  currentBoardSession,
-  forViewer,
-  visibleSummaries,
-} from "./_lib/board-server";
+import { currentBoardSession, visibleJobs } from "./_lib/board-server";
 
 /** 익명 응답에는 동 목록도 포함하지 않고 강사 세션에만 동네 필터를 제공한다. */
 async function Listings() {
   const { role, validUntil } = await currentBoardSession();
-  const rows = await visibleSummaries();
+  const rows = await visibleJobs(role);
   const cities = SERVICE_REGIONS[0].municipalities.map(
     ({ name, localities }) =>
       role === "instructor" ? { name, localities } : { name },
@@ -22,11 +18,7 @@ async function Listings() {
     <>
       <BoardSessionRefresh validUntil={validUntil} />
       <BoardHeader role={role} path="/jobs" />
-      <PublicJobBoard
-        role={role}
-        cities={cities}
-        jobs={rows.map((row) => forViewer(row, role))}
-      />
+      <PublicJobBoard role={role} cities={cities} jobs={rows} />
     </>
   );
 }

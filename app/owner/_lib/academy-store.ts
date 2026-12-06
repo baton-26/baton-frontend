@@ -1,15 +1,8 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import {
-  link,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { join } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { latestRevision, updateRevision } from "./revision-store";
+import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { readSession, sessionCookie } from "@/app/jobs/_lib/preview-store";
 import type {
@@ -57,30 +50,9 @@ async function scope(create: boolean) {
   return join(root, role + "-" + key);
 }
 
-/** 작업 폴더 내의 가장 최근에 완전히 저장된 버전을 읽는다. */
-async function latest(directory?: string): Promise<AcademyWorkspace> {
-  if (!directory) return initialWorkspace;
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return initialWorkspace;
-    throw error;
-  }
-  const revision = names.reduce(
-    (max, name) =>
-      /^\d+\.json$/.test(name) ? Math.max(max, parseInt(name, 10)) : max,
-    0,
-  );
-  return revision
-    ? JSON.parse(await readFile(join(directory, revision + ".json"), "utf8"))
-    : initialWorkspace;
-}
-
 /** 요청한 브라우저와 역할의 학원 목록을 읽는다. */
 export async function ownerWorkspace() {
-  return latest(await scope(false));
+  return latestRevision(await scope(false), initialWorkspace);
 }
 
 /** 서로 다른 탭의 제출이 겹쳐도 먼저 기록된 버전에 새 변경을 적용해 유실을 막는다. */
@@ -88,35 +60,17 @@ export async function changeWorkspace(
   update: (before: AcademyWorkspace) => AcademyWorkspace,
 ) {
   const directory = (await scope(true))!;
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  for (;;) {
-    const before = await latest(directory);
-    const next = update(before);
-    if (next === before) return before;
-    const after = { ...next, revision: before.revision + 1 };
-    const stage = join(directory, randomUUID() + ".tmp");
-    await writeFile(stage, JSON.stringify(after), { mode: 0o600, flag: "wx" });
-    try {
-      await link(stage, join(directory, after.revision + ".json"));
-      return after;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    } finally {
-      await rm(stage, { force: true });
-    }
-  }
+  return updateRevision(directory, initialWorkspace, update);
 }
 
-/** 모집 시작·재개 시 서버가 선택된 학원의 소속과 최신 인증 상태를 다시 검사한다. */
-export async function academyCanRecruit(id: string) {
-  try {
-    const state = await ownerWorkspace();
-    return (
-      state.selectedId === id &&
-      state.academies.some((a) => a.id === id && a.status === "approved")
-    );
-  } catch (error) {
-    if (error instanceof AcademyValidation) return false;
-    throw error;
-  }
+/** 브라우저에 노출하지 않는 시연 사용자 식별자와 현재 소유 학원을 함께 조회한다. */
+export async function recruitmentAccess(create = false) {
+  const directory = await scope(create);
+  const workspace = await latestRevision(directory, initialWorkspace);
+  const key = directory ? basename(directory) : undefined;
+  const signedOwner = key
+    ? key.startsWith("owner-")
+    : (await readSession((await cookies()).get(sessionCookie)?.value)).role ===
+      "owner";
+  return { key, signedOwner, workspace };
 }

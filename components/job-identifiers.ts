@@ -11,7 +11,7 @@ export function isOwnerJobId(id: unknown): id is string {
     typeof id === "string" &&
     (id === "job-101" ||
       id === "job-102" ||
-      /^local-[a-f0-9]{32}$/.test(id) ||
+      /^(?:local|draft)-[a-f0-9]{32}$/.test(id) ||
       /^BT-(?:[0-9]{4}|[0-9A-F]{16})$/.test(id))
   );
 }
