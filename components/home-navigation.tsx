@@ -15,12 +15,13 @@ import {
   X,
 } from "lucide-react";
 import { memberLinks, type MemberRole } from "./member-home";
+import { signOutBoardExample } from "@/app/jobs/_lib/actions";
+import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { readPreviewRole, storePreviewRole } from "./member-preview";
 import { BatonBrand } from "./site-footer";
 
 /** Expose account destinations in a keyboard-accessible disclosure, including local preview logout. */
 function MemberHeaderActions({ role }: { role: MemberRole }) {
-  const router = useRouter();
   const member = memberLinks(role);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -47,11 +48,13 @@ function MemberHeaderActions({ role }: { role: MemberRole }) {
     };
   }, [open]);
 
-  /** Remove only the local preview session; no real authentication token is used by this prototype. */
-  function logout() {
+  /** 게시판 예시 세션과 이 기기의 미리보기 역할을 함께 지우고 홈으로 이동한다. */
+  async function logout() {
+    await signOutBoardExample();
+    announceBoardSessionChange();
     storePreviewRole(null);
     setOpen(false);
-    router.replace("/");
+    window.location.replace("/");
   }
 
   return (
@@ -150,6 +153,9 @@ export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
           aria-label="주요 메뉴"
           onClick={() => setOpen(false)}
         >
+          <Link href="/jobs" prefetch={false}>
+            공고 둘러보기
+          </Link>
           <a href="#how">이용 방법</a>
           <a href="#academy">학원 원장님</a>
           <a href="#teacher">강사님</a>

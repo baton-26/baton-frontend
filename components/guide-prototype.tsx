@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BatonBrand } from "./site-footer";
+import { PublicHeader } from "./public-header";
 import {
   ArrowRight,
   BadgeCheck,
@@ -95,24 +95,7 @@ export function GuidePrototype({
 
   return (
     <div className="guide-prototype">
-      <header className="svc-public-head">
-        <div>
-          <BatonBrand href="/" service />
-          <nav aria-label="주요 메뉴">
-            <Link href="/guide?role=owner">이용 안내</Link>
-            <Link href="/legal/privacy">개인정보 안내</Link>
-          </nav>
-          <div>
-            <Link href={`/auth?role=${role}`}>로그인</Link>
-            <Link
-              className="svc-btn primary"
-              href={`/auth?mode=signup&role=${role}`}
-            >
-              바톤 시작하기 <ArrowRight size={16} />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader role={role} />
       <main className="svc-public-page guide-page">
         <div className="guide-intro">
           <div>

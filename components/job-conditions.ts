@@ -47,9 +47,6 @@ export const DEFAULT_JOB = {
 };
 const MATH_JOB = {
   ...DEFAULT_JOB,
-  region: "경상북도 구미시 신평동",
-  payMin: "240",
-  payMax: "280",
   experience: "경력 무관",
   startFlexible: true,
   deadline: "2026-12-13",

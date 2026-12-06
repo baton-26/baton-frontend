@@ -1,3 +1,4 @@
+import { changeBoardRecruitment } from "@/app/jobs/_lib/actions";
 import { publicNumber, editJobUrl } from "../job-identifiers";
 import { todayInKorea } from "../public-job-data";
 import { weeklySummary } from "../weekly-hours";
@@ -8,19 +9,37 @@ import { useJobSnapshot, jobPay, jobTeachingRows } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
 /** 구인 조건 요약과 제안·면접 현황을 전환한다. */
-export function JobDetail({ jobId }: { jobId: string }) {
+export function JobDetail({
+  jobId,
+  boardPaused,
+}: {
+  jobId: string;
+  boardPaused?: boolean;
+}) {
   const [tab, setTab] = useState("조건 요약");
   const job = useJobSnapshot(jobId);
   const hasCandidateExamples = jobId === "job-101";
   const pausedKey = "baton:job-paused:" + jobId;
-  const paused = usePreviewValue(pausedKey) === "true";
+  const localPaused = usePreviewValue(pausedKey) === "true";
+  const [sharedPaused, setSharedPaused] = useState(boardPaused);
+  const paused = sharedPaused ?? localPaused;
   const expired = job.deadline < todayInKorea();
   const secondExample = jobId === "job-102";
   const [notice, setNotice] = useState("");
 
   /** 모집 표시 상태를 이 기기의 미리보기에 적용한다. */
-  function toggleRecruitment() {
+  async function toggleRecruitment() {
     try {
+      if (
+        (hasCandidateExamples || secondExample) &&
+        !(await changeBoardRecruitment(publicNumber(jobId), !paused))
+      ) {
+        setNotice(
+          "공개 예시 공고의 모집 상태는 원장 예시 계정으로 로그인한 뒤 변경할 수 있어요.",
+        );
+        return;
+      }
+      if (sharedPaused !== undefined) setSharedPaused(!paused);
       writePreviewValue(pausedKey, String(!paused));
       setNotice("");
     } catch {
@@ -49,11 +68,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
         <ActionButton kind="outline" href={editJobUrl(jobId)}>
           조건 수정
         </ActionButton>
-        {!expired && !paused && (
-          <ActionButton
-            kind="outline"
-            href={`/jobs/${publicNumber(jobId)}?role=owner`}
-          >
+        {(hasCandidateExamples || secondExample) && !expired && !paused && (
+          <ActionButton kind="outline" href={`/jobs/${publicNumber(jobId)}`}>
             익명 공고 보기
           </ActionButton>
         )}

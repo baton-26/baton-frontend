@@ -15,10 +15,12 @@ export function OwnerPages({
   path,
   state,
   editId,
+  boardPaused,
 }: {
   path: string;
   state?: string;
   editId?: string;
+  boardPaused?: boolean;
 }) {
   const segment = path.split("/")[3];
   const jobId =
@@ -68,6 +70,7 @@ export function OwnerPages({
         </AppFrame>
       );
     content = <CandidateDetail key={candidate.id} candidate={candidate} />;
-  } else content = <JobDetail jobId={jobId} />;
+  } else
+    content = <JobDetail key={jobId} jobId={jobId} boardPaused={boardPaused} />;
   return <AppFrame path={path}>{content}</AppFrame>;
 }
