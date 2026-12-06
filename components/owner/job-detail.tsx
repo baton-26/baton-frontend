@@ -1,3 +1,5 @@
+import { mayResumeRecruitment } from "@/app/owner/_lib/academy-actions";
+import { useOwnerAcademy } from "./academy-context";
 import { changeBoardRecruitment } from "@/app/jobs/_lib/actions";
 import { publicNumber, editJobUrl } from "../job-identifiers";
 import { todayInKorea } from "../public-job-data";
@@ -16,6 +18,7 @@ export function JobDetail({
   jobId: string;
   boardPaused?: boolean;
 }) {
+  const { academy } = useOwnerAcademy();
   const [tab, setTab] = useState("조건 요약");
   const job = useJobSnapshot(jobId);
   const hasCandidateExamples = jobId === "job-101";
@@ -30,6 +33,10 @@ export function JobDetail({
   /** 모집 표시 상태를 이 기기의 미리보기에 적용한다. */
   async function toggleRecruitment() {
     try {
+      if (paused && !(await mayResumeRecruitment(academy.id))) {
+        setNotice("학원 인증이 완료된 뒤 모집을 재개할 수 있어요.");
+        return;
+      }
       if (
         (hasCandidateExamples || secondExample) &&
         !(await changeBoardRecruitment(publicNumber(jobId), !paused))
