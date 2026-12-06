@@ -3,6 +3,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import {
+  signInBoardExample,
+  signOutBoardExample,
+} from "@/app/jobs/_lib/actions";
+import {
+  boardDemoAccounts,
+  boardDemoPassword,
+  demoAccountRole,
+} from "@/app/jobs/_lib/demo-accounts";
+import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { storePreviewRole } from "./member-preview";
 import { BatonBrand } from "./site-footer";
 import { useState, type FormEvent } from "react";
@@ -25,15 +35,18 @@ const socialProviders = [
 export function AuthPrototype({
   initialRole = "owner",
   initialMode = "login",
+  returnTo,
 }: {
   initialRole?: string;
   initialMode?: string;
+  returnTo?: string;
 }) {
   return (
     <AuthForm
       key={`${initialRole}:${initialMode}`}
       initialRole={initialRole}
       initialMode={initialMode}
+      returnTo={returnTo}
     />
   );
 }
@@ -42,9 +55,11 @@ export function AuthPrototype({
 function AuthForm({
   initialRole,
   initialMode,
+  returnTo,
 }: {
   initialRole: string;
   initialMode: string;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const [role, setRole] = useState<"owner" | "instructor">(
@@ -58,6 +73,10 @@ function AuthForm({
   const [submitted, setSubmitted] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [notice, setNotice] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const returnQuery = returnTo
+    ? "&returnTo=" + encodeURIComponent(returnTo)
+    : "";
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const emailInvalid = attempted && !emailValid;
@@ -68,16 +87,53 @@ function AuthForm({
   const isValid =
     emailValid && passwordValid && (mode === "login" || requiredConsent);
 
-  /** Validate locally and open the matching demo destination without sending credentials. */
-  function submit(event: FormEvent<HTMLFormElement>) {
+  /** 예시 계정의 권한은 서버에서 확인하고, 일반 미리보기에는 실제 자격 증명을 보내지 않는다. */
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (signingIn) return;
     setAttempted(true);
     setNotice("");
     if (!isValid) return;
-    storePreviewRole(role);
-    setPassword("");
-    if (mode === "signup") setSubmitted(true);
-    else router.push(`/?state=logged-in&role=${role}`);
+    if (mode === "signup") {
+      storePreviewRole(role);
+      setPassword("");
+      setSubmitted(true);
+      return;
+    }
+    setSigningIn(true);
+    try {
+      const demoRole = demoAccountRole(email);
+      if (demoRole) {
+        const verified = await signInBoardExample(email, password);
+        if (!verified) {
+          setNotice("예시 계정의 비밀번호를 확인해 주세요.");
+          return;
+        }
+        storePreviewRole(verified);
+        announceBoardSessionChange();
+        window.location.replace(
+          returnTo ?? "/?state=logged-in&role=" + verified,
+        );
+      } else if (returnTo) {
+        setNotice("공고를 미리 보려면 아래의 예시 계정을 선택해 주세요.");
+      } else {
+        await signOutBoardExample();
+        storePreviewRole(role);
+        announceBoardSessionChange();
+        router.push("/?state=logged-in&role=" + role);
+      }
+    } catch {
+      setNotice("로그인하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  /** 테스트 전용 계정을 채우고 명시적인 로그인 버튼 입력을 기다린다. */
+  function fillExample(value: "owner" | "instructor") {
+    setEmail(boardDemoAccounts[value]);
+    setPassword(boardDemoPassword);
+    setNotice("");
   }
 
   return (
@@ -139,7 +195,11 @@ function AuthForm({
               <Link
                 className="svc-btn primary"
                 href={
-                  role === "owner" ? "/owner/academy" : "/instructor/profile"
+                  returnTo
+                    ? "/auth?role=" + role + returnQuery
+                    : role === "owner"
+                      ? "/owner/academy"
+                      : "/instructor/profile"
                 }
               >
                 계속하기 <ArrowRight size={16} />
@@ -166,20 +226,38 @@ function AuthForm({
               </div>
               <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
                 <Link
-                  href={`/auth?mode=login&role=${role}`}
+                  href={`/auth?mode=login&role=${role}${returnQuery}`}
                   aria-current={mode === "login" ? "page" : undefined}
                   className={mode === "login" ? "selected" : ""}
                 >
                   로그인
                 </Link>
                 <Link
-                  href={`/auth?mode=signup&role=${role}`}
+                  href={`/auth?mode=signup&role=${role}${returnQuery}`}
                   aria-current={mode === "signup" ? "page" : undefined}
                   className={mode === "signup" ? "selected" : ""}
                 >
                   회원가입
                 </Link>
               </nav>
+              {mode === "login" && (
+                <div
+                  className="board-demo-logins"
+                  role="group"
+                  aria-label="공고 미리보기 계정"
+                >
+                  <span>공고 미리보기</span>
+                  <button
+                    type="button"
+                    onClick={() => fillExample("instructor")}
+                  >
+                    강사 예시 계정
+                  </button>
+                  <button type="button" onClick={() => fillExample("owner")}>
+                    원장 예시 계정
+                  </button>
+                </div>
+              )}
               {mode === "signup" && (
                 <div
                   className="auth-role-cards"
@@ -357,7 +435,11 @@ function AuthForm({
                     {notice}
                   </p>
                 )}
-                <button className="auth-submit" type="submit">
+                <button
+                  className="auth-submit"
+                  type="submit"
+                  disabled={signingIn}
+                >
                   {mode === "signup" ? "이메일로 가입하기" : "로그인"}{" "}
                   <ArrowRight size={17} />
                 </button>

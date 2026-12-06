@@ -1,4 +1,5 @@
 "use client";
+import { issueBoardNumber } from "@/app/jobs/_lib/actions";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +41,7 @@ import {
   useJobSnapshot,
   type JobConditions,
 } from "./job-conditions";
-import { newPostingId } from "./job-identifiers";
+import { newPostingRequestKey } from "./job-identifiers";
 import { readDayTimes, timeErrors } from "./weekly-hours";
 
 /** Check required selections and cross-field constraints before opening the review step. */
@@ -103,6 +104,7 @@ export function JobConditionForm({
     usePreviewValue(ACADEMY_REGION_KEY) ?? "",
   ).full;
   const submitting = useRef(false);
+  const registrationKey = useRef<string | null>(null);
   const [edited, setJob] = useState<JobConditions | null>(null);
   const initial =
     state === "edit"
@@ -225,11 +227,17 @@ export function JobConditionForm({
   }
 
   /** 공개 가능 상태는 공고 하나의 저장으로 전환하고 수정 시 최초 게시 시각을 유지한다. */
-  function confirmReview() {
+  async function confirmReview() {
     if (submitting.current || !canSubmitJob()) return;
     submitting.current = true;
     try {
-      const id = state === "edit" ? jobId : newPostingId();
+      registrationKey.current ??= newPostingRequestKey();
+      // 계정 없는 이전 시연도 이 기기에 저장할 수 있지만 공개 번호는 발급하지 않는다.
+      const id =
+        state === "edit"
+          ? jobId
+          : ((await issueBoardNumber(registrationKey.current)) ??
+            "local-" + registrationKey.current);
       const key = PUBLISHED_KEY + ":" + id;
       const previous = localStorage.getItem(key);
       const original = previous && JSON.parse(previous);
@@ -278,8 +286,7 @@ export function JobConditionForm({
           <b>*</b> 필수 입력
         </span>
         <span>
-          <ShieldCheck size={15} /> 학원 인증 완료 · 모집을 시작하면 익명 공고로
-          공개돼요
+          <ShieldCheck size={15} /> 학원 인증 완료 · 게시판에는 공개를 선택한 공고만 표시돼요
         </span>
       </div>
       {draft && (
@@ -681,7 +688,7 @@ export function JobConditionForm({
         <div className="cf-review-privacy">
           <ShieldCheck size={18} />
           <span>
-            모집을 시작하면 수업·동네·시간·급여가 익명 공고에 표시돼요.
+            게시판에서 비회원과 원장은 시·군까지, 로그인한 강사는 동네와 요일별 시간까지 볼 수 있어요.
             학원명·상세 주소·연락처는 양측 동의 전까지 비공개예요.
           </span>
         </div>

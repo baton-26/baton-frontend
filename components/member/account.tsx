@@ -1,6 +1,7 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { signOutBoardExample } from "@/app/jobs/_lib/actions";
+import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { storePreviewRole } from "../member-preview";
 import { usePreviewValue, writePreviewValue } from "../preview-storage";
 
@@ -15,7 +16,6 @@ export function Account({ role }: { role: string }) {
   const [tab, setTab] = useState("기본 정보");
   const [modal, setModal] = useState("");
   const [saved, setSaved] = useState(false);
-  const router = useRouter();
   const owner = role === "owner";
   const [account, setAccount] = useState({
     name: owner ? "한길학원" : "이서연",
@@ -52,10 +52,12 @@ export function Account({ role }: { role: string }) {
     setRepeat("");
   }
   /** 계정 시안에서 확인한 동작에 맞춰 현재 화면 상태를 갱신한다. */
-  function confirmAction() {
+  async function confirmAction() {
     if (modal === "로그아웃") {
+      await signOutBoardExample();
+      announceBoardSessionChange();
       storePreviewRole(null);
-      router.replace("/");
+      window.location.replace("/");
       return;
     }
     if (modal === "차단 해제") setBlocked(false);

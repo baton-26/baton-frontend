@@ -1709,16 +1709,32 @@ button:disabled {
   }
 }
 @media (max-width: 720px) {
+  .svc-public-head {
+    height: auto;
+  }
   .svc-public-head > div {
+    width: calc(100% - 24px);
+    height: auto;
     min-height: 64px;
+    padding: 6px 0;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 4px 8px;
   }
   .svc-public-head nav {
+    display: flex;
+    margin-right: 0;
+  }
+  .svc-public-head nav a:not(.svc-public-jobs-link) {
     display: none;
   }
+  .svc-public-jobs-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: nowrap;
+  }
   .svc-public-head > div > div {
-    gap: 12px;
+    gap: 8px;
   }
   .guide-page {
     width: calc(100% - 32px);
@@ -3998,4 +4014,21 @@ body {
   .guide-prototype {
     padding-bottom: 54px;
   }
+}
+
+.board-demo-logins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.board-demo-logins button {
+  padding: 5px 9px;
+  border: 1px solid #dce3ee;
+  border-radius: 6px;
+  background: #fff;
+  color: #344db7;
+  cursor: pointer;
 }

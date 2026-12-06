@@ -9,19 +9,18 @@ export function publicNumber(jobId: string) {
 export function isOwnerJobId(id: unknown): id is string {
   return (
     typeof id === "string" &&
-    (id === "job-101" || id === "job-102" || /^BT-[0-9A-F]{16}$/.test(id))
+    (id === "job-101" ||
+      id === "job-102" ||
+      /^local-[a-f0-9]{32}$/.test(id) ||
+      /^BT-(?:[0-9]{4}|[0-9A-F]{16})$/.test(id))
   );
 }
 
-/** 새 공고에 비식별 난수를 부여한다. 같은 Wi-Fi의 HTTP 개발 환경도 지원한다. */
-export function newPostingId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return (
-    "BT-" +
-    Array.from(bytes, (value) => value.toString(16).padStart(2, "0"))
-      .join("")
-      .toUpperCase()
-  );
+/** 한 번의 모집 시작 시도에 사용할 요청 키다. 공개 번호는 서버가 발급한다. */
+export function newPostingRequestKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) =>
+    value.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 /** 예전 수정 URL과 공고별 수정 주소를 모두 지원한다. */

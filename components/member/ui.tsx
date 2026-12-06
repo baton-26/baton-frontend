@@ -68,6 +68,7 @@ const BrandMark = () => (
 );
 const navItems = [
   { label: "홈", href: "/instructor", icon: House },
+  { label: "공고 둘러보기", href: "/jobs", icon: FileText },
   { label: "받은 제안", href: "/proposals?role=instructor", icon: FileText },
   { label: "내 프로필", href: "/instructor/profile", icon: UserRound },
   { label: "내 계정", href: "/account?role=instructor", icon: Settings },

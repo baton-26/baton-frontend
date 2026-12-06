@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { PublicHeader, Status, PageHeading } from "./layout";
+import { PublicHeader } from "../public-header";
+import { Status, PageHeading } from "./layout";
 
 /** Open the specific policy requested by the visitor's footer link. */
 export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {

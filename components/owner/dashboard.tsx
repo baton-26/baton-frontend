@@ -9,7 +9,7 @@ import {
 import { publicNumber } from "../job-identifiers";
 import {
   useOwnerJobIds,
-  usePublicJobs,
+  useOwnerPublicationPreview,
   todayInKorea,
 } from "../public-job-data";
 import { usePreviewValue } from "../preview-storage";
@@ -19,7 +19,7 @@ import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 /** 구인 목록과 제안·면접 요약을 표시한다. */
 export function HomeScreen() {
   const ids = useOwnerJobIds();
-  const { result } = usePublicJobs();
+  const { result } = useOwnerPublicationPreview();
   const visible = new Set(result?.jobs.map((job) => job.id));
   const openJobCount = ids.filter((id) => visible.has(publicNumber(id))).length;
   return (

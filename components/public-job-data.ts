@@ -9,40 +9,8 @@ import {
 } from "./job-conditions";
 import { isOwnerJobId, publicNumber } from "./job-identifiers";
 import { resolveWorkRegion } from "./work-regions";
-import { WEEKDAYS, type DayTimes } from "./weekly-hours";
+import { WEEKDAYS } from "./weekly-hours";
 
-/** 익명 목록과 상세가 읽을 수 있는 공개 항목 전체다. */
-export type PublicJob = {
-  id: string;
-  subjects: string[];
-  grades: string[];
-  lesson: string;
-  region: string;
-  days: string[];
-  dayTimes: DayTimes;
-  pay: string;
-  experience: string;
-  starts: string;
-  ends: string;
-  deadline: string;
-  posted: string;
-};
-
-const payUnits = new Map([
-  ["월급", "월"],
-  ["시급", "시급"],
-  ["회당", "회당"],
-]);
-const verifiedSubjects = [
-  "로봇 코딩",
-  "코딩",
-  "피아노",
-  "미술",
-  "음악",
-  "중국어",
-  "일본어",
-  "영어 회화",
-];
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const koreaDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
@@ -52,190 +20,33 @@ export function todayInKorea() {
   return koreaDate.format(new Date());
 }
 
-/** 구조화된 학년·과목·수업 형태만으로 제목을 조합한다. */
-export function publicTitle(job: PublicJob) {
-  const levels = new Set(job.grades.map((grade) => grade[0] + "등"));
-  const lesson =
-    job.lesson === "정규 강의"
-      ? "정규"
-      : job.lesson === "파트 강의"
-        ? "파트"
-        : job.lesson;
-  return [
-    Array.from(levels).join("·"),
-    job.subjects.join("·"),
-    lesson,
-    "강사",
-  ].join(" ");
-}
-
-/** 저장된 원장 입력에서 공개를 허용한 값만 새 객체에 복사한다. 임의 텍스트는 반환하지 않는다. */
-function publicConditions(
-  id: string,
-  job: JobConditions,
-  posted: string,
-): PublicJob | null {
-  const region = resolveWorkRegion(job.region).full;
-  const grades = GRADES.filter((grade) => job.grades.includes(grade));
-  const custom = job.otherSubjectName.trim();
-  const subjects = SUBJECTS.filter((subject) =>
-    job.subjects.includes(subject),
-  ).map((subject) =>
-    subject === "기타" && verifiedSubjects.includes(custom) ? custom : subject,
-  );
+/** 원장 홈이 기존 방식으로 세는 모집 조건의 유효성을 확인한다. 게시판 데이터는 서버에서 따로 조회한다. */
+function validOwnerPreview(job: JobConditions, today: string) {
   const days = WEEKDAYS.filter((day) => job.days.includes(day));
-  const dayTimes: DayTimes = {};
-  for (const day of days) {
-    const range = job.dayTimes[day];
-    if (
-      !range ||
-      !timePattern.test(range.start) ||
-      !timePattern.test(range.end) ||
-      range.start >= range.end
-    )
-      return null;
-    dayTimes[day] = { start: range.start, end: range.end };
-  }
-  const min = Number(job.payMin),
-    max = Number(job.payMax);
-  const payUnit = payUnits.get(job.payUnit);
-  if (
-    !region ||
-    !grades.length ||
-    !subjects.length ||
-    !days.length ||
-    !LESSONS.includes(job.lesson) ||
-    !datePattern.test(job.deadline) ||
-    !payUnit ||
-    !Number.isFinite(min) ||
-    !Number.isFinite(max) ||
-    min <= 0 ||
-    max < min
-  )
-    return null;
-  const experience = /^(경력 무관|신입 가능|[0-9]{1,2}년 이상)$/.test(
-    job.experience,
-  )
-    ? job.experience
-    : "경력 무관";
-  return {
-    id,
-    grades,
-    subjects,
-    lesson: job.lesson,
-    region,
-    days,
-    dayTimes,
-    pay: `${payUnit} ${min}–${max}만 원`,
-    experience,
-    starts:
-      !job.startFlexible && datePattern.test(job.startDate)
-        ? job.startDate
-        : "협의 가능",
-    ends:
-      job.duration === "단기 근무" && datePattern.test(job.endDate)
-        ? job.endDate
-        : "",
-    deadline: job.deadline,
-    posted,
-  };
+  return (
+    Boolean(resolveWorkRegion(job.region).full) &&
+    GRADES.some((grade) => job.grades.includes(grade)) &&
+    SUBJECTS.some((subject) => job.subjects.includes(subject)) &&
+    LESSONS.includes(job.lesson) &&
+    datePattern.test(job.deadline) &&
+    job.deadline >= today &&
+    ["월급", "시급", "회당"].includes(job.payUnit) &&
+    Number.isFinite(Number(job.payMin)) &&
+    Number.isFinite(Number(job.payMax)) &&
+    Number(job.payMin) > 0 &&
+    Number(job.payMax) >= Number(job.payMin) &&
+    days.length > 0 &&
+    days.every((day) => {
+      const range = job.dayTimes[day];
+      return (
+        range &&
+        timePattern.test(range.start) &&
+        timePattern.test(range.end) &&
+        range.start < range.end
+      );
+    })
+  );
 }
-
-/** 전달본의 여섯 예시를 실제 공고와 같은 필드 및 마감 규칙으로 제공한다. */
-function sample(
-  id: string,
-  subject: string,
-  grades: string[],
-  region: string,
-  lesson: string,
-  pay: string,
-  schedule: [string, string, string][],
-  deadline: string,
-  posted: string,
-): PublicJob {
-  return {
-    id,
-    subjects: [subject],
-    grades,
-    region: "경상북도 " + region,
-    lesson,
-    pay,
-    days: schedule.map(([day]) => day),
-    dayTimes: Object.fromEntries(
-      schedule.map(([day, start, end]) => [day, { start, end }]),
-    ),
-    starts: "협의 가능",
-    ends: "",
-    experience: "경력 무관",
-    deadline,
-    posted: new Date(posted + "T00:00:00+09:00").toISOString(),
-  };
-}
-const examples = [
-  ...Object.entries(OWNER_EXAMPLES).flatMap(
-    ([ownerId, { job, publishedAt }]) => {
-      const row = publicConditions(publicNumber(ownerId), job, publishedAt);
-      return row ? [row] : [];
-    },
-  ),
-  sample(
-    "BT-1046",
-    "과학",
-    ["중3", "고1"],
-    "구미시 형곡동",
-    "특강",
-    "회당 8–10만 원",
-    [
-      ["토", "10:00", "13:00"],
-      ["일", "13:00", "16:00"],
-    ],
-    "2026-12-06",
-    "2026-12-02",
-  ),
-  sample(
-    "BT-1045",
-    "국어",
-    ["고1", "고2"],
-    "칠곡군 왜관읍",
-    "정규 강의",
-    "월 250–300만 원",
-    [
-      ["월", "17:00", "21:00"],
-      ["화", "17:00", "21:00"],
-      ["목", "16:00", "20:00"],
-    ],
-    "2026-12-16",
-    "2026-12-01",
-  ),
-  sample(
-    "BT-1044",
-    "논술",
-    ["초5", "초6"],
-    "구미시 인동동",
-    "파트 강의",
-    "시급 3–3.5만 원",
-    [
-      ["수", "15:00", "18:00"],
-      ["토", "10:00", "13:00"],
-    ],
-    "2026-12-11",
-    "2026-11-30",
-  ),
-  sample(
-    "BT-1043",
-    "수학",
-    ["고1", "고2"],
-    "칠곡군 북삼읍",
-    "대체 강의",
-    "회당 10–12만 원",
-    [
-      ["금", "18:00", "21:00"],
-      ["토", "10:00", "13:00"],
-    ],
-    "2026-12-20",
-    "2026-11-29",
-  ),
-];
 
 /** 저장소에서 모집을 시작한 공고 키만 찾는다. 초안 키는 조회 대상에서 제외한다. */
 function publishedOwnerIds() {
@@ -267,34 +78,20 @@ export function useOwnerJobIds() {
   return ids.split(",");
 }
 
-/** 실제 API 연결 전의 브라우저 조회 경계다. 익명 페이지에는 공개 응답만 넘긴다. */
-function readPublicSnapshot() {
+/** 원장 홈 집계에는 현재 기기에서 관리하는 번호만 반환한다. */
+function readOwnerSnapshot() {
   try {
-    const rows = new Map(examples.map((job) => [job.id, job]));
-    for (const ownerId of publishedOwnerIds()) {
-      const id = publicNumber(ownerId);
-      if (localStorage.getItem("baton:job-paused:" + ownerId) === "true") {
-        rows.delete(id);
-        continue;
-      }
-      const raw = localStorage.getItem(PUBLISHED_KEY + ":" + ownerId);
-      if (!raw) continue;
-      const originalDate = rows.get(id)?.posted ?? "";
-      rows.delete(id);
-      const { publishedAt } = JSON.parse(raw);
-      const posted =
-        typeof publishedAt === "string" &&
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(publishedAt)
-          ? publishedAt
-          : originalDate;
-      const publicJob = publicConditions(id, readStoredJob(raw), posted);
-      if (publicJob) rows.set(id, publicJob);
-    }
     const today = todayInKorea();
-    return JSON.stringify({
-      today,
-      jobs: [...rows.values()].filter((job) => job.deadline >= today),
+    const jobs = publishedOwnerIds().flatMap((ownerId) => {
+      if (localStorage.getItem("baton:job-paused:" + ownerId) === "true")
+        return [];
+      const raw = localStorage.getItem(PUBLISHED_KEY + ":" + ownerId);
+      const job = raw ? readStoredJob(raw) : OWNER_EXAMPLES[ownerId]?.job;
+      return job && validOwnerPreview(job, today)
+        ? [{ id: publicNumber(ownerId) }]
+        : [];
     });
+    return JSON.stringify({ jobs });
   } catch {
     return "";
   }
@@ -323,14 +120,14 @@ function subscribePublic(onChange: () => void) {
   };
 }
 
-/** 목록과 직접 열기 모두 같은 공개 가능 공고 집합을 사용한다. */
-export function usePublicJobs() {
+/** 원장 홈의 기존 집계에만 쓰는 로컬 미리보기다. */
+export function useOwnerPublicationPreview() {
   const raw = useSyncExternalStore(
     subscribePublic,
-    readPublicSnapshot,
+    readOwnerSnapshot,
     () => null,
   );
-  const result: { today: string; jobs: PublicJob[] } | null = raw
+  const result: { jobs: { id: string }[] } | null = raw
     ? JSON.parse(raw)
     : null;
   return { result, failed: raw === "" };

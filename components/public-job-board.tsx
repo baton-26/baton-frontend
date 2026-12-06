@@ -1,0 +1,391 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState, useSyncExternalStore } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  Clock3,
+  LockKeyhole,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+import { ChoicePopover, SUBJECTS } from "./condition-controls";
+import { WEEKDAYS } from "./weekly-hours";
+
+import {
+  positionName,
+  remainingLabel,
+  type BoardJob,
+  type BoardRole,
+} from "@/app/jobs/_lib/board-types";
+
+/** 지역 선택지에는 강사에게 전달한 경우에만 읍·면·동이 있다. */
+type BoardCity = { name: string; localities?: string[] };
+
+const filterChange = "baton-job-filters-change";
+
+/** 체크·입력 직후와 브라우저 뒤로 가기에서 모두 현재 URL을 동기적으로 읽는다. */
+function subscribeFilters(onChange: () => void) {
+  window.addEventListener(filterChange, onChange);
+  window.addEventListener("popstate", onChange);
+  return () => {
+    window.removeEventListener(filterChange, onChange);
+    window.removeEventListener("popstate", onChange);
+  };
+}
+
+/** 주소에 보존할 검색 조건과 정렬 값이다. */
+type Filters = {
+  q: string;
+  city: string;
+  locality: string;
+  subjects: string[];
+  days: string[];
+  sort: string;
+};
+const initial: Filters = {
+  q: "",
+  city: "",
+  locality: "",
+  subjects: [],
+  days: [],
+  sort: "latest",
+};
+
+/** 공백·대소문자·한글 조합 표현을 통일해 과목·동네·수업 형태를 검색한다. */
+function searchable(value: string) {
+  return value.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+}
+
+/** 주소를 통해 들어온 필터도 현재 서비스 지역과 선택지에 맞춰 복원한다. */
+function readFilters(
+  params: URLSearchParams,
+  cities: BoardCity[],
+  full: boolean,
+): Filters {
+  const city = cities.find((item) => item.name === params.get("city"));
+  const locality = params.get("locality") ?? "";
+  return {
+    q: full ? (params.get("q") ?? "") : "",
+    city: city?.name ?? "",
+    locality: city?.localities?.includes(locality) ? locality : "",
+    subjects: SUBJECTS.filter((subject) =>
+      params.getAll("subject").includes(subject),
+    ),
+    days: full
+      ? WEEKDAYS.filter((day) => params.getAll("day").includes(day))
+      : [],
+    sort: params.get("sort") === "deadline" ? "deadline" : "latest",
+  };
+}
+
+/** 선택된 조건만 주소에 담아 공유 및 뒤로 가기에서 복원할 수 있게 한다. */
+function queryString(filters: Filters) {
+  const params = new URLSearchParams();
+  for (const key of ["q", "city", "locality"] as const)
+    if (filters[key]) params.set(key, filters[key]);
+  for (const subject of filters.subjects) params.append("subject", subject);
+  for (const day of filters.days) params.append("day", day);
+  if (filters.sort !== "latest") params.set("sort", filters.sort);
+  return params.size ? "?" + params.toString() : "";
+}
+
+/** 그룹 안에서는 선택한 값 중 하나를, 서로 다른 필터 사이에서는 모든 조건을 적용한다. */
+function matchingJobs(jobs: BoardJob[], filters: Filters) {
+  const term = searchable(filters.q);
+  const matches = jobs.filter((job) => {
+    const details = job.teaching;
+    return (
+      (!filters.city || job.city === filters.city) &&
+      (!filters.locality || details?.locality === filters.locality) &&
+      (!filters.subjects.length ||
+        job.subjects.some((subject) =>
+          filters.subjects.includes(
+            SUBJECTS.includes(subject) ? subject : "기타",
+          ),
+        )) &&
+      (!filters.days.length ||
+        details?.schedule.some(({ day }) => filters.days.includes(day))) &&
+      searchable(
+        [positionName(job), job.city, details?.locality, job.lesson].join(" "),
+      ).includes(term)
+    );
+  });
+  // 서버가 준 최신순을 유지하고, 마감순의 동률도 같은 순서로 표시한다.
+  return filters.sort === "deadline"
+    ? matches.sort((a, b) => a.daysLeft - b.daysLeft)
+    : matches;
+}
+
+/** 전달된 공개 범위에 맞춰 공고 한 행을 그린다. */
+function JobRow({ job, suffix }: { job: BoardJob; suffix: string }) {
+  const details = job.teaching;
+  return (
+    <Link
+      className="jb-row"
+      href={`/jobs/${job.id}${suffix}`}
+      prefetch={false}
+      aria-label={positionName(job) + " " + job.id + " 공고 상세"}
+    >
+      <div className="jb-row-content">
+        <div className="jb-row-top">
+          <span>
+            {job.city}
+            {details && " " + details.locality}
+          </span>
+          <small>익명 공고 · {job.id}</small>
+        </div>
+        <h3>{positionName(job)}</h3>
+        <div className="jb-meta">
+          <span>
+            <BookOpen />
+            {job.lesson}
+          </span>
+          {details && (
+            <span>
+              <Clock3 />
+              {details.schedule
+                .map(({ day, start, end }) => day + " " + start + "–" + end)
+                .join(" · ")}
+            </span>
+          )}
+        </div>
+        {details && (
+          <small className="jb-teaching">
+            {details.grades.join(" · ")} · {details.experience} · 시작{" "}
+            {details.starts}
+          </small>
+        )}
+      </div>
+      <div className="jb-row-end">
+        <strong>{job.pay}</strong>
+        <small className={job.daysLeft <= 3 ? "soon" : undefined}>
+          {remainingLabel(job.daysLeft)}
+        </small>
+      </div>
+      <ArrowRight size={17} className="jb-row-arrow" />
+    </Link>
+  );
+}
+
+/** 시·군과 동네, 과목, 요일 필터를 데스크톱 사이드바와 모바일 접이식 패널에서 공유한다. */
+function JobFilters({
+  filters,
+  change,
+  expanded,
+  close,
+  count,
+  cities,
+  full,
+}: {
+  filters: Filters;
+  change: (values: Partial<Filters>) => void;
+  expanded: boolean;
+  close: () => void;
+  count: number;
+  cities: BoardCity[];
+  full: boolean;
+}) {
+  const localities =
+    cities.find((item) => item.name === filters.city)?.localities ?? [];
+  return (
+    <aside
+      className={"jb-panel jb-filters" + (expanded ? " expanded" : "")}
+      id="job-filters"
+      aria-label="공고 필터"
+    >
+      <div className="jb-filter-title">
+        <h2>
+          <SlidersHorizontal size={17} />
+          상세 필터
+        </h2>
+        <button
+          type="button"
+          disabled={!queryString(filters)}
+          onClick={() => change(initial)}
+        >
+          <RotateCcw size={13} /> 초기화
+        </button>
+      </div>
+      <fieldset>
+        <legend>근무 지역</legend>
+        <div className="jb-city">
+          {["", ...cities.map((city) => city.name)].map((city) => (
+            <button
+              type="button"
+              aria-pressed={filters.city === city}
+              onClick={() => change({ city, locality: "" })}
+              key={city}
+            >
+              {city || "전체"}
+            </button>
+          ))}
+        </div>
+        {full && (
+          <select
+            aria-label="공고 읍·면·동"
+            value={filters.locality}
+            disabled={!filters.city}
+            onChange={(event) => change({ locality: event.target.value })}
+          >
+            <option value="">
+              {filters.city ? "모든 읍·면·동" : "시·군을 먼저 선택"}
+            </option>
+            {localities.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        )}
+      </fieldset>
+      <fieldset>
+        <legend>과목</legend>
+        <ChoicePopover
+          label="공고 과목"
+          options={SUBJECTS}
+          values={filters.subjects}
+          onChange={(subjects) => change({ subjects })}
+        />
+      </fieldset>
+      {full && (
+        <fieldset>
+          <legend>근무 요일</legend>
+          <ChoicePopover
+            label="공고 근무 요일"
+            options={WEEKDAYS}
+            values={filters.days}
+            onChange={(days) => change({ days })}
+          />
+        </fieldset>
+      )}
+      <button className="jb-apply" type="button" onClick={close}>
+        공고 {count}건 보기
+      </button>
+    </aside>
+  );
+}
+
+/** 서버가 허용한 데이터 안에서 목록을 검색하고 현재 필터를 URL에 보존한다. */
+export function PublicJobBoard({
+  role,
+  cities,
+  jobs,
+}: {
+  role: BoardRole;
+  cities: BoardCity[];
+  jobs: BoardJob[];
+}) {
+  const routeParams = useSearchParams();
+  const address = useSyncExternalStore(
+    subscribeFilters,
+    () => window.location.search,
+    () => routeParams.toString(),
+  );
+  const full = role === "instructor";
+  const filters = readFilters(new URLSearchParams(address), cities, full);
+  const suffix = queryString(filters);
+  const [expanded, setExpanded] = useState(false);
+  /** URL 공유와 뒤로 가기에서 같은 목록을 복원한다. */
+  function change(values: Partial<Filters>) {
+    window.history.replaceState(
+      null,
+      "",
+      "/jobs" + queryString({ ...filters, ...values }),
+    );
+    window.dispatchEvent(new Event(filterChange));
+  }
+  const matches = matchingJobs(jobs, filters);
+  const count =
+    Number(Boolean(filters.city)) +
+    Number(Boolean(filters.locality)) +
+    filters.subjects.length +
+    filters.days.length;
+  return (
+    <>
+      <section className="jb-hero">
+        <div className="jb-inner">
+          <div className="jb-hero-copy">
+            <p>
+              <span />
+              구미 · 칠곡
+            </p>
+            <h1>강사 채용공고</h1>
+            <div>학원이 공개한 공고를 지역과 과목별로 살펴보세요.</div>
+          </div>
+          {full && (
+            <div className="jb-search">
+              <Search size={20} />
+              <input
+                type="search"
+                aria-label="공고 검색"
+                placeholder="과목·동네·수업 형태 검색"
+                value={filters.q}
+                onChange={(e) => change({ q: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+      </section>
+      <main className="jb-inner jb-layout">
+        <button
+          type="button"
+          className="jb-mobile-filter"
+          aria-expanded={expanded}
+          aria-controls="job-filters"
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal size={16} /> 상세 필터
+          {count ? " · " + count : ""}
+          <ChevronDown size={15} />
+        </button>
+        <JobFilters
+          cities={cities}
+          full={full}
+          filters={filters}
+          change={change}
+          expanded={expanded}
+          close={() => setExpanded(false)}
+          count={matches.length}
+        />
+        <section className="jb-results" aria-label="공고 목록">
+          <div className="jb-result-title">
+            <h2>
+              모집 중인 공고 <strong>{matches.length}</strong>
+            </h2>
+            <select
+              aria-label="공고 정렬"
+              value={filters.sort}
+              onChange={(e) => change({ sort: e.target.value })}
+            >
+              <option value="latest">최신순</option>
+              <option value="deadline">마감 임박순</option>
+            </select>
+          </div>
+          <p className="jb-notice">
+            <LockKeyhole size={15} />
+            익명으로 공개된 공고를 둘러볼 수 있어요.
+          </p>
+          {matches.length ? (
+            <div className="jb-list">
+              {matches.map((job) => (
+                <JobRow key={job.id} job={job} suffix={suffix} />
+              ))}
+            </div>
+          ) : (
+            <div className="jb-empty">
+              <Search size={27} />
+              <h3>조건에 맞는 공고가 없어요</h3>
+              <p>지역이나 과목을 바꿔 다시 찾아보세요.</p>
+              <button type="button" onClick={() => change(initial)}>
+                검색 조건 초기화
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+    </>
+  );
+}

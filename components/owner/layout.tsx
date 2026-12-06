@@ -68,26 +68,6 @@ const ownerNav = [
   { name: "학원 정보", href: "/owner/academy", icon: House },
   { name: "내 계정", href: "/account?role=owner", icon: Settings },
 ];
-/** 정책 페이지에서 안내와 가입 화면으로 이동하는 메뉴를 제공한다. */
-export function PublicHeader() {
-  return (
-    <header className="svc-public-head">
-      <div>
-        <Brand />
-        <nav>
-          <ServiceLink href="/guide?role=owner">이용 안내</ServiceLink>
-          <ServiceLink href="/legal/privacy">개인정보 안내</ServiceLink>
-        </nav>
-        <div>
-          <ServiceLink href="/auth">로그인</ServiceLink>
-          <ActionButton href="/auth?mode=signup&role=owner">
-            바톤 시작하기 <ArrowRight size={16} />
-          </ActionButton>
-        </div>
-      </div>
-    </header>
-  );
-}
 /** 원장 메뉴에서 현재 위치를 표시한다. */
 function Sidebar({ path }: { path: string }) {
   const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
