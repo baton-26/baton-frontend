@@ -21,14 +21,14 @@ export function Notifications({ role }: { role: string }) {
     {
       id: "n1",
       group: "오늘 · 12월 1일",
-      kind: "제안",
+      kind: "추천",
       title:
         role === "owner"
-          ? "강사 1042님이 면접 의사를 밝혔어요"
-          : "새로운 비공개 제안이 도착했어요",
-      summary: "중등 수학 정규 강사 · 제안 금액 확인",
+          ? "새로운 익명 강사가 추천됐어요"
+          : "새로운 추천 공고가 도착했어요",
+      summary: "익명 조건과 응답 기한을 확인해 주세요.",
       time: "오전 10:42",
-      href: "/matches/match-101?role=" + role,
+      href: "/proposals?role=" + role,
       icon: FileText,
     },
     {
@@ -41,7 +41,7 @@ export function Notifications({ role }: { role: string }) {
           : "면접 후보 시간을 선택해 주세요",
       summary: "중등 수학 정규 강사 · 후보 시간 3개",
       time: "오전 09:15",
-      href: "/matches/match-101/schedule?role=" + role,
+      href: "/proposals?role=" + role,
       icon: CalendarDays,
     },
     {
@@ -67,7 +67,7 @@ export function Notifications({ role }: { role: string }) {
       title: "면접 일정이 확정됐어요",
       summary: "양측 공개 동의 후 면접 정보를 확인할 수 있어요.",
       time: "오전 11:02",
-      href: "/matches/match-101/disclosure?role=" + role,
+      href: "/proposals?role=" + role,
       icon: ShieldCheck,
     },
   ];
@@ -85,7 +85,7 @@ export function Notifications({ role }: { role: string }) {
       <Heading
         eyebrow="알림"
         title="알림함"
-        description="제안, 일정, 계정 상태의 다음 행동을 놓치지 않도록 알려드려요."
+        description="추천, 일정, 계정 상태의 다음 행동을 놓치지 않도록 알려드려요."
         action={
           <Action
             variant="outline"
@@ -102,7 +102,7 @@ export function Notifications({ role }: { role: string }) {
         }
       />
       <div className="svc2-tabs">
-        {["전체", "읽지 않음", "제안", "면접", "계정"].map((t) => (
+        {["전체", "읽지 않음", "추천", "면접", "계정"].map((t) => (
           <button
             key={t}
             aria-pressed={tab === t}

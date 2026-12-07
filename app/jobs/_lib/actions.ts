@@ -2,7 +2,11 @@
 
 import { standaloneProfileCookie } from "@/app/instructor/_lib/profile-store";
 import { cookies } from "next/headers";
-import { boardDemoPassword, demoAccountRole } from "./demo-accounts";
+import {
+  boardDemoPassword,
+  conditionDemoAccounts,
+  demoAccountRole,
+} from "./demo-accounts";
 import {
   createSession,
   revokeSession,
@@ -12,12 +16,19 @@ import {
 
 /** 서버가 알고 있는 예시 계정만 인증한다. 외부 이메일이나 비밀번호는 저장하지 않는다. */
 export async function signInBoardExample(email: string, password: string) {
-  const role = demoAccountRole(email);
+  const address = email.trim().toLowerCase();
+  const role = demoAccountRole(address);
   if (!role || password !== boardDemoPassword) return null;
+  const id =
+    address === conditionDemoAccounts.time
+      ? "instructor-time"
+      : address === conditionDemoAccounts.duties
+        ? "instructor-duties"
+        : role + "-main";
   const jar = await cookies();
   if (jar.has(standaloneProfileCookie)) jar.delete(standaloneProfileCookie);
   await revokeSession(jar.get(sessionCookie)?.value);
-  const key = await createSession(role);
+  const key = await createSession(role, id);
   jar.set(sessionCookie, key, {
     httpOnly: true,
     sameSite: "lax",

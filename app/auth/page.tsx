@@ -7,7 +7,12 @@ import { previewOptions } from "@/app/_preview";
 /** 로그인과 회원가입 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
-  const returnTo = boardReturnPath((await searchParams).returnTo);
+  const requested = (await searchParams).returnTo;
+  const returnTo =
+    requested === "/proposals?role=owner" ||
+    requested === "/proposals?role=instructor"
+      ? requested
+      : boardReturnPath(requested);
   return (
     <AuthPrototype initialMode={mode} initialRole={role} returnTo={returnTo} />
   );

@@ -38,12 +38,15 @@ function missing(error: unknown, code = "ENOENT") {
 }
 
 /** 확인된 예시 계정의 역할과 만료 시각을 서버에 보관하고 불투명한 키만 돌려준다. */
-export async function createSession(role: Exclude<BoardRole, "guest">) {
+export async function createSession(
+  role: Exclude<BoardRole, "guest">,
+  accountId: string,
+) {
   const key = randomBytes(32).toString("hex");
   const until = Date.now() + sessionLifetime * 1000;
   await writeFile(
     join(await directory("sessions"), key),
-    JSON.stringify({ role, until }),
+    JSON.stringify({ role, until, accountId }),
     { flag: "wx", mode: 0o600 },
   );
   return key;
@@ -52,7 +55,7 @@ export async function createSession(role: Exclude<BoardRole, "guest">) {
 /** 쿠키에 역할을 담지 않고 서버에 등록된 유효한 세션만 신뢰한다. */
 export async function readSession(
   key?: string,
-): Promise<{ role: BoardRole; validUntil?: number }> {
+): Promise<{ role: BoardRole; validUntil?: number; accountId?: string }> {
   if (!key || !/^[a-f0-9]{64}$/.test(key)) return { role: "guest" };
   try {
     const record = JSON.parse(
@@ -62,7 +65,12 @@ export async function readSession(
       record.until > Date.now() &&
       (record.role === "instructor" || record.role === "owner")
     )
-      return { role: record.role, validUntil: record.until };
+      // 기존 세션은 이 역할별로 하나씩 제공하던 검증된 기본 계정에서만 발급됐다.
+      return {
+        role: record.role,
+        validUntil: record.until,
+        accountId: record.accountId ?? record.role + "-main",
+      };
   } catch (error) {
     if (!missing(error)) throw error;
   }

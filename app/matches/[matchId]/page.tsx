@@ -1,19 +1,11 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
-import { MemberPages } from "@/components/member/member-pages";
-import { previewOptions } from "@/app/_preview";
-
-/** 매칭 상세 화면을 표시한다. */
-async function Screen({
-  searchParams,
-  params,
-}: PageProps<"/matches/[matchId]">) {
-  const { role, state } = await previewOptions(searchParams);
-  const { matchId } = await params;
-  return <MemberPages path={`/matches/${matchId}`} state={state} role={role} />;
+import { DetailScreen } from "../_lib/screens";
+/** 역할 쿼리 대신 세션에 해당하는 익명 상세를 조회한다. */
+async function Screen({ params }: PageProps<"/matches/[matchId]">) {
+  return <DetailScreen number={(await params).matchId} />;
 }
-
-/** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
+/** 개인 정보를 읽는 동안 공통 로딩 화면을 표시한다. */
 export default function Page(props: PageProps<"/matches/[matchId]">) {
   return (
     <Suspense fallback={<Loading />}>
