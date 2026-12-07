@@ -7,6 +7,7 @@ import { ActionButton, AppFrame, PageHeading } from "./owner/layout";
 import { HomeScreen } from "./owner/dashboard";
 import { AcademyScreen } from "./owner/academy";
 import { JobDetail } from "./owner/job-detail";
+import type { ChangeReview } from "./member/condition-revision";
 import type { Recommendation } from "./member/recommendations";
 
 /** 원장 메뉴 경로에 맞는 화면을 공통 내비게이션 안에 표시한다. */
@@ -15,6 +16,7 @@ export function OwnerPages({
   state,
   editId,
   initialErrors,
+  initialChange,
   recommendations = [],
 }: {
   path: string;
@@ -22,6 +24,7 @@ export function OwnerPages({
   editId?: string;
   initialErrors?: Record<string, string>;
   recommendations?: Recommendation[];
+  initialChange?: ChangeReview | null;
 }) {
   const { academy } = useOwnerAcademy();
   const segment = path.split("/")[3];
@@ -33,7 +36,10 @@ export function OwnerPages({
   const record = records.find((row) => row.id === jobId);
   const existing =
     !!segment &&
-    (segment !== "new" || state === "edit" || state === "edit-102");
+    (segment !== "new" ||
+      state === "edit" ||
+      state === "edit-102" ||
+      state === "change");
   if (existing && !record) {
     return (
       <AppFrame path={path}>
@@ -55,6 +61,7 @@ export function OwnerPages({
         jobId={jobId}
         record={existing ? record : undefined}
         initialErrors={initialErrors}
+        initialChange={initialChange}
         state={state === "edit-102" ? "edit" : state}
       />
     );

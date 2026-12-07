@@ -36,7 +36,10 @@ export function MatchResponse({
           intent,
         );
         if (status) announceBoardSessionChange("baton:match-response-change");
-        else setError("현재 계정에서 이 추천에 응답할 수 없어요.");
+        else
+          setError(
+            "응답할 수 있는 회차가 바뀌었거나 권한이 없어요. 최신 내용을 확인해 주세요.",
+          );
       } catch {
         setError("응답을 저장하지 못했어요. 다시 시도해 주세요.");
       }

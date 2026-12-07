@@ -1,3 +1,4 @@
+import type { ConditionNotice } from "./condition-revision";
 /** 면접 의사를 결정할 수 있는 두 역할이다. */
 export type MatchRole = "owner" | "instructor";
 /** 한 당사자가 해당 추천 회차에 제출하는 의사다. */
@@ -35,6 +36,7 @@ export type Recommendation = {
 /** 역할별로 허용된 프로필 또는 공고의 조건만 받는 상세 응답이다. */
 export type RecommendationDetail = Recommendation & {
   round: string;
+  change?: ConditionNotice;
   conditions: [string, string][];
   comparison: Comparison[];
   notes: [string, string][];

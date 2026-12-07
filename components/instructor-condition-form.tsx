@@ -1,16 +1,12 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
 import { saveInstructorProfile } from "@/app/instructor/_lib/profile-actions";
 import { usePreviewValue } from "./preview-storage";
+import { ChangeDialog } from "./member/condition-change";
+import type { ChangeReview } from "./member/condition-revision";
 import { WorkRegionPicker } from "./work-region-picker";
 import { readPreferredRegions, resolveWorkRegion } from "./work-regions";
 import {
@@ -47,6 +43,7 @@ function exampleState(
   profile: InstructorProfile,
   state?: string,
 ): InstructorProfile {
+  if (state === "profile-change") return { ...profile, payMin: "250" };
   if (state === "contact") return { ...profile, scope: "연락처 010-0000-0000" };
   if (state === "short") return { ...profile, duration: "단기" };
   if (state === "exclude" && !profile.excluded.length)
@@ -64,12 +61,14 @@ export function InstructorConditionForm({
   context,
   state,
   initialErrors,
+  initialChange,
 }: {
   initial: InstructorProfile;
   revision: number;
   context: string;
   state?: string;
   initialErrors: ProfileErrors;
+  initialChange?: ChangeReview | null;
 }) {
   const router = useRouter();
   const legacy = usePreviewValue(LEGACY_PROFILE_KEY);
@@ -88,6 +87,9 @@ export function InstructorConditionForm({
   );
   const [errors, setErrors] = useState<ProfileErrors>(initialErrors);
   const [message, setMessage] = useState("");
+  const [changeReview, setChangeReview] = useState<ChangeReview | null>(
+    initialChange ?? null,
+  );
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
   const submitting = useRef(false);
@@ -153,8 +155,7 @@ export function InstructorConditionForm({
   }
 
   /** 검증과 저장이 끝날 때까지 중복 제출을 막고 실패하면 같은 값으로 다시 시도할 수 있게 한다. */
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function saveProfile(confirmation?: string) {
     if (submitting.current) return;
     submitting.current = true;
     setMessage("");
@@ -162,7 +163,12 @@ export function InstructorConditionForm({
       try {
         /** 같은 브라우저의 첫 체험 저장도 한 번씩 처리해 다른 탭과 저장 공간을 공유한다. */
         function submit() {
-          return saveInstructorProfile(profile, savedRevision, context);
+          return saveInstructorProfile(
+            profile,
+            savedRevision,
+            context,
+            confirmation,
+          );
         }
         const result =
           context === "demo" && savedRevision === 0 && navigator.locks
@@ -171,6 +177,11 @@ export function InstructorConditionForm({
                 submit,
               )
             : await submit();
+        if (result.kind === "review") {
+          setChangeReview(result.review);
+          return;
+        }
+        setChangeReview(null);
         if (result.kind === "invalid") {
           setErrors(result.errors);
           requestAnimationFrame(() =>
@@ -196,6 +207,7 @@ export function InstructorConditionForm({
           if (state) router.replace("/instructor/profile", { scroll: false });
         }
       } catch {
+        setChangeReview(null);
         setMessage(
           "저장하지 못했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.",
         );
@@ -210,7 +222,10 @@ export function InstructorConditionForm({
     <form
       ref={form}
       className="cf-form-page ip-editor"
-      onSubmit={saveProfile}
+      onSubmit={(event) => {
+        event.preventDefault();
+        saveProfile();
+      }}
       noValidate
     >
       <div className="svc-page-heading">
@@ -553,6 +568,15 @@ export function InstructorConditionForm({
       <p className="cf-save-message" role="status">
         {message}
       </p>
+      <ChangeDialog
+        review={changeReview}
+        role="instructor"
+        busy={pending}
+        onCancel={() => {
+          if (!pending) setChangeReview(null);
+        }}
+        onConfirm={() => saveProfile(changeReview?.token)}
+      />
       {conflict && (
         <button
           type="button"

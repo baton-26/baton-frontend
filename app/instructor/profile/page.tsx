@@ -3,6 +3,12 @@ import Loading from "@/app/loading";
 import { previewOptions } from "@/app/_preview";
 import { InstructorConditionForm } from "@/components/instructor-condition-form";
 import { InstructorFrame } from "@/components/member/ui";
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
+import { readCatalog } from "@/app/jobs/_lib/recruitment-store";
+import {
+  changeSources,
+  planChanges,
+} from "@/app/matches/_lib/condition-changes";
 import { instructorWorkspace } from "../_lib/profile-store";
 import { profileContactErrors } from "../_lib/profile-validation";
 
@@ -14,6 +20,16 @@ async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
   ]);
   if (!workspace) return <p>강사 계정에서 프로필을 확인해 주세요.</p>;
   const { profile, revision, context } = workspace;
+  let initialChange = null;
+  if (state === "profile-change") {
+    const session = await currentBoardSession();
+    const sources = await changeSources("instructor", session.accountId);
+    initialChange = planChanges(await readCatalog(), sources, {
+      role: "instructor",
+      before: profile,
+      after: { ...profile, payMin: "250" },
+    }).review;
+  }
   const initialErrors =
     state === "contact"
       ? profileContactErrors({ ...profile, scope: "연락처 010-0000-0000" })
@@ -27,6 +43,7 @@ async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
         context={context}
         state={state}
         initialErrors={initialErrors}
+        initialChange={initialChange}
       />
     </InstructorFrame>
   );

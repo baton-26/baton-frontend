@@ -1,4 +1,13 @@
 "use server";
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
+import {
+  changeSources,
+  confirmedRounds,
+  planChanges,
+  ChangeReviewRequired,
+} from "@/app/matches/_lib/condition-changes";
+import { matchFixtures } from "@/app/matches/_lib/fixtures";
+import { readCatalog } from "@/app/jobs/_lib/recruitment-store";
 import { isOwnerJobId } from "@/components/job-identifiers";
 import { ownerRecruitments } from "./owner-recruitments";
 import { createHash } from "node:crypto";
@@ -29,6 +38,7 @@ type JobWrite = {
   requestKey: string;
   job: JobConditions;
   draft: boolean;
+  confirmation?: string;
 };
 /** 실패 사유를 폼 상단에 전달할 수 있는 업무 오류다. */
 class JobConflict extends Error {}
@@ -40,6 +50,9 @@ function problem(form: string): RecruitmentResult {
 function refreshJobs() {
   revalidatePath("/owner", "layout");
   revalidatePath("/jobs", "layout");
+  revalidatePath("/matches", "layout");
+  revalidatePath("/proposals");
+  revalidatePath("/instructor");
 }
 /** 본인의 공고와 원장용 공용 예시만 변경할 수 있다. */
 function canManage(row: StoredRecruitment, key: string, owner: boolean) {
@@ -75,6 +88,46 @@ export async function reviewRecruitment(
   }
 }
 
+/** 확인창을 열 때만 현재 원장의 공고와 검증된 새 조건으로 변경 영향을 읽는다. */
+export async function previewRecruitmentChange(
+  id: string,
+  input: JobConditions,
+) {
+  const session = await currentBoardSession();
+  if (session.role !== "owner") return null;
+  const sources = await changeSources("owner", session.accountId, id);
+  if (!sources.length) return null;
+  const [catalog, seeds, access] = await Promise.all([
+    readCatalog(),
+    recruitmentExamples(),
+    recruitmentAccess(),
+  ]);
+  const previous = catalog.records[id] ?? seeds.find((row) => row.id === id);
+  if (
+    !previous ||
+    previous.academyId !== access.workspace.selectedId ||
+    !canManage(previous, access.key ?? "", true)
+  )
+    return null;
+  const job = canonicalJob(input);
+  if (
+    Object.keys(
+      jobFieldErrors(
+        job,
+        access.workspace.academies,
+        false,
+        effectiveState(previous, Date.now()) === "closed",
+      ),
+    ).length
+  )
+    return null;
+  return planChanges(catalog, sources, {
+    role: "owner",
+    before: previous.job,
+    after: job,
+  }).review;
+}
+
 /** 신규 구인·초안·기존 조건 수정을 같은 소유권 및 중복 제출 검사 아래 저장한다. */
 export async function saveRecruitment(
   input: JobWrite,
@@ -102,6 +155,18 @@ export async function saveRecruitment(
       .update(key + ":" + input.requestKey)
       .digest("hex")
       .slice(0, 32);
+    const session = await currentBoardSession();
+    const bound =
+      input.id && matchFixtures.find((match) => match.jobId === input.id);
+    if (bound && input.version !== -1 && bound.owner !== session.accountId)
+      return problem("이 공고를 관리할 수 있는 원장 계정이 필요해요.");
+    const sources =
+      !input.draft &&
+      input.id &&
+      input.version !== -1 &&
+      session.role === "owner"
+        ? await changeSources("owner", session.accountId, input.id)
+        : [];
     const { records, seeds } = await allRecruitments();
     // 재시도는 처음 확정된 결과를 반환하고, 오래된 초안이나 권한 없는 요청에는 새 번호를 발급하지 않는다.
     const retry = Object.values(records).find(
@@ -202,7 +267,16 @@ export async function saveRecruitment(
       const records = { ...before.records, [target]: record };
       if (previous?.state === "draft" && previous.id !== target)
         delete records[previous.id];
-      return { ...before, records };
+      const rounds =
+        previous && previous.state !== "draft"
+          ? confirmedRounds(
+              before,
+              sources,
+              { role: "owner", before: previous.job, after: job },
+              input.confirmation,
+            )
+          : before.rounds;
+      return { ...before, records, rounds };
     });
     if (!input.draft && input.contextId !== school.id)
       await changeWorkspace((current) =>
@@ -213,6 +287,8 @@ export async function saveRecruitment(
     refreshJobs();
     return { ok: true, id: target, version: saved.records[target].version };
   } catch (e) {
+    if (e instanceof ChangeReviewRequired)
+      return { ok: false, errors: {}, review: e.review };
     return problem(
       e instanceof JobConflict
         ? e.message

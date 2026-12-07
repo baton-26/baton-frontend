@@ -1,10 +1,13 @@
 import "server-only";
-import { join } from "node:path";
-import { boardPreviewRoot, readSession } from "@/app/jobs/_lib/preview-store";
+import { readSession } from "@/app/jobs/_lib/preview-store";
+import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
 import {
-  latestRevision,
-  updateRevision,
-} from "@/app/owner/_lib/revision-store";
+  legacyRound,
+  roundId,
+  roundStatus,
+  type MatchRound,
+} from "./condition-round";
+import { conditionPair } from "./condition-comparison";
 import type {
   InterviewIntent,
   MatchRole,
@@ -14,17 +17,8 @@ import type {
 } from "@/components/member/recommendations";
 import { matchFixtures, type MatchFixture } from "./fixtures";
 
-/** 사용자가 제출한 의사와 저장 버전은 서버 내에서만 사용한다. */
-type Round = {
-  revision: number;
-  intents: Partial<Record<MatchRole, InterviewIntent>>;
-};
 /** 로그인 검증 뒤 서버에서 읽은 계정과 역할이다. */
 type Session = Awaited<ReturnType<typeof readSession>>;
-/** 현재 회차의 저장 위치를 서버에 등록된 번호와 회차에서만 얻는다. */
-function directory(match: MatchFixture) {
-  return join(boardPreviewRoot, "match-rounds", match.number, match.round);
-}
 /** 로그인 세션의 회원 식별자와 실제 매칭의 당사자를 대조한다. */
 function party(match: MatchFixture, session: Session) {
   if (session.role === "guest" || match[session.role] !== session.accountId)
@@ -37,42 +31,30 @@ export function findParticipantMatch(number: string, session: Session) {
     (match) => match.number === number && party(match, session),
   );
 }
-/** 같은 중립 상태를 양쪽에 전달해서 상대의 응답 여부나 거절 시점을 드러내지 않는다. */
-function publicStatus(
-  match: MatchFixture,
-  state: Round,
-  role: MatchRole,
-  now: number,
-): MatchStatus {
-  if (state.intents.owner === "want" && state.intents.instructor === "want")
-    return "matched";
-  if (now >= Date.parse(match.deadline)) return "unmatched";
-  return state.intents[role] ? "waiting" : "required";
-}
-/** 아직 사용자 동작이 없는 회차는 파일을 만들지 않고 예시 초기 상태를 읽는다. */
-function initial(match: MatchFixture): Round {
-  return { revision: 0, intents: match.initial ?? {} };
-}
 /** 목록에는 상대의 식별자, 응답 및 시각이 포함될 수 없도록 필요한 필드만 작성한다. */
 function summary(
   match: MatchFixture,
   role: MatchRole,
   status: MatchStatus,
+  state: MatchRound,
 ): Recommendation {
+  const updated = state.conditions;
   return {
     number: match.number,
     posting: match.posting,
     role,
-    area: match.area,
-    subject: match.subject,
+    area: updated?.area ?? match.area,
+    subject: updated?.subject ?? match.subject,
     ...(role === "owner" ? { ownerJobId: match.jobId } : {}),
-    deadline: match.deadline,
-    fit: match.fit,
+    deadline: state.deadline ?? match.deadline,
+    fit: updated?.fit ?? match.fit,
     status,
     differences:
       status === "unmatched"
         ? []
-        : match.comparison.filter((row) => row.different),
+        : (updated?.comparison ?? match.comparison).filter(
+            (row) => row.different,
+          ),
   };
 }
 /** 회원에게 배정된 추천을 서버 응답 순서대로 읽는다. 조회로 회차나 이력을 변경하지 않는다. */
@@ -85,11 +67,13 @@ export async function recommendations(
   const matches = matchFixtures.filter(
     (match) => party(match, session) && (!jobId || match.jobId === jobId),
   );
+  const catalog = await readCatalog();
   const now = Date.now();
   return Promise.all(
     matches.map(async (match) => {
-      const round = await latestRevision(directory(match), initial(match));
-      return summary(match, role, publicStatus(match, round, role, now));
+      const round =
+        catalog.rounds?.[match.number] ?? (await legacyRound(match));
+      return summary(match, role, roundStatus(match, round, role, now), round);
     }),
   );
 }
@@ -100,49 +84,64 @@ export async function matchDetail(
 ): Promise<RecommendationDetail | null> {
   const match = findParticipantMatch(number, session);
   if (!match || session.role === "guest") return null;
-  const round = await latestRevision(directory(match), initial(match));
-  const status = publicStatus(match, round, session.role, Date.now());
-  const item = summary(match, session.role, status);
+  const catalog = await readCatalog();
+  const round = catalog.rounds?.[number] ?? (await legacyRound(match));
+  const status = roundStatus(match, round, session.role, Date.now());
+  const item = summary(match, session.role, status, round);
+  const change =
+    round.change && (round.change.ended || status !== "unmatched")
+      ? {
+          ...round.change,
+          ...(round.change.actor === session.role && round.retained
+            ? { retained: round.retained }
+            : {}),
+        }
+      : undefined;
   const owner = session.role === "owner";
   if (status === "unmatched")
     return {
       ...item,
-      round: match.round,
+      round: roundId(match, round),
+      change,
       conditions: [],
       comparison: [],
       notes: [],
     };
+  const pair = conditionPair(match, catalog);
   return {
     ...item,
-    round: match.round,
-    comparison: match.comparison,
-    conditions: owner
-      ? [
-          ["담당 대상", match.grades],
-          ["희망 근무 지역", match.area],
-          ["경력", match.teacherExperience],
-          ["가능 일정", match.teacherHours],
-          ["시작 가능일", "협의 가능"],
-          ["희망 기간", "장기"],
-          ["희망 급여 (최소 금액)", match.minimum],
-          ["가능한 수업 외 업무", match.teacherDuties],
-        ]
-      : [
-          ["수강 대상", match.grades],
-          ["근무 지역", match.area],
-          ["경력", match.experience],
-          ["근무 일정", match.hours],
-          ["근무 시작 예정일", "2027년 1월 4일"],
-          ["근무 기간", "장기"],
-        ],
+    round: roundId(match, round),
+    change,
+    comparison: round.conditions?.comparison ?? match.comparison,
+    conditions:
+      round.conditions?.[session.role] ??
+      (owner
+        ? [
+            ["담당 대상", match.grades],
+            ["희망 근무 지역", match.area],
+            ["경력", match.teacherExperience],
+            ["가능 일정", match.teacherHours],
+            ["시작 가능일", "협의 가능"],
+            ["희망 기간", "장기"],
+            ["희망 급여 (최소 금액)", "최소 " + match.minimum + "만 원"],
+            ["가능한 수업 외 업무", match.teacherDuties.join(" · ")],
+          ]
+        : [
+            ["수강 대상", match.grades],
+            ["근무 지역", match.area],
+            ["경력", match.experience],
+            ["근무 일정", match.hours],
+            ["근무 시작 예정일", "2027년 1월 4일"],
+            ["근무 기간", "장기"],
+          ]),
     notes: owner
       ? [
-          ["수업 소개", match.teacherNote],
-          ["일정 추가 안내", match.scheduleNote],
+          ["수업 소개", pair.teacher.scope],
+          ["일정 추가 안내", pair.teacher.scheduleNote],
         ]
       : [
-          ["담당 수업·필수 조건", match.lessonNote],
-          ["추가 안내", match.extraNote],
+          ["담당 수업·필수 조건", pair.job.description],
+          ["추가 안내", pair.job.note],
         ],
   };
 }
@@ -158,20 +157,27 @@ export async function submitIntent(
   if (
     !match ||
     session.role !== expectedRole ||
-    match.round !== round ||
     (intent !== "want" && intent !== "decline")
   )
     return null;
   const role = session.role;
-  const state = await updateRevision(
-    directory(match),
-    initial(match),
-    (current) => {
-      if (current.intents[role] || Date.now() >= Date.parse(match.deadline))
-        return current;
-      // 상대가 먼저 거절해도 내 제출 동작과 결과 대기 화면은 동일하다.
-      return { ...current, intents: { ...current.intents, [role]: intent } };
-    },
-  );
-  return publicStatus(match, state, role, Date.now());
+  const fallback = await legacyRound(match);
+  const catalog = await saveCatalog((before) => {
+    const current = before.rounds?.[number] ?? fallback;
+    if (
+      roundId(match, current) !== round ||
+      roundStatus(match, current, role, Date.now()) !== "required"
+    )
+      return before;
+    const next = {
+      ...current,
+      revision: current.revision + 1,
+      intents: { ...current.intents, [role]: intent },
+    };
+    return { ...before, rounds: { ...before.rounds, [number]: next } };
+  });
+  const current = catalog.rounds?.[number] ?? fallback;
+  return roundId(match, current) === round
+    ? roundStatus(match, current, role, Date.now())
+    : null;
 }

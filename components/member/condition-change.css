@@ -1,0 +1,107 @@
+.change-panel,
+.change-dialog-content {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.change-panel.svc-panel {
+  border-color: #d3dcf9;
+}
+.change-panel header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.change-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #edf1ff;
+  color: var(--primary);
+}
+.change-panel header h2,
+.change-panel p,
+.change-dialog-content p {
+  margin: 0;
+}
+.change-panel header p,
+.change-panel > p,
+.change-dialog-content p {
+  color: #435571;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.change-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  border: 1px solid #d9e0ee;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 14px;
+}
+.change-table thead th {
+  padding: 9px 14px;
+  background: #f3f5f9;
+  font-size: 13px;
+  color: #42516d;
+}
+.change-table tbody th {
+  padding: 10px 14px 2px;
+  border-top: 1px solid #e0e5ef;
+  color: #4e5b76;
+  font-size: 13px;
+}
+.change-table td {
+  padding: 3px 14px 12px;
+  vertical-align: top;
+  line-height: 1.55;
+}
+.change-table td:last-child {
+  color: #263e8a;
+  font-weight: 700;
+}
+.change-deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.change-deadline svg {
+  flex: none;
+}
+.change-deadline time {
+  font-weight: 700;
+  color: #263a65;
+}
+.change-dialog-content .cf-dialog-actions {
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid #e0e5ef;
+}
+@media (max-width: 600px) {
+  .change-panel,
+  .change-dialog-content {
+    gap: 12px;
+  }
+  .change-table th,
+  .change-table td {
+    overflow-wrap: anywhere;
+  }
+  .change-table thead th,
+  .change-table tbody th,
+  .change-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+.cf-dialog:has(.change-dialog-content)::backdrop {
+  backdrop-filter: none;
+}

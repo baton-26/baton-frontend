@@ -1,4 +1,9 @@
 import "server-only";
+import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
+import {
+  changeSources,
+  confirmedRounds,
+} from "@/app/matches/_lib/condition-changes";
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -42,6 +47,7 @@ async function access() {
   );
   return {
     jar,
+    memberId: member ? session.accountId : undefined,
     cookie,
     prefix,
     context,
@@ -55,7 +61,9 @@ async function access() {
 export async function instructorWorkspace() {
   const scope = await access();
   if (!scope.allowed) return null;
-  const state = await latestRevision(scope.directory, initial);
+  const saved =
+    scope.memberId && (await readCatalog()).profiles?.[scope.memberId];
+  const state = saved || (await latestRevision(scope.directory, initial));
   return { ...state, context: scope.context };
 }
 
@@ -64,20 +72,46 @@ export async function storeProfile(
   profile: InstructorProfile,
   revision: number,
   context: string,
+  confirmation?: string,
 ) {
   const scope = await access();
   if (!scope.allowed || scope.context !== context)
     return { kind: "denied" } as const;
+  const member = scope.memberId;
+  if (member) {
+    // 첫 저장에서 기존 세션별 자료를 이어받고 이후부터는 본인 계정의 프로필과 추천을 함께 갱신한다.
+    const [older, sources] = await Promise.all([
+      latestRevision(scope.directory, initial),
+      changeSources("instructor", member),
+    ]);
+    const catalog = await saveCatalog((before) => {
+      const current = before.profiles?.[member] ?? older;
+      if (current.revision > 0 && isDeepStrictEqual(current.profile, profile))
+        return before;
+      if (current.revision !== revision) return before;
+      const rounds = confirmedRounds(
+        before,
+        sources,
+        { role: "instructor", before: current.profile, after: profile },
+        confirmation,
+      );
+      return {
+        ...before,
+        profiles: {
+          ...before.profiles,
+          [member]: { revision: revision + 1, profile },
+        },
+        rounds,
+      };
+    });
+    const state = catalog.profiles?.[member] ?? older;
+    return isDeepStrictEqual(state.profile, profile)
+      ? ({ kind: "saved", state } as const)
+      : ({ kind: "conflict" } as const);
+  }
   let directory = scope.directory;
   if (!directory) {
-    const key =
-      scope.context === "demo"
-        ? randomBytes(32).toString("hex")
-        : createHash("sha256")
-            .update(
-              "profile-storage:" + (scope.jar.get(sessionCookie)?.value ?? ""),
-            )
-            .digest("hex");
+    const key = randomBytes(32).toString("hex");
     directory = join(scope.prefix, key);
     scope.jar.set(scope.cookie, key, {
       httpOnly: true,

@@ -19,10 +19,10 @@ export type MatchFixture = {
   area: string;
   hours: string;
   teacherHours: string;
-  minimum: string;
+  minimum: number;
   pay: string;
   duties: string;
-  teacherDuties: string;
+  teacherDuties: string[];
   fit: Recommendation["fit"];
   comparison: Comparison[];
   grades: string;
@@ -35,11 +35,12 @@ export type MatchFixture = {
   initial?: Partial<Record<MatchRole, InterviewIntent>>;
 };
 const mainHours = "월 16:00–20:00 · 수 14:00–18:00 · 금 16:00–20:00";
-const mainDuties = "교재 연구 · 학생 상담";
+const dutyNames = ["교재 연구", "학생 상담"];
+const mainDuties = dutyNames.join(" · ");
 const mainPay = "월 220–250만 원";
 /** 이 표는 추천 엔진의 예시 응답이다. 값·필수 여부와 함께 서버가 지정한 차이 표시를 유지한다. */
 function comparison(
-  minimum: string,
+  minimum: number,
   friday = false,
   payDifference = false,
   duties = false,
@@ -56,7 +57,7 @@ function comparison(
     {
       label: "급여",
       job: mainPay,
-      teacher: minimum,
+      teacher: "최소 " + minimum + "만 원",
       jobRule: "필수",
       teacherRule: "협의 가능",
       different: payDifference,
@@ -84,11 +85,11 @@ const base: MatchFixture = {
   hours: mainHours,
   teacherHours: mainHours,
   pay: mainPay,
-  minimum: "최소 240만 원",
+  minimum: 240,
   duties: mainDuties,
-  teacherDuties: mainDuties,
+  teacherDuties: dutyNames,
   fit: "조건 일치",
-  comparison: comparison("최소 240만 원"),
+  comparison: comparison(240),
   grades: "중1 · 중2 · 중3",
   experience: "1년 이상",
   teacherExperience: "3년 6개월 · 본인 입력",
@@ -114,8 +115,8 @@ export const matchFixtures: MatchFixture[] = [
     round: "round-1048-c",
     deadline: "2026-12-09T15:30:00+09:00",
     fit: "확인 필요 · 급여 근접",
-    minimum: "최소 275만 원",
-    comparison: comparison("최소 275만 원", false, true),
+    minimum: 275,
+    comparison: comparison(275, false, true),
   },
   {
     ...base,
@@ -124,9 +125,9 @@ export const matchFixtures: MatchFixture[] = [
     round: "round-1048-d",
     deadline: "2026-12-09T15:20:00+09:00",
     fit: "확인 필요 · 급여 근접",
-    minimum: "최소 265만 원",
+    minimum: 265,
     teacherHours: "월 16:00–20:00 · 수 14:00–18:00 · 금 17:00–20:00",
-    comparison: comparison("최소 265만 원", true, true),
+    comparison: comparison(265, true, true),
   },
   {
     ...base,
@@ -135,9 +136,9 @@ export const matchFixtures: MatchFixture[] = [
     round: "round-1048-e",
     deadline: "2026-12-09T15:40:00+09:00",
     fit: "확인 필요",
-    minimum: "최소 230만 원",
-    teacherDuties: "교재 연구",
-    comparison: comparison("최소 230만 원", false, false, true),
+    minimum: 230,
+    teacherDuties: ["교재 연구"],
+    comparison: comparison(230, false, false, true),
   },
   {
     ...base,
@@ -151,7 +152,7 @@ export const matchFixtures: MatchFixture[] = [
     hours: "화 15:00–19:00 · 목 15:00–19:00",
     teacherHours: "화 15:00–19:00 · 목 15:00–19:00",
     pay: "월 180–210만 원",
-    minimum: "최소 180만 원",
+    minimum: 180,
     grades: "중1 · 중2",
     lessonNote: "중등 영어 독해와 문법 수업",
     teacherNote: "중등 영어 독해와 문법",
