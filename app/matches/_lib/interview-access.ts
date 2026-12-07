@@ -29,22 +29,21 @@ const initial: Interview = {
 export async function interviewAccess(number: string) {
   const session = await currentBoardSession();
   const fixture = findParticipantMatch(number, session);
-  if (
-    !fixture ||
-    session.role === "guest" ||
-    (await matchDetail(number, session))?.status !== "matched"
-  )
+  const detail = await matchDetail(number, session);
+  if (!fixture || session.role === "guest" || detail?.status !== "matched")
     return null;
   const directory = join(boardPreviewRoot, "interviews", fixture.round);
   const state = await latestRevision(directory, initial);
+  const revised = detail.change ? detail.comparison : [];
   const match = {
     id: number,
     path: "/matches/" + number,
-    subject: fixture.subject,
-    academy: fixture.area,
-    hours: fixture.hours,
-    pay: fixture.pay,
-    flag: fixture.fit,
+    subject: detail.subject,
+    academy: detail.area,
+    hours:
+      revised.find((row) => row.label === "요일·시간")?.job ?? fixture.hours,
+    pay: revised.find((row) => row.label === "급여")?.job ?? fixture.pay,
+    flag: detail.fit,
   };
   return {
     directory,

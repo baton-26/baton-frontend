@@ -7,6 +7,7 @@ import {
   PrivacyNote,
   ResponseBadge,
 } from "./recommendation-list";
+import { ChangePanel } from "./condition-change";
 import { MatchResponse } from "./match-response";
 import { anonymousTitle, type RecommendationDetail } from "./recommendations";
 
@@ -32,7 +33,19 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
         }
         action={<ResponseBadge status={item.status} />}
       />
-      {item.status === "unmatched" ? (
+      {item.change && (
+        <ChangePanel
+          change={item.change}
+          role={item.role}
+          status={item.status}
+          due={item.deadline}
+        />
+      )}
+      {item.change?.ended ? (
+        <Link href={back} className="svc-back">
+          추천 목록으로
+        </Link>
+      ) : item.status === "unmatched" ? (
         <section className="svc-panel rec-empty">
           <h2>매칭되지 않았습니다</h2>
           <p>조건에 맞는 다른 추천을 기다려 주세요.</p>

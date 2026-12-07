@@ -1,3 +1,7 @@
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
+import { recruitmentAccess } from "@/app/owner/_lib/academy-store";
+import { ownerRecruitments } from "@/app/owner/_lib/owner-recruitments";
+import { previewRecruitmentChange } from "@/app/owner/_lib/recruitment-actions";
 import { jobFieldErrors } from "@/app/owner/_lib/job-validation";
 import { SAMPLE_DRAFT } from "@/components/job-conditions";
 import { Suspense } from "react";
@@ -9,10 +13,22 @@ import { previewOptions } from "@/app/_preview";
 async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
   const { state } = await previewOptions(searchParams);
   const { jobId } = await searchParams;
+  let initialChange = null;
+  if (state === "change" && (await currentBoardSession()).role === "owner") {
+    const { jobs } = await ownerRecruitments(await recruitmentAccess());
+    const row = jobs.find((job) => job.id === (jobId ?? "job-101"));
+    if (row)
+      initialChange = await previewRecruitmentChange(row.id, {
+        ...row.job,
+        payMin: "240",
+        payMax: "260",
+      });
+  }
   return (
     <OwnerPages
       path="/owner/jobs/new"
       state={state}
+      initialChange={initialChange}
       initialErrors={
         state === "contact"
           ? jobFieldErrors(

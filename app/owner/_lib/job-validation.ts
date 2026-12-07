@@ -13,6 +13,7 @@ import {
 } from "@/components/job-options";
 import { WEEKDAYS, timeErrors } from "@/components/weekly-hours";
 import { readSubjectName } from "@/components/subject-name";
+import { closingTime } from "@/components/recruitment-time";
 import { validateJob } from "@/components/recruitment";
 import type { Academy } from "@/components/owner/academy-types";
 
@@ -95,6 +96,10 @@ export function jobFieldErrors(
       const range = job.dayTimes[field.slice(5)];
       if (range?.start && range.end) errors[field] = issue;
     }
+  }
+  for (const key of ["startDate", "endDate"] as const) {
+    if (job[key] && !Number.isFinite(closingTime(job[key], "00:00")))
+      errors[key] = "올바른 날짜를 선택해 주세요.";
   }
   const schoolNames = academies.map((academy) => academy.name);
   for (const key of [

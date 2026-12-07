@@ -5,6 +5,7 @@ import type {
   InstructorProfile,
   ProfileErrors,
 } from "@/components/instructor/profile";
+import { ChangeReviewRequired } from "@/app/matches/_lib/condition-changes";
 import { storeProfile } from "./profile-store";
 import { checkProfile } from "./profile-validation";
 
@@ -13,17 +14,23 @@ export async function saveInstructorProfile(
   raw: InstructorProfile,
   revision: number,
   context: string,
+  confirmation?: string,
 ) {
   try {
     const { value, errors } = checkProfile(raw);
     if (Object.keys(errors).length) return { kind: "invalid", errors } as const;
-    const result = await storeProfile(value, revision, context);
+    const result = await storeProfile(value, revision, context, confirmation);
     if (result.kind === "saved") {
       revalidatePath("/instructor/profile");
       revalidatePath("/instructor");
+      revalidatePath("/matches", "layout");
+      revalidatePath("/owner", "layout");
+      revalidatePath("/proposals");
     }
     return result;
-  } catch {
+  } catch (error) {
+    if (error instanceof ChangeReviewRequired)
+      return { kind: "review", review: error.review } as const;
     const errors: ProfileErrors = {
       form: "저장하지 못했어요. 입력한 내용을 확인하고 다시 시도해 주세요.",
     };
