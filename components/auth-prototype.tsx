@@ -115,7 +115,7 @@ function AuthForm({
           returnTo ?? "/?state=logged-in&role=" + verified,
         );
       } else if (returnTo) {
-        setNotice("공고를 미리 보려면 아래의 예시 계정을 선택해 주세요.");
+        setNotice("아래 예시 계정으로 로그인해 주세요.");
       } else {
         await signOutBoardExample();
         storePreviewRole(role);
@@ -273,7 +273,7 @@ function AuthForm({
                     <Building2 size={20} />
                     <span>
                       <b>학원 원장님</b>
-                      <small>구인 조건을 등록하고 제안</small>
+                      <small>구인 조건에 맞는 강사 추천</small>
                     </span>
                     {role === "owner" && <Check size={17} />}
                   </button>
@@ -286,7 +286,7 @@ function AuthForm({
                     <BriefcaseBusiness size={20} />
                     <span>
                       <b>강사님</b>
-                      <small>희망 조건을 등록하고 제안 확인</small>
+                      <small>희망 조건에 맞는 공고 추천</small>
                     </span>
                     {role === "instructor" && <Check size={17} />}
                   </button>
@@ -407,7 +407,7 @@ function AuthForm({
                         }
                       />
                       <span>
-                        선택 · 바톤 소식과 제안 알림을 이메일로 받습니다.
+                        선택 · 바톤 소식과 추천 알림을 이메일로 받습니다.
                       </span>
                     </label>
                     <p>

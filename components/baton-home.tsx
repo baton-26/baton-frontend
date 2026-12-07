@@ -27,9 +27,8 @@ const steps = [
   },
   {
     number: "02",
-    title: "익명으로 제안해요",
-    description:
-      "학원은 조건에 맞는 강사에게, 강사는 제안을 확인하고 선택해요.",
+    title: "양쪽에 동시에 추천해요",
+    description: "원장과 강사가 각자 익명 조건을 보고 면접 의사를 선택해요.",
   },
   {
     number: "03",
@@ -87,7 +86,7 @@ function SampleProfile() {
         <span className="condition-connector-copy">
           조건으로
           <br />
-          <b>비공개 제안</b>
+          <b>익명 추천</b>
         </span>
         <span className="condition-line" />
       </div>
@@ -119,8 +118,7 @@ function SampleProfile() {
           </span>
         </div>
         <div className="condition-overlap">
-          <Check size={14} /> 희망 최소 금액이 학원 범위 안에 있어 제안 금액을
-          확인해요
+          <Check size={14} /> 희망 급여가 공고의 급여 범위에 들어요
         </div>
       </article>
     </div>
@@ -167,7 +165,7 @@ function Hero({ memberRole }: { memberRole?: MemberRole }) {
           )}
           <div className="hero-assurance">
             <span>
-              <ShieldCheck size={15} /> 인증된 학원만 제안
+              <ShieldCheck size={15} /> 인증된 학원의 공고
             </span>
             <span>
               <LockKeyhole size={14} /> 동의 후 정보 공개
@@ -181,7 +179,7 @@ function Hero({ memberRole }: { memberRole?: MemberRole }) {
             <SampleProfile />
           )}
           <div className="visual-caption" hidden aria-hidden="true">
-            <span className="caption-line" /> 서로의 조건을 확인하는 비공개 제안{" "}
+            <span className="caption-line" /> 서로의 조건을 확인하는 익명 추천{" "}
             <span>가상 예시</span>
           </div>
         </div>
@@ -294,8 +292,8 @@ function AudienceCard({
       </h3>
       <p>
         {isAcademy
-          ? "과목, 지역, 근무 시간 등 구인 조건을 등록하고 인증을 완료하면, 조건에 맞는 익명 강사에게 비공개 제안을 보낼 수 있어요."
-          : "희망 과목과 지역, 일정을 등록해두면 학원의 제안을 받아볼 수 있어요. 마음에 드는 제안만 선택하면 돼요."}
+          ? "과목, 지역, 근무 시간 등 구인 조건을 등록하고 인증을 완료하면, 조건에 맞는 익명 강사를 추천받아요."
+          : "희망 과목과 지역, 일정을 등록해두면 조건에 맞는 공고를 추천받아요. 공고별로 면접 의사를 선택해 주세요."}
       </p>
       <div className="audience-divider" />
       <div className="audience-points">
@@ -307,7 +305,7 @@ function AudienceCard({
         </span>
         <span>
           <Check size={15} />
-          {isAcademy ? "인증 학원만 제안 가능" : "받은 제안은 수락 또는 거절"}
+          {isAcademy ? "인증된 학원의 공고" : "면접 희망 또는 거절"}
         </span>
         <span>
           <Check size={15} />
@@ -369,7 +367,7 @@ function TrustSection() {
           <span className="section-kicker">YOUR PRIVACY, FIRST</span>
           <h2>내 정보는 내가 공개할 때만.</h2>
           <p>
-            제안 확인 → 면접 의사 → 일정 조율 → 양측 확정·공개 동의 → 면접 →
+            추천 확인 → 면접 의사 → 일정 조율 → 양측 확정·공개 동의 → 면접 →
             결과.
             <br />
             면접 일정 확정과 양측 동의 후에만 상대에게 정보가 공개돼요.
@@ -399,8 +397,8 @@ function StartSection({ memberRole }: { memberRole?: MemberRole }) {
           <p>
             {memberRole
               ? memberRole === "owner"
-                ? "내 구인과 제안을 확인하고, 필요한 선생님을 만나보세요."
-                : "새로운 제안을 확인하고, 나에게 맞는 만남을 찾아보세요."
+                ? "내 구인과 추천을 확인하고, 필요한 선생님을 만나보세요."
+                : "새로운 추천을 확인하고, 나에게 맞는 만남을 찾아보세요."
               : "원장님도 강사님도, 나에게 맞는 방식으로."}
           </p>
         </div>

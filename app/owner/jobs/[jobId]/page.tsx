@@ -1,3 +1,4 @@
+import { ownerRecommendations } from "@/app/matches/_lib/screens";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { OwnerPages } from "@/components/owner-pages";
@@ -10,7 +11,13 @@ async function Screen({
 }: PageProps<"/owner/jobs/[jobId]">) {
   const { state } = await previewOptions(searchParams);
   const { jobId } = await params;
-  return <OwnerPages path={`/owner/jobs/${jobId}`} state={state} />;
+  return (
+    <OwnerPages
+      path={`/owner/jobs/${jobId}`}
+      state={state}
+      recommendations={await ownerRecommendations(jobId)}
+    />
+  );
 }
 
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */

@@ -34,7 +34,11 @@ async function access() {
   const prefix = join(
     boardPreviewRoot,
     "profiles",
-    member ? "instructor" : "demo",
+    member
+      ? session.accountId === "instructor-main"
+        ? "instructor"
+        : session.accountId!
+      : "demo",
   );
   return {
     jar,

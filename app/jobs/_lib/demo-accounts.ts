@@ -1,14 +1,22 @@
-/** 실제 회원 정보와 구분된 게시판 시연용 계정이다. 비밀번호는 공개된 예시 값이다. */
+/** 로그인 폼에 채울 수 있는 공개 예시 계정과 비밀번호다. */
 export const boardDemoAccounts = {
   owner: "owner@baton.example",
   instructor: "instructor@baton.example",
 } as const;
 export const boardDemoPassword = "baton-preview";
-
-/** 가입 때 정한 예시 계정의 역할을 찾는다. URL의 역할은 권한으로 사용하지 않는다. */
+export const conditionDemoAccounts = {
+  time: "time@baton.example",
+  duties: "duties@baton.example",
+} as const;
+/** 로그인 폼이 예시 비밀번호 검증을 요청할 계정의 종류를 찾는다. 회원 식별자는 서버에서만 다룬다. */
 export function demoAccountRole(email: string) {
-  const account = email.trim().toLowerCase();
-  if (account === boardDemoAccounts.instructor) return "instructor";
-  if (account === boardDemoAccounts.owner) return "owner";
+  const value = email.trim().toLowerCase();
+  if (value === boardDemoAccounts.owner) return "owner";
+  if (
+    value === boardDemoAccounts.instructor ||
+    value === conditionDemoAccounts.time ||
+    value === conditionDemoAccounts.duties
+  )
+    return "instructor";
   return undefined;
 }

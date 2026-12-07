@@ -1,19 +1,22 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
-import { OwnerPages } from "@/components/owner-pages";
-import { previewOptions } from "@/app/_preview";
-
-/** 익명 후보 목록 화면을 표시한다. */
+import { Inbox } from "@/app/matches/_lib/screens";
+/** 해당 공고에 배정된 익명 강사를 서버 순서로 조회한다. */
 async function Screen({
-  searchParams,
   params,
+  searchParams,
 }: PageProps<"/owner/jobs/[jobId]/candidates">) {
-  const { state } = await previewOptions(searchParams);
   const { jobId } = await params;
-  return <OwnerPages path={`/owner/jobs/${jobId}/candidates`} state={state} />;
+  const query = await searchParams;
+  return (
+    <Inbox
+      jobId={jobId}
+      past={query.tab === "past"}
+      empty={query.state === "empty"}
+    />
+  );
 }
-
-/** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
+/** 추천 목록을 읽는 동안 로딩 상태를 표시한다. */
 export default function Page(
   props: PageProps<"/owner/jobs/[jobId]/candidates">,
 ) {

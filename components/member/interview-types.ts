@@ -1,0 +1,41 @@
+import type { MatchRole } from "./recommendations";
+
+/** 기존 일정 화면이 사용하는 비식별 면접 시간 후보다. */
+export type Slot = { id: string; date: string; time: string; enabled: boolean };
+/** 성사된 매칭에서 두 역할에게 공유할 수 있는 일정이다. */
+export type InterviewSchedule = {
+  revision: number;
+  stage: "accepted" | "offered" | "selected" | "requested" | "confirmed";
+  slots: Slot[];
+  selection?: string;
+};
+/** 이전부터 제공하던 일정 화면의 명시적인 네 동작이다. */
+export type ScheduleChange =
+  | { stage: "offered"; slots: Slot[] }
+  | { stage: "selected"; selection: string }
+  | { stage: "requested" | "confirmed" };
+/** 면접 화면에 전달하는 공개 가능 조건이다. */
+export type InterviewSummary = {
+  id: string;
+  path: string;
+  subject: string;
+  academy: string;
+  hours: string;
+  pay: string;
+  flag: string;
+};
+/** 기존 일정 폼에는 익명 요약과 사용자에게 허용한 일정만 전달한다. */
+export type ScheduleProps = {
+  role: MatchRole;
+  match: InterviewSummary;
+  progress: InterviewSchedule;
+};
+/** 양측 동의와 일정 확정 뒤 해당 역할에게 공개 가능한 상대방 정보다. */
+export type ReleasedContact = { name: string; phone: string; place?: string };
+/** 동의 페이지가 받을 수 있는 내 동의와 선택적인 공개 결과다. */
+export type DisclosureView = {
+  consented: boolean;
+  contact: ReleasedContact | null;
+  slot: Slot | null;
+  revision: number;
+};

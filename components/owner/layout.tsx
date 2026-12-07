@@ -1,3 +1,4 @@
+"use client";
 import {
   ArrowRight,
   Bell,
@@ -71,7 +72,11 @@ const ownerNav = [
 ];
 /** 원장 메뉴에서 현재 위치를 표시한다. */
 function Sidebar({ path }: { path: string }) {
-  const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
+  const activePath = path.includes("/candidates")
+    ? "/proposals?role=owner"
+    : path === "/owner/academy"
+      ? path
+      : "/owner";
   return (
     <aside className="svc-sidebar">
       <Brand />
@@ -118,7 +123,11 @@ export function AppFrame({
   path: string;
   state?: string;
 }) {
-  const activePath = path === "/owner/academy" ? "/owner/academy" : "/owner";
+  const activePath = path.includes("/candidates")
+    ? "/proposals?role=owner"
+    : path === "/owner/academy"
+      ? path
+      : "/owner";
   const current =
     ownerNav.find((item) => item.href === activePath)?.name ?? "홈 · 내 구인";
   return (

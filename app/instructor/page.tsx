@@ -1,3 +1,5 @@
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
+import { recommendations } from "@/app/matches/_lib/match-store";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { homeSummary } from "@/components/instructor/profile";
@@ -14,6 +16,7 @@ async function Screen() {
     <InstructorFrame current="홈" role="instructor">
       <ProfileHome
         summary={homeSummary(profile, profile.otherSubjectName)}
+        recommendations={await recommendations(await currentBoardSession())}
         readLegacy={context === "demo" && revision === 0}
       />
     </InstructorFrame>

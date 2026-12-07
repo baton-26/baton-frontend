@@ -1,15 +1,18 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
-import { MemberPages } from "@/components/member/member-pages";
-import { previewOptions } from "@/app/_preview";
-
-/** 제안함 화면을 표시한다. */
+import { Inbox } from "@/app/matches/_lib/screens";
+/** 기존 추천함 주소를 유지하고 실제 회원 역할에 맞는 목록을 연다. */
 async function Screen({ searchParams }: PageProps<"/proposals">) {
-  const { role, state } = await previewOptions(searchParams);
-  return <MemberPages path="/proposals" state={state} role={role} />;
+  const query = await searchParams;
+  return (
+    <Inbox
+      requestedRole={query.role === "owner" ? "owner" : "instructor"}
+      empty={query.state === "empty"}
+      past={query.tab === "past"}
+    />
+  );
 }
-
-/** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
+/** 추천 조회가 끝나기 전에는 개인 정보를 전달하지 않는다. */
 export default function Page(props: PageProps<"/proposals">) {
   return (
     <Suspense fallback={<Loading />}>

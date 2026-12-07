@@ -1,7 +1,9 @@
 import { useOwnerAcademy } from "./academy-context";
-import { mainAcademyId, statusLabel } from "./academy-types";
+import { statusLabel } from "./academy-types";
+import { RecommendationRows, PrivacyNote } from "../member/recommendation-list";
+import { isPast, type Recommendation } from "../member/recommendations";
 import { weeklySummary } from "../weekly-hours";
-import { ArrowRight, Clock3, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import {
   effectiveState,
   recruitmentLabels,
@@ -11,11 +13,16 @@ import { useManagedJobs } from "../public-job-data";
 import { jobPay } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
-/** 구인 목록과 제안·면접 요약을 표시한다. */
-export function HomeScreen() {
+/** 구인 목록과 추천·면접 요약을 표시한다. */
+export function HomeScreen({
+  recommendations,
+}: {
+  recommendations: Recommendation[];
+}) {
   const { academy } = useOwnerAcademy();
   const { records, now } = useManagedJobs();
-  const primary = academy.id === mainAcademyId;
+  const active = recommendations.filter((row) => !isPast(row));
+  const result = records.find((row) => row.result);
   const approved = academy.status === "approved";
   const openJobCount = records.filter(
     (record) => effectiveState(record, now) === "open",
@@ -49,31 +56,42 @@ export function HomeScreen() {
           인증 정보 보기 <ArrowRight size={15} />
         </ServiceLink>
       </div>
+      {result?.result && (
+        <section className="svc-panel rec-result">
+          <div>
+            <h2>결과 기록 필요</h2>
+            <strong>{result.result.teacher}</strong>
+            <p>{result.job.subjects.join(" · ")} · 아직 결정 전</p>
+          </div>
+          <ServiceLink href={"/owner/jobs/" + result.id}>
+            구인 상세 <ArrowRight size={15} />
+          </ServiceLink>
+        </section>
+      )}
       <section className="svc-stats">
         <article>
           <span>모집 중인 구인</span>
-          <b>{openJobCount}</b>
-          <small>{academy.label}의 모집 현황</small>
+          <b>
+            {openJobCount}
+            <small>건</small>
+          </b>
         </article>
         <article>
-          <span>응답 대기 제안</span>
-          <b>{primary ? 2 : 0}</b>
-          <small>
-            {primary
-              ? "강사님의 답변을 기다리고 있어요"
-              : "대기 중인 응답이 없어요"}
-          </small>
+          <span>응답 필요</span>
+          <b>
+            {active.filter((row) => row.status === "required").length}
+            <small>건</small>
+          </b>
         </article>
         <article>
-          <span>다가오는 면접</span>
-          <b>{primary ? 1 : 0}</b>
-          <small>
-            {primary ? "2026년 12월 12일 예정" : "예정된 면접이 없어요"}
-          </small>
+          <span>매칭 성사</span>
+          <b>
+            {active.filter((row) => row.status === "matched").length}
+            <small>건</small>
+          </b>
         </article>
       </section>
-      <h2 className="svc-home-priority-heading">지금 확인할 일</h2>
-      <div className="svc-home-grid">
+      <div className="rec-stack">
         <section className="svc-panel">
           <div className="svc-panel-head">
             <div>
@@ -88,69 +106,50 @@ export function HomeScreen() {
             <p className="oa-empty">이 학원에 등록한 구인이 아직 없어요.</p>
           )}
           {records.map((record) => (
-            <JobCard key={record.id} record={record} now={now} />
+            <JobCard
+              key={record.id}
+              record={record}
+              now={now}
+              ongoing={
+                active.filter((row) => row.ownerJobId === record.id).length
+              }
+            />
           ))}
         </section>
-        {primary && (
-          <div className="svc-stack">
-            <section className="svc-panel">
-              <div className="svc-panel-head">
-                <div>
-                  <h2>응답이 온 제안</h2>
-                  <p>확인 후 다음 단계를 진행해 주세요</p>
-                </div>
-                <ServiceLink href="/proposals?role=owner">
-                  모두 보기 <ArrowRight size={15} />
-                </ServiceLink>
-              </div>
-              <div className="svc-list-row">
-                <span className="svc-avatar">강</span>
-                <div>
-                  <b>강사 1042</b>
-                  <small>중등 수학 · 3년 6개월</small>
-                </div>
-                <Status tone="amber">일정 선택 대기</Status>
-              </div>
-              <div className="svc-list-row">
-                <span className="svc-avatar gray">강</span>
-                <div>
-                  <b>강사 1088</b>
-                  <small>중등 수학 · 5년</small>
-                </div>
-                <Status>면접 의사 확인</Status>
-              </div>
-            </section>
-            <section className="svc-panel">
-              <div className="svc-panel-head">
-                <div>
-                  <h2>다가오는 면접</h2>
-                  <p>상대에게만 공개된 일정</p>
-                </div>
-                <Clock3 size={19} />
-              </div>
-              <div className="svc-interview">
-                <span className="svc-date">
-                  <b>12</b>
-                  <small>12월</small>
-                </span>
-                <div>
-                  <b>중등 수학 정규 강사</b>
-                  <small>강사 1042 · 2026년 12월 12일 15:00</small>
-                  <small className="private-note">
-                    <LockKeyhole size={12} /> 장소·연락처는 확정 및 동의 전
-                    비공개
-                  </small>
-                </div>
-              </div>
-            </section>
+        <section className="svc-panel">
+          <div className="svc-panel-head">
+            <div>
+              <h2>내 공고에 추천된 강사</h2>
+              <p>
+                한 공고에서 최대 5명이 동시에 진행돼요. 자리가 비면 다음 강사를
+                추천해요.
+              </p>
+            </div>
+            <ServiceLink href="/proposals?role=owner">
+              전체 보기 <ArrowRight size={15} />
+            </ServiceLink>
           </div>
-        )}
+          {active.length ? (
+            <RecommendationRows items={active.slice(0, 2)} />
+          ) : (
+            <p>현재 확인할 추천이 없어요.</p>
+          )}
+        </section>
+        <PrivacyNote />
       </div>
     </>
   );
 }
 /** 구인 하나의 근무 조건과 진행 상황을 요약한다. */
-function JobCard({ record, now }: { record: OwnerRecruitment; now: number }) {
+function JobCard({
+  record,
+  now,
+  ongoing,
+}: {
+  record: OwnerRecruitment;
+  now: number;
+  ongoing: number;
+}) {
   const { job, id: jobId } = record;
   const state = effectiveState(record, now);
   return (
@@ -178,9 +177,7 @@ function JobCard({ record, now }: { record: OwnerRecruitment; now: number }) {
       <div className="svc-job-bottom">
         <small>{job.region}</small>
         <b>
-          {state === "draft"
-            ? "작성 중"
-            : "진행 중인 추천 " + record.ongoing + "건"}
+          {state === "draft" ? "작성 중" : "진행 중인 추천 " + ongoing + "건"}
         </b>
       </div>
     </ServiceLink>

@@ -7,7 +7,7 @@ import { ActionButton, AppFrame, PageHeading } from "./owner/layout";
 import { HomeScreen } from "./owner/dashboard";
 import { AcademyScreen } from "./owner/academy";
 import { JobDetail } from "./owner/job-detail";
-import { Candidates, CandidateDetail, candidates } from "./owner/candidates";
+import type { Recommendation } from "./member/recommendations";
 
 /** 원장 메뉴 경로에 맞는 화면을 공통 내비게이션 안에 표시한다. */
 export function OwnerPages({
@@ -15,11 +15,13 @@ export function OwnerPages({
   state,
   editId,
   initialErrors,
+  recommendations = [],
 }: {
   path: string;
   state?: string;
   editId?: string;
   initialErrors?: Record<string, string>;
+  recommendations?: Recommendation[];
 }) {
   const { academy } = useOwnerAcademy();
   const segment = path.split("/")[3];
@@ -43,7 +45,8 @@ export function OwnerPages({
     );
   }
   let content;
-  if (path === "/owner") content = <HomeScreen />;
+  if (path === "/owner")
+    content = <HomeScreen recommendations={recommendations} />;
   else if (path === "/owner/academy") content = <AcademyScreen state={state} />;
   else if (path === "/owner/jobs/new")
     content = (
@@ -55,23 +58,15 @@ export function OwnerPages({
         state={state === "edit-102" ? "edit" : state}
       />
     );
-  else if (path.endsWith("/candidates"))
-    content = <Candidates jobId={jobId} state={state} job={record!.job} />;
-  else if (path.includes("/candidates/")) {
-    const candidate = candidates.find((item) =>
-      path.endsWith("/teacher-" + item.id),
+  else
+    content = (
+      <JobDetail
+        key={jobId}
+        record={record!}
+        preview={state}
+        recommendations={recommendations}
+      />
     );
-    if (!candidate)
-      return (
-        <AppFrame path={path}>
-          <PageHeading
-            title="후보를 찾을 수 없어요"
-            action={<ActionButton href="/owner">내 구인으로</ActionButton>}
-          />
-        </AppFrame>
-      );
-    content = <CandidateDetail key={candidate.id} candidate={candidate} />;
-  } else content = <JobDetail key={jobId} record={record!} preview={state} />;
   return (
     <AppFrame path={path} state={state}>
       {content}
