@@ -1,5 +1,6 @@
 "use server";
 
+import { standaloneProfileCookie } from "@/app/instructor/_lib/profile-store";
 import { cookies } from "next/headers";
 import { boardDemoPassword, demoAccountRole } from "./demo-accounts";
 import {
@@ -14,6 +15,7 @@ export async function signInBoardExample(email: string, password: string) {
   const role = demoAccountRole(email);
   if (!role || password !== boardDemoPassword) return null;
   const jar = await cookies();
+  if (jar.has(standaloneProfileCookie)) jar.delete(standaloneProfileCookie);
   await revokeSession(jar.get(sessionCookie)?.value);
   const key = await createSession(role);
   jar.set(sessionCookie, key, {
@@ -29,6 +31,7 @@ export async function signInBoardExample(email: string, password: string) {
 /** 역할 전환 및 로그아웃 시 서버 세션과 브라우저 쿠키를 함께 정리한다. */
 export async function signOutBoardExample() {
   const jar = await cookies();
+  if (jar.has(standaloneProfileCookie)) jar.delete(standaloneProfileCookie);
   await revokeSession(jar.get(sessionCookie)?.value);
   jar.delete(sessionCookie);
 }

@@ -1,11 +1,42 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import { previewOptions } from "@/app/_preview";
 import { InstructorConditionForm } from "@/components/instructor-condition-form";
 import { InstructorFrame } from "@/components/member/ui";
+import { instructorWorkspace } from "../_lib/profile-store";
+import { profileContactErrors } from "../_lib/profile-validation";
 
-/** 희망 조건 화면을 표시한다. */
-export default function Page() {
+/** 본인 편집용 응답만 폼에 전달하며 디자인 상태 링크는 조회로만 처리한다. */
+async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
+  const [workspace, { state }] = await Promise.all([
+    instructorWorkspace(),
+    previewOptions(searchParams),
+  ]);
+  if (!workspace) return <p>강사 계정에서 프로필을 확인해 주세요.</p>;
+  const { profile, revision, context } = workspace;
+  const initialErrors =
+    state === "contact"
+      ? profileContactErrors({ ...profile, scope: "연락처 010-0000-0000" })
+      : {};
   return (
     <InstructorFrame current="내 프로필" role="instructor">
-      <InstructorConditionForm />
+      <InstructorConditionForm
+        key={context}
+        initial={profile}
+        revision={revision}
+        context={context}
+        state={state}
+        initialErrors={initialErrors}
+      />
     </InstructorFrame>
+  );
+}
+
+/** 권한과 상태에 맞는 프로필을 읽는 동안 공통 로딩 화면을 표시한다. */
+export default function Page(props: PageProps<"/instructor/profile">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Screen {...props} />
+    </Suspense>
   );
 }

@@ -1,11 +1,30 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import { homeSummary } from "@/components/instructor/profile";
 import { ProfileHome } from "@/components/member/instructor-home";
 import { InstructorFrame } from "@/components/member/ui";
+import { instructorWorkspace } from "./_lib/profile-store";
 
-/** 강사 홈 화면을 표시한다. */
-export default function Page() {
+/** 홈에는 희망 조건 요약만 전달하고 비공개 학원명과 전화번호는 편집 화면에만 보낸다. */
+async function Screen() {
+  const workspace = await instructorWorkspace();
+  if (!workspace) return <p>강사 계정에서 프로필을 확인해 주세요.</p>;
+  const { profile, revision, context } = workspace;
   return (
     <InstructorFrame current="홈" role="instructor">
-      <ProfileHome />
+      <ProfileHome
+        summary={homeSummary(profile, profile.otherSubjectName)}
+        readLegacy={context === "demo" && revision === 0}
+      />
     </InstructorFrame>
+  );
+}
+
+/** 현재 요청의 강사 홈 요약을 불러온다. */
+export default function Page() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Screen />
+    </Suspense>
   );
 }

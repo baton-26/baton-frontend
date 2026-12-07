@@ -2,11 +2,10 @@
 import { usePreviewValue, writePreviewValue } from "../preview-storage";
 
 import {
-  PROFILE_KEY,
-  readProfile,
-  instructorRegionSummary,
-} from "../instructor-condition-form";
-import { weeklySummary } from "../weekly-hours";
+  homeSummary,
+  LEGACY_PROFILE_KEY,
+  readLegacyProfile,
+} from "../instructor/profile";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -21,8 +20,16 @@ import {
 import { Action, Heading, Pill } from "./ui";
 
 /** 강사의 구직 상태, 받은 제안과 예정된 면접을 표시한다. */
-export function ProfileHome() {
-  const savedProfile = readProfile(usePreviewValue(PROFILE_KEY));
+export function ProfileHome({
+  summary,
+  readLegacy,
+}: {
+  summary: ReturnType<typeof homeSummary>;
+  readLegacy: boolean;
+}) {
+  const legacy = usePreviewValue(LEGACY_PROFILE_KEY);
+  const saved =
+    readLegacy && legacy ? homeSummary(readLegacyProfile(legacy), "") : summary;
   const seeking = usePreviewValue("baton:preview:seeking") !== "paused";
   return (
     <>
@@ -187,25 +194,23 @@ export function ProfileHome() {
             <dl className="svc2-definition">
               <div>
                 <dt>담당 수업</dt>
-                <dd>중등 수학 · 내신</dd>
+                <dd>{saved.teaching || "선택 전"}</dd>
               </div>
               <div>
                 <dt>희망 지역</dt>
-                <dd>{instructorRegionSummary(savedProfile.regions)}</dd>
+                <dd>{saved.regions}</dd>
               </div>
               <div>
                 <dt>가능 시간</dt>
-                <dd>
-                  {weeklySummary(
-                    savedProfile.days,
-                    savedProfile.dayTimes,
-                    " / ",
-                  )}
-                </dd>
+                <dd>{saved.time}</dd>
               </div>
               <div>
                 <dt>희망 급여</dt>
-                <dd>월 최소 240만 원</dd>
+                <dd>{saved.pay}</dd>
+              </div>
+              <div>
+                <dt>희망 기간</dt>
+                <dd>{saved.duration}</dd>
               </div>
             </dl>
           </section>

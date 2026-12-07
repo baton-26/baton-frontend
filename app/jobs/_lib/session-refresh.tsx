@@ -17,19 +17,28 @@ export function announceBoardSessionChange() {
 }
 
 /** 뒤로 가기 캐시 복원 또는 다른 탭의 로그아웃 시 서버가 허용한 화면으로 교체한다. */
-export function BoardSessionRefresh({ validUntil }: { validUntil?: number }) {
+export function BoardSessionRefresh({
+  validUntil,
+  area = "board",
+}: {
+  validUntil?: number;
+  area?: "board" | "instructor";
+}) {
   const router = useRouter();
   useEffect(() => {
     /** 이전 역할 화면을 즉시 가리고 현재 권한으로 새 문서를 받는다. */
     function refresh() {
-      const board = document.querySelector<HTMLElement>(".jb");
-      if (board) board.hidden = true;
+      const section = document.querySelector<HTMLElement>(
+        area === "board" ? ".jb" : ".ip-private",
+      );
+      if (section) section.hidden = true;
       window.location.reload();
     }
     /** 다른 탭에서 일어난 인증 변경을 반영한다. */
     function onStorage(event: StorageEvent) {
       if (event.key === changeKey) refresh();
-      else if (event.key === ownerWorkspaceChangeKey) refreshListings();
+      else if (area === "board" && event.key === ownerWorkspaceChangeKey)
+        refreshListings();
     }
     /** 뒤로 가기로 복원된 문서도 동일한 권한 검사를 거친다. */
     function onPageShow(event: PageTransitionEvent) {
@@ -50,8 +59,10 @@ export function BoardSessionRefresh({ validUntil }: { validUntil?: number }) {
         60000 - (Date.now() % 60000) + 10,
       );
     }
-    schedule();
-    document.addEventListener("visibilitychange", refreshListings);
+    if (area === "board") {
+      schedule();
+      document.addEventListener("visibilitychange", refreshListings);
+    }
     const expiry = validUntil
       ? window.setTimeout(refresh, Math.max(0, validUntil - Date.now()))
       : undefined;
@@ -64,6 +75,6 @@ export function BoardSessionRefresh({ validUntil }: { validUntil?: number }) {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [validUntil, router]);
+  }, [validUntil, router, area]);
   return null;
 }
