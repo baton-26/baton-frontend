@@ -29,7 +29,7 @@ export async function proxy(request: NextRequest) {
     } else if (step) {
       const match = await matchDetail(id, session);
       allowed =
-        (step === "schedule" || step === "disclosure") &&
+        (step === "schedule" || step === "disclosure" || step === "result") &&
         (match?.status === "matched" || match?.interviewEnded === true);
     } else {
       allowed = !!findParticipantMatch(id, session);

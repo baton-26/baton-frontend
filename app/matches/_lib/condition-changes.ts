@@ -8,6 +8,7 @@ import type { JobConditions } from "@/components/job-conditions";
 import type { ChangeReview } from "@/components/member/condition-revision";
 import { matchFixtures, type MatchFixture } from "./fixtures";
 import { legacyRound, roundStatus, type MatchRound } from "./condition-round";
+import { currentResult } from "./interview-result";
 import {
   capInterviewDeadline,
   interviewChangeView,
@@ -131,6 +132,8 @@ export function planChanges(
     ).toISOString();
     if (status === "matched") {
       const state = current.interview ?? interview;
+      // 이미 진행한 면접의 채용 결정이나 종료 이력은 이후 조건 편집으로 되돌리지 않는다.
+      if (currentResult(state)) continue;
       if (!interviewRows.length) {
         if (changedClosing) {
           const capped = capInterviewDeadline(state, close);

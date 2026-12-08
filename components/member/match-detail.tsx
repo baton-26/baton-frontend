@@ -41,7 +41,24 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
           due={item.deadline}
         />
       )}
-      {item.change?.ended ? (
+      {item.resultStatus ? (
+        <section className="svc-panel rec-stack">
+          <h2>면접과 결과</h2>
+          <div>
+            <Link
+              href={"/matches/" + item.number + "/result"}
+              className="svc-btn primary"
+              prefetch={false}
+            >
+              {owner &&
+              (item.resultStatus === "recordable" ||
+                item.resultStatus === "undecided")
+                ? "면접 결과 기록"
+                : "면접 결과 확인"}
+            </Link>
+          </div>
+        </section>
+      ) : item.change?.ended ? (
         <Link href={back} className="svc-back">
           추천 목록으로
         </Link>

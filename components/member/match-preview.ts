@@ -1,5 +1,7 @@
 "use client";
 
+import { INTERVIEW_MINUTES } from "./interview-types";
+
 import {
   useBrowserPreviewValue,
   usePreviewValue,
@@ -105,17 +107,17 @@ export function saveDisclosureConsent(
   writePreviewValue(consentKey(id, role), status);
 }
 
-/** 면접 시각을 로컬 기준으로 계산해 시안의 날짜·시간 형식으로 표시한다. */
+/** 한국 날짜·시각에 면접 길이를 더할 때 기기의 시간대와 일광 절약 시간의 영향을 받지 않는다. */
 export function slotLabels(slot: Slot) {
-  const start = new Date(slot.date + "T" + slot.time);
-  const end = new Date(start.getTime() + 45 * 60_000);
-  const weekday = "일월화수목금토"[start.getDay()];
+  const start = new Date(slot.date + "T" + slot.time + ":00Z");
+  const end = new Date(start.getTime() + INTERVIEW_MINUTES * 60_000);
+  const weekday = "일월화수목금토"[start.getUTCDay()];
   const endTime =
-    String(end.getHours()).padStart(2, "0") +
+    String(end.getUTCHours()).padStart(2, "0") +
     ":" +
-    String(end.getMinutes()).padStart(2, "0");
+    String(end.getUTCMinutes()).padStart(2, "0");
   return {
-    date: `${start.getMonth() + 1}월 ${start.getDate()}일 (${weekday})`,
+    date: `${start.getUTCMonth() + 1}월 ${start.getUTCDate()}일 (${weekday})`,
     time: slot.time + "–" + endTime,
   };
 }

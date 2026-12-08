@@ -261,7 +261,6 @@ export async function saveRecruitment(
           previous?.publishedAt ||
           (!input.draft ? new Date().toISOString() : ""),
         ongoing: previous?.ongoing ?? 0,
-        result: previous?.result,
         lastRequest: nonce,
       };
       const records = { ...before.records, [target]: record };

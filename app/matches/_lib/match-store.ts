@@ -8,7 +8,12 @@ import {
   type MatchRound,
 } from "./condition-round";
 import { conditionPair } from "./condition-comparison";
-import { interviewEnded } from "./interview-change";
+import {
+  interviewEnded,
+  interviewOnHold,
+  legacyInterview,
+} from "./interview-change";
+import { resultStatus } from "./interview-result";
 import type {
   InterviewIntent,
   MatchRole,
@@ -33,13 +38,22 @@ export function findParticipantMatch(number: string, session: Session) {
   );
 }
 /** 목록에는 상대의 식별자, 응답 및 시각이 포함될 수 없도록 필요한 필드만 작성한다. */
-function summary(
+async function summary(
   match: MatchFixture,
   role: MatchRole,
   status: MatchStatus,
   state: MatchRound,
-): Recommendation {
+  now: number,
+): Promise<Recommendation> {
   const updated = state.conditions;
+  const interview =
+    status === "matched"
+      ? (state.interview ?? (await legacyInterview(match)))
+      : undefined;
+  const result =
+    interview && !interviewOnHold(interview)
+      ? resultStatus(interview, now)
+      : undefined;
   return {
     number: match.number,
     posting: match.posting,
@@ -50,6 +64,10 @@ function summary(
     deadline: state.deadline ?? match.deadline,
     fit: updated?.fit ?? match.fit,
     status,
+    ...(result ? { resultStatus: result } : {}),
+    ...(role === "owner" && result === "undecided" && interview?.resultRequested
+      ? { resultRequested: true }
+      : {}),
     differences:
       status === "unmatched"
         ? []
@@ -74,7 +92,13 @@ export async function recommendations(
     matches.map(async (match) => {
       const round =
         catalog.rounds?.[match.number] ?? (await legacyRound(match));
-      return summary(match, role, roundStatus(match, round, role, now), round);
+      return summary(
+        match,
+        role,
+        roundStatus(match, round, role, now),
+        round,
+        now,
+      );
     }),
   );
 }
@@ -87,8 +111,9 @@ export async function matchDetail(
   if (!match || session.role === "guest") return null;
   const catalog = await readCatalog();
   const round = catalog.rounds?.[number] ?? (await legacyRound(match));
-  const status = roundStatus(match, round, session.role, Date.now());
-  const item = summary(match, session.role, status, round);
+  const now = Date.now();
+  const status = roundStatus(match, round, session.role, now);
+  const item = await summary(match, session.role, status, round, now);
   const change =
     round.change && (round.change.ended || status !== "unmatched")
       ? {

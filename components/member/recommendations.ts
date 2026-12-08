@@ -1,4 +1,5 @@
 import type { ConditionNotice } from "./condition-revision";
+import { isFinalResult, type ResultStatus } from "./interview-result-types";
 /** 면접 의사를 결정할 수 있는 두 역할이다. */
 export type MatchRole = "owner" | "instructor";
 /** 한 당사자가 해당 추천 회차에 제출하는 의사다. */
@@ -30,6 +31,8 @@ export type Recommendation = {
   area: string;
   deadline: string;
   status: MatchStatus;
+  resultStatus?: ResultStatus;
+  resultRequested?: boolean;
   fit: "조건 일치" | "확인 필요 · 급여 근접" | "확인 필요";
   differences: Comparison[];
 };
@@ -50,13 +53,18 @@ export function anonymousTitle(item: Recommendation) {
 }
 /** 해당 역할에서 추천 목록과 연결되는 상세 경로다. */
 export function recommendationUrl(item: Recommendation) {
+  if (item.resultStatus) return "/matches/" + item.number + "/result";
   return item.ownerJobId
     ? "/owner/jobs/" + item.ownerJobId + "/candidates/teacher-" + item.number
     : "/matches/" + item.number;
 }
 /** 공개 상태에 따라 현재 진행 중이거나 지난 추천으로 분류한다. */
 export function isPast(item: Recommendation) {
-  return item.status === "unmatched";
+  return item.status === "unmatched" || isFinalResult(item.resultStatus);
+}
+/** 결과 기록 차례가 된 면접은 진행 중인 추천 인원에서 분리해 표시한다. */
+export function isOngoingRecommendation(item: Recommendation) {
+  return !isPast(item) && !item.resultStatus;
 }
 /** 서버의 절대 기한을 브라우저 시간대와 관계없이 한국 시각으로 표시한다. */
 export function formatMatchDeadline(iso: string) {
