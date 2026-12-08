@@ -1,4 +1,13 @@
 import type { MatchRole } from "./recommendations";
+import type { ConditionDelta } from "./condition-revision";
+
+/** 서버가 현재 참여자에게 허용한 면접 조건 변경 안내다. */
+export type InterviewChangeView = {
+  status: "decide" | "wait" | "ended" | "notice" | "continued";
+  subject: "공고 조건" | "강사 희망 조건";
+  rows: ConditionDelta[];
+  deadline?: string;
+};
 
 /** 기존 일정 화면이 사용하는 비식별 면접 시간 후보다. */
 export type Slot = { id: string; date: string; time: string; enabled: boolean };
@@ -17,6 +26,7 @@ export type ScheduleChange =
 /** 면접 화면에 전달하는 공개 가능 조건이다. */
 export type InterviewSummary = {
   id: string;
+  posting: string;
   path: string;
   subject: string;
   academy: string;
@@ -29,6 +39,7 @@ export type ScheduleProps = {
   role: MatchRole;
   match: InterviewSummary;
   progress: InterviewSchedule;
+  change?: InterviewChangeView;
 };
 /** 양측 동의와 일정 확정 뒤 해당 역할에게 공개 가능한 상대방 정보다. */
 export type ReleasedContact = { name: string; phone: string; place?: string };

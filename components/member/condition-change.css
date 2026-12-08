@@ -105,3 +105,29 @@
 .cf-dialog:has(.change-dialog-content)::backdrop {
   backdrop-filter: none;
 }
+
+.interview-conditions {
+  word-break: keep-all;
+}
+.interview-decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.interview-back {
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .interview-decisions .svc-btn {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+  .svc-topbar .interview-crumb {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+  .svc-topbar .interview-crumb > span {
+    display: none;
+  }
+}

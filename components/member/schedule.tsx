@@ -8,9 +8,10 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Clock3, LockKeyhole } from "lucide-react";
 import { roleUrl, Action, Heading, Pill } from "./ui";
+import { InterviewNotice, interviewLabel } from "./interview-condition";
 
 /** 원장의 면접 시간 제안과 강사의 시간 선택을 처리한다. */
-export function Schedule({ role, match, progress }: ScheduleProps) {
+export function Schedule({ role, match, progress, change }: ScheduleProps) {
   const owner = role === "owner";
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState("");
@@ -75,11 +76,9 @@ export function Schedule({ role, match, progress }: ScheduleProps) {
         ← 매칭 상세로
       </Link>
       <Heading
-        eyebrow={match.subject + " · 면접 일정"}
-        title={
-          owner ? "면접 후보 시간을 제안해요" : "가능한 면접 시간을 선택해요"
-        }
-        description="후보 선택은 일정 확정이 아닙니다. 양측이 같은 시간에 동의하면 확정됩니다."
+        eyebrow={interviewLabel(match, role)}
+        title="면접 일정 조율"
+        description="양측이 같은 시간을 확인하면 면접 일정이 확정돼요."
         action={
           <Pill tone="amber">
             {confirmed
@@ -94,6 +93,7 @@ export function Schedule({ role, match, progress }: ScheduleProps) {
           </Pill>
         }
       />
+      {change?.status === "notice" && <InterviewNotice change={change} />}
       {notice && <p role="alert">{notice}</p>}
       <div className="svc2-schedule-layout">
         <section className="svc-panel svc2-schedule-main">

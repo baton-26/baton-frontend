@@ -78,10 +78,12 @@ export function InstructorFrame({
   children,
   current,
   role,
+  screenTitle,
 }: {
   children: React.ReactNode;
   current: string;
   role: string;
+  screenTitle?: string;
 }) {
   const owner = role === "owner";
   const items = owner
@@ -140,13 +142,12 @@ export function InstructorFrame({
             current={current}
             title={owner ? "원장 메뉴" : "강사 메뉴"}
           />
-          <div className="svc-crumb">
+          <div
+            className={screenTitle ? "svc-crumb interview-crumb" : "svc-crumb"}
+          >
             <span>{owner ? "원장 서비스" : "강사 서비스"}</span>
             <span>/</span>
-            <b>
-              {accountName}
-              {owner ? "" : "님"}
-            </b>
+            <b>{screenTitle ?? accountName + (owner ? "" : "님")}</b>
           </div>
           <div>
             <Link

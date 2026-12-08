@@ -47,8 +47,21 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
         </Link>
       ) : item.status === "unmatched" ? (
         <section className="svc-panel rec-empty">
-          <h2>매칭되지 않았습니다</h2>
-          <p>조건에 맞는 다른 추천을 기다려 주세요.</p>
+          <h2>
+            {item.interviewEnded
+              ? "조건이 변경되어 종료되었습니다"
+              : "매칭되지 않았습니다"}
+          </h2>
+          {item.interviewEnded ? (
+            <Link
+              href={"/matches/" + item.number + "/schedule"}
+              className="svc-btn outline"
+            >
+              면접 진행 기록
+            </Link>
+          ) : (
+            <p>조건에 맞는 다른 추천을 기다려 주세요.</p>
+          )}
           <Link href={back} className="svc-btn outline">
             추천 목록으로
           </Link>

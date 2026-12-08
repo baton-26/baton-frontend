@@ -37,6 +37,7 @@ export type Recommendation = {
 export type RecommendationDetail = Recommendation & {
   round: string;
   change?: ConditionNotice;
+  interviewEnded?: boolean;
   conditions: [string, string][];
   comparison: Comparison[];
   notes: [string, string][];
