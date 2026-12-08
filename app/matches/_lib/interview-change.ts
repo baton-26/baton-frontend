@@ -12,6 +12,7 @@ import type {
   MatchRole,
 } from "@/components/member/recommendations";
 import type { MatchFixture } from "./fixtures";
+import { currentResult, type ResultEntry } from "./interview-result";
 
 /** 한쪽이 바꾼 조건 중 상대가 아직 확인해야 할 조건과 기한이다. */
 type InterviewConfirmation = {
@@ -34,6 +35,9 @@ type InterviewChange =
 
 /** 동의와 판단 근거를 포함한 서버 전용 면접 기록이다. */
 export type StoredInterview = InterviewSchedule & {
+  scheduleVersion?: number;
+  results?: ResultEntry[];
+  resultRequested?: boolean;
   consents: Partial<Record<MatchRole, boolean>>;
   change?: InterviewChange;
   otherConfirmation?: InterviewConfirmation;
@@ -45,7 +49,12 @@ export type StoredInterview = InterviewSchedule & {
 export function legacyInterview(match: MatchFixture) {
   return latestRevision<StoredInterview>(
     join(boardPreviewRoot, "interviews", match.round),
-    { revision: 0, stage: "accepted", slots: [], consents: {} },
+    match.initialInterview ?? {
+      revision: 0,
+      stage: "accepted",
+      slots: [],
+      consents: {},
+    },
   );
 }
 
@@ -73,7 +82,9 @@ export function interviewOnHold(state: StoredInterview) {
 
 /** 서버가 허용한 상태에서 양측이 동의한 확정 일정만 공개한다. */
 export function hasDisclosure(state: StoredInterview) {
+  const decision = currentResult(state)?.decision;
   return (
+    (!decision || (decision.held && decision.hiring === "undecided")) &&
     !interviewOnHold(state) &&
     state.stage === "confirmed" &&
     state.slots.some((slot) => slot.id === state.selection && slot.enabled) &&

@@ -1,5 +1,9 @@
 import { RecommendationRows } from "../member/recommendation-list";
-import { isPast, type Recommendation } from "../member/recommendations";
+import {
+  isOngoingRecommendation,
+  type Recommendation,
+} from "../member/recommendations";
+import { InterviewResultRequests } from "./interview-result-requests";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -52,7 +56,7 @@ export function JobDetail({
       ? preview
       : actual;
   const draft = state === "draft";
-  const active = draft ? [] : recommendations.filter((item) => !isPast(item));
+  const active = draft ? [] : recommendations.filter(isOngoingRecommendation);
   const held = active.length;
   const edit =
     draft && record.state !== "draft" ? "/owner/jobs/new" : editJobUrl(id);
@@ -188,18 +192,7 @@ export function JobDetail({
           </section>
         )}
         <div className="jr-panels">
-          {!draft && record.result && (
-            <section className="svc-panel" aria-label="결과 기록 필요">
-              <div className="jr-panel-head">
-                <h2>결과 기록 필요</h2>
-                <Status tone="amber">1건</Status>
-              </div>
-              <strong>{record.result.teacher}</strong>
-              <p>
-                {publicId} · {job.subjects.join(" · ")} · 아직 결정 전
-              </p>
-            </section>
-          )}
+          {!draft && <InterviewResultRequests items={recommendations} />}
           <section className="svc-panel">
             <h2>익명 공고 게시판</h2>
             <Status tone={job.board ? "green" : "gray"}>

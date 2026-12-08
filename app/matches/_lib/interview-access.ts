@@ -11,6 +11,8 @@ import {
   type StoredInterview,
 } from "./interview-change";
 import type { MatchRole } from "@/components/member/recommendations";
+import { recordResult, currentResult } from "./interview-result";
+import type { ResultDecision } from "@/components/member/interview-result-types";
 import type {
   DisclosureView,
   InterviewSchedule,
@@ -51,7 +53,9 @@ export async function interviewAccess(number: string) {
     round,
     state,
     match,
+    now: Date.now(),
     role: session.role,
+    accountId: session.accountId,
     validUntil: session.validUntil,
   };
 }
@@ -59,17 +63,18 @@ export async function interviewAccess(number: string) {
 async function updateInterview(
   number: string,
   role: MatchRole,
-  update: (state: StoredInterview) => StoredInterview | null,
+  update: (state: StoredInterview, account: string) => StoredInterview | null,
 ) {
   const access = await interviewAccess(number);
-  if (!access || access.role !== role) return false;
+  if (!access || access.role !== role || !access.accountId) return false;
+  const account = access.accountId;
   let applied = false;
   await saveCatalog((catalog) => {
     applied = false;
     const round = catalog.rounds?.[number] ?? access.round;
     if (!hasInterview(round)) return catalog;
     const state = round.interview ?? access.state;
-    const next = update(state);
+    const next = update(state, account);
     if (!next) return catalog;
     applied = true;
     if (next === state) return catalog;
@@ -85,6 +90,19 @@ async function updateInterview(
     };
   });
   return applied;
+}
+
+/** 세션의 실제 공고 소유자만 해당 면접의 결과를 같은 저장 트랜잭션에 기록할 수 있다. */
+export function changeResult(
+  number: string,
+  revision: number,
+  decision: ResultDecision,
+) {
+  return updateInterview(number, "owner", (state, account) =>
+    interviewOnHold(state)
+      ? null
+      : recordResult(state, revision, decision, account, Date.now()),
+  );
 }
 /** 렌더링 시 일정에 필요 없는 상대 동의는 전송하지 않는다. */
 export function publicSchedule(
@@ -204,6 +222,9 @@ export async function changeConsent(
   if (typeof consent !== "boolean") return false;
   return updateInterview(number, role, (state) => {
     const last = state.lastConsentChange;
+    const recorded = currentResult(state)?.decision;
+    if (recorded && (!recorded.held || recorded.hiring !== "undecided"))
+      return null;
     const otherConsentOnly =
       last &&
       last.role !== role &&

@@ -22,7 +22,6 @@ export type OwnerRecruitment = {
   version: number;
   publishedAt: string;
   ongoing: number;
-  result?: { teacher: string };
 };
 /** 서버가 폼에 연결할 필드 오류 또는 반영된 공고의 식별자와 버전이다. */
 export type RecruitmentResult =

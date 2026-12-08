@@ -39,7 +39,11 @@ export type MatchRound = {
 export async function legacyRound(match: MatchFixture): Promise<MatchRound> {
   return latestRevision<MatchRound>(
     join(boardPreviewRoot, "match-rounds", match.number, match.round),
-    { revision: 0, intents: match.initial ?? {} },
+    {
+      revision: 0,
+      intents: match.initial ?? {},
+      interview: match.initialInterview,
+    },
   );
 }
 

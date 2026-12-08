@@ -26,7 +26,9 @@ export function Proposals({
     ? "/owner/jobs/" + jobId + "/candidates"
     : "/proposals?role=" + role;
   const pastUrl = path + (jobId ? "?tab=past" : "&tab=past");
-  const shown = items.filter((row) => isPast(row) === past);
+  const tabItems = items.filter((row) => isPast(row) === past);
+  const shown = tabItems.filter((row) => !row.resultStatus);
+  const results = tabItems.filter((row) => row.resultStatus);
   return (
     <div className="rec-page">
       <Heading
@@ -87,8 +89,14 @@ export function Proposals({
           </div>
           <RecommendationRows items={shown} />
         </section>
-      ) : (
+      ) : !results.length ? (
         <EmptyRecommendations role={role} past={past} />
+      ) : null}
+      {signedIn && results.length > 0 && (
+        <section className="svc-panel rec-stack">
+          <h2>면접 결과</h2>
+          <RecommendationRows items={results} />
+        </section>
       )}
       <PrivacyNote />
     </div>

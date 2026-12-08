@@ -32,7 +32,7 @@ export function readCatalog() {
   return latestRevision(directory, initial);
 }
 
-/** 두 기존 공고의 번호와 이전 중지 상태를 유지한다. 추천 수와 결과 요청은 서버 예시값이다. */
+/** 두 기존 공고의 번호와 이전 중지 상태를 유지한다. */
 export async function recruitmentExamples(): Promise<StoredRecruitment[]> {
   const paused = await pausedNumbers();
   return Object.entries(OWNER_EXAMPLES).map(([id, example]) => ({
@@ -42,7 +42,6 @@ export async function recruitmentExamples(): Promise<StoredRecruitment[]> {
     state: paused.has(publicNumber(id)) ? "paused" : "open",
     version: 0,
     ongoing: id === "job-101" ? 5 : 0,
-    ...(id === "job-101" ? { result: { teacher: "TC-482510" } } : {}),
     scope: "example",
     lastRequest: "",
   }));
@@ -59,9 +58,8 @@ export async function allRecruitments() {
 
 /** 소유자용 응답에서 서버 내부 식별자를 제거한다. */
 export function ownerView(stored: StoredRecruitment): OwnerRecruitment {
-  const { id, academyId, job, state, version, publishedAt, ongoing, result } =
-    stored;
-  return { id, academyId, job, state, version, publishedAt, ongoing, result };
+  const { id, academyId, job, state, version, publishedAt, ongoing } = stored;
+  return { id, academyId, job, state, version, publishedAt, ongoing };
 }
 
 /** 요청과 버전 검사를 파일 반영과 함께 수행한다. */

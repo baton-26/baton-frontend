@@ -22,12 +22,14 @@ export function Disclosure({
   role,
   view,
   change: conditionChange,
+  showResult = false,
   withdrawOnly = false,
 }: {
   match: InterviewSummary;
   role: MatchRole;
   view: DisclosureView;
   change?: InterviewChangeView;
+  showResult?: boolean;
   withdrawOnly?: boolean;
 }) {
   const number = match.id;
@@ -152,6 +154,17 @@ export function Disclosure({
               </>
             )}
           </section>
+          {showResult && (
+            <section className="svc-panel rec-stack">
+              <h2>면접과 결과</h2>
+              <p>면접 일시가 지났어요.</p>
+              <div>
+                <Action href={match.path + "/result"}>
+                  {role === "owner" ? "면접 결과 기록" : "면접 결과 확인"}
+                </Action>
+              </div>
+            </section>
+          )}
         </>
       )}
       {message && <p role="status">{message}</p>}
