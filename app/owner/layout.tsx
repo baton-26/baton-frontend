@@ -1,3 +1,5 @@
+import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { Suspense } from "react";
 import Link from "next/link";
 import Loading from "@/app/loading";
@@ -21,10 +23,16 @@ async function OwnerWorkspace({ children }: { children: React.ReactNode }) {
       </main>
     );
   }
-  const { jobs, now } = await ownerRecruitments(access);
+  const [{ jobs, now }, { validUntil }] = await Promise.all([
+    ownerRecruitments(access),
+    currentBoardSession(),
+  ]);
   return (
     <AcademyProvider workspace={access.workspace} jobs={jobs} now={now}>
-      {children}
+      <div className="rec-private">
+        <BoardSessionRefresh area="matches" validUntil={validUntil} />
+        {children}
+      </div>
     </AcademyProvider>
   );
 }

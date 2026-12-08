@@ -1,0 +1,84 @@
+.ip-editor {
+  min-width: 0;
+}
+.ip-editor fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ip-teaching {
+  min-width: 0;
+  background: #f6f8fc;
+  border: 1px solid #e1e7f0;
+  border-radius: 12px;
+  padding: 16px;
+}
+.ip-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.2fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.ip-row + .ip-row {
+  margin-top: 12px;
+}
+.ip-teaching .cf-button,
+.ip-excluded .cf-button {
+  justify-self: start;
+  align-self: flex-start;
+}
+.ip-row > .cf-button {
+  align-self: end;
+}
+.ip-excluded h2 {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 0;
+}
+.ip-excluded h2 small {
+  font-size: 12px;
+  color: var(--cf-muted);
+  margin-left: 4px;
+  font-weight: 500;
+}
+.ip-excluded p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--cf-muted);
+  margin: 8px 0 16px;
+}
+.ip-excluded > .cf-button {
+  margin-top: 10px;
+}
+.ip-editor > .cf-save-bar {
+  position: static;
+  margin-top: 20px;
+}
+.ip-editor > .cf-save-bar > span {
+  max-width: none;
+}
+.ip-editor .cf-preview dt {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ip-editor .cf-preview dd {
+  min-width: 0;
+}
+.ip-editor .cf-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .ip-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .ip-excluded {
+    padding: 22px 24px;
+  }
+  .ip-row > .cf-button {
+    min-height: 40px;
+  }
+}

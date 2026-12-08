@@ -1,4 +1,8 @@
 import "server-only";
+import {
+  containsIdentifyingText,
+  contactError,
+} from "@/app/_lib/identifying-text";
 import { DEFAULT_JOB, type JobConditions } from "@/components/job-conditions";
 import {
   AUDIENCES,
@@ -9,6 +13,7 @@ import {
 } from "@/components/job-options";
 import { WEEKDAYS, timeErrors } from "@/components/weekly-hours";
 import { readSubjectName } from "@/components/subject-name";
+import { closingTime } from "@/components/recruitment-time";
 import { validateJob } from "@/components/recruitment";
 import type { Academy } from "@/components/owner/academy-types";
 
@@ -92,24 +97,19 @@ export function jobFieldErrors(
       if (range?.start && range.end) errors[field] = issue;
     }
   }
-  const schoolNames = academies
-    .map((a) => a.name.normalize("NFKC").replace(/\s/g, "").toLowerCase())
-    .filter(Boolean);
+  for (const key of ["startDate", "endDate"] as const) {
+    if (job[key] && !Number.isFinite(closingTime(job[key], "00:00")))
+      errors[key] = "올바른 날짜를 선택해 주세요.";
+  }
+  const schoolNames = academies.map((academy) => academy.name);
   for (const key of [
     "title",
     "description",
     "note",
     "otherSubjectName",
   ] as const) {
-    const text = job[key].normalize("NFKC"),
-      compact = text.replace(/\s/g, "").toLowerCase();
-    if (
-      /(?:\+?82[\s().-]*)?0?\d{1,3}[\s().-]*\d{3,4}[\s().-]*\d{4}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/|(?:open\.kakao\.com|카카오톡\s*(?:아이디|ID)|카톡\s*(?:아이디|ID))|[가-힣a-z0-9]{2,}학원/i.test(
-        text,
-      ) ||
-      schoolNames.some((name) => compact.includes(name))
-    )
-      errors[key] = "연락처와 학원명은 양측 동의 후 자동으로 공개됩니다.";
+    if (containsIdentifyingText(job[key], schoolNames))
+      errors[key] = contactError;
   }
   return errors;
 }

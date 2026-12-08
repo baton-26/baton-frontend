@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { usePreviewValue, writePreviewValue } from "./preview-storage";
-import { WorkRegionPicker } from "./work-region-picker";
-import {
-  preferredRegionSummary,
-  readPreferredRegions,
-  resolveWorkRegion,
-} from "./work-regions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
+import { saveInstructorProfile } from "@/app/instructor/_lib/profile-actions";
+import { usePreviewValue } from "./preview-storage";
+import { ChangeDialog } from "./member/condition-change";
+import type { ChangeReview } from "./member/condition-revision";
+import { WorkRegionPicker } from "./work-region-picker";
+import { readPreferredRegions, resolveWorkRegion } from "./work-regions";
 import {
   ChoicePopover,
   ConditionField,
@@ -16,185 +16,218 @@ import {
   ConditionSection,
   ConditionSelect,
   DayPicker,
-  displayDate,
   DUTIES,
-  GRADES,
   LESSONS,
   SegmentedChoice,
-  SUBJECTS,
   WeeklyTimeInputs,
+  displayDate,
 } from "./condition-controls";
-
+import { readDayTimes, timeErrors, weeklySummary } from "./weekly-hours";
 import {
-  DEFAULT_RANGE,
-  readDayTimes,
-  timeErrors,
-  weeklySummary,
-  WEEKDAYS,
-} from "./weekly-hours";
+  DURATIONS,
+  FLEXIBILITY,
+  LEGACY_PROFILE_KEY,
+  PAY_UNITS,
+  preferredPay,
+  readLegacyProfile,
+  instructorRegionSummary,
+  teachingRows,
+  type InstructorProfile,
+  type ProfileErrors,
+} from "./instructor/profile";
+import { TeachingFields, ExcludedSchools } from "./instructor/profile-rows";
+import "./instructor/profile.css";
 
-export const PROFILE_KEY = "baton:profile-conditions:v2";
-const DEFAULT_PROFILE = {
-  subject: "수학",
-  grades: ["중1", "중2", "중3"],
-  scope: "중등 내신, 개념·문제 풀이",
-  years: "3",
-  months: "6",
-  regions: [] as string[],
-  days: ["월", "수", "금"],
-  dayTimes: readDayTimes(["월", "수", "금"]),
-  scheduleNote: "월·수·금 15:30 이후 시작 협의 가능",
-  lesson: "정규 강의",
-  duration: "장기 근무",
-  payUnit: "월급",
-  payMin: "240",
-  startDate: "2027-01-04",
-  startFlexible: true,
-  duties: ["학생 상담"],
-  flexibility: {
-    "과목·학년": "필수",
-    "희망 지역": "필수",
-    "근무 일정": "협의 가능",
-    급여: "필수",
-    "수업 외 업무": "협의 가능",
-  } as Record<string, string>,
-};
-
-/** 기존 희망 조건을 복원하고 현재 목록과 대조할 수 없는 옛 지역명을 안내용으로 남긴다. */
-export function readProfile(raw: string | null): typeof DEFAULT_PROFILE {
-  try {
-    const saved = raw && JSON.parse(raw);
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-      const { separateTimes, startTime, endTime, dayTimes, ...fields } = saved;
-      const regions = readPreferredRegions(saved.regions);
-      const days = WEEKDAYS.filter((day) =>
-        (saved.days ?? DEFAULT_PROFILE.days).includes(day),
-      );
-      return {
-        ...DEFAULT_PROFILE,
-        ...fields,
-        days,
-        regions: [...regions.paths, ...regions.legacy],
-        dayTimes: readDayTimes(
-          days,
-          separateTimes === false ? undefined : dayTimes,
-          {
-            start: startTime ?? DEFAULT_RANGE.start,
-            end: endTime ?? DEFAULT_RANGE.end,
-          },
-        ),
-      };
-    }
-  } catch {
-    /* 이전 값을 읽을 수 없으면 초기 입력 화면을 제공한다. */
-  }
-  return DEFAULT_PROFILE;
+/** 디자인 상태 링크를 열면 해당 입력만 예시로 채운다. 편집·저장은 일반 화면과 동일하다. */
+function exampleState(
+  profile: InstructorProfile,
+  state?: string,
+): InstructorProfile {
+  if (state === "profile-change") return { ...profile, payMin: "250" };
+  if (state === "contact") return { ...profile, scope: "연락처 010-0000-0000" };
+  if (state === "short") return { ...profile, duration: "단기" };
+  if (state === "exclude" && !profile.excluded.length)
+    return {
+      ...profile,
+      excluded: [{ id: "school-example", name: "", phone: "" }],
+    };
+  return profile;
 }
 
-/** 종전 분동을 명시적으로 유지한 강사에게 해당 범위까지 그대로 표시한다. */
-export function instructorRegionSummary(regions: string[]) {
-  const { paths, legacy } = readPreferredRegions(regions);
-  return (
-    [...(paths.length ? [preferredRegionSummary(paths)] : []), ...legacy].join(
-      " / ",
-    ) || "선택 전"
-  );
-}
-
-/** Let instructors define matching conditions using the same language as owner job forms. */
-export function InstructorConditionForm() {
-  const saved = usePreviewValue(PROFILE_KEY);
-  const storedProfile = readProfile(saved);
-  const [edited, setProfile] = useState<typeof DEFAULT_PROFILE | null>(null);
-  const profile = edited ?? storedProfile;
+/** 과목별 담당 대상과 비공개 제외 목록을 편집하고 명시적 저장 때만 서버에 보낸다. */
+export function InstructorConditionForm({
+  initial,
+  revision,
+  context,
+  state,
+  initialErrors,
+  initialChange,
+}: {
+  initial: InstructorProfile;
+  revision: number;
+  context: string;
+  state?: string;
+  initialErrors: ProfileErrors;
+  initialChange?: ChangeReview | null;
+}) {
+  const router = useRouter();
+  const legacy = usePreviewValue(LEGACY_PROFILE_KEY);
+  const [savedRevision, setSavedRevision] = useState(revision);
+  const [approvedOther, setApprovedOther] = useState(initial.otherSubjectName);
+  const [edited, setProfile] = useState<InstructorProfile | null>(null);
+  const baseline =
+    context === "demo" && revision === 0 && legacy
+      ? readLegacyProfile(legacy)
+      : initial;
+  const profile = edited ?? exampleState(baseline, state);
   const { paths: selectedRegions, legacy: legacyRegions } =
     readPreferredRegions(profile.regions);
   const pendingAreas = legacyRegions.map(
     (path) => resolveWorkRegion(path).full,
   );
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<ProfileErrors>(initialErrors);
   const [message, setMessage] = useState("");
-  /** Update one field without changing the instructor's separate job-seeking setting. */
-  function update<K extends keyof typeof DEFAULT_PROFILE>(
-    key: K,
-    value: (typeof DEFAULT_PROFILE)[K],
+  const [changeReview, setChangeReview] = useState<ChangeReview | null>(
+    initialChange ?? null,
+  );
+  const [conflict, setConflict] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const submitting = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const id =
+      state === "exclude"
+        ? "excluded-academies"
+        : state === "short"
+          ? "end-date"
+          : state === "contact"
+            ? "profile-scope"
+            : undefined;
+    if (id)
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [state]);
+
+  /** 함께 변하는 필드를 한 번에 바꾸며 현재 입력과 관련된 오류만 지운다. */
+  function change(
+    patch: Partial<InstructorProfile>,
+    clear = Object.keys(patch),
   ) {
-    setProfile((current) => {
-      const next = { ...(current ?? profile), [key]: value };
-      if (key === "days")
-        next.dayTimes = readDayTimes(next.days, next.dayTimes);
-      return next;
-    });
-    setMessage("");
+    setProfile((current) => ({ ...(current ?? profile), ...patch }));
+    if (!conflict) setMessage("");
     setErrors((current) => {
-      if (
-        key === "regions" &&
-        Array.isArray(value) &&
-        !value.length &&
-        current.regions
-      )
-        return current;
-      const next = { ...current };
-      delete next[key];
-      if (key === "days" || key === "dayTimes") {
-        const schedule = { ...profile, [key]: value };
-        const remaining = timeErrors(schedule.days, schedule.dayTimes);
-        for (const field of Object.keys(next)) {
-          if (field.startsWith("time-") && !remaining[field])
-            delete next[field];
-        }
+      const result = { ...current };
+      delete result.form;
+      for (const field of Object.keys(result)) {
+        if (
+          clear.some((key) =>
+            key.endsWith(".*")
+              ? field.startsWith(key.slice(0, -1))
+              : field === key,
+          )
+        )
+          delete result[field];
       }
-      return next;
+      if (patch.days || patch.dayTimes) {
+        const remaining = timeErrors(
+          patch.days ?? profile.days,
+          patch.dayTimes ?? profile.dayTimes,
+        );
+        for (const field of Object.keys(result))
+          if (field.startsWith("time-") && !remaining[field])
+            delete result[field];
+      }
+      return result;
     });
   }
 
-  /** Validate the editable range, then persist the preview without toggling job seeking. */
-  function saveProfile() {
-    const next: Record<string, string> = {};
-    if (!profile.grades.length)
-      next.grades = "담당 학년을 하나 이상 선택해 주세요.";
-    if (
-      !selectedRegions.length &&
-      !legacyRegions.some((path) => resolveWorkRegion(path).former)
-    )
-      next.regions = "희망 근무 지역을 한 곳 이상 선택해 주세요.";
-    if (!profile.days.length)
-      next.days = "가능한 요일을 하나 이상 선택해 주세요.";
-    Object.assign(next, timeErrors(profile.days, profile.dayTimes));
-    if (!profile.payMin || Number(profile.payMin) <= 0)
-      next.payMin = "희망 최소 급여를 0보다 크게 입력해 주세요.";
-    if (!profile.startFlexible && !profile.startDate)
-      next.startDate = "시작 가능일을 선택하거나 협의 가능을 체크해 주세요.";
-    setErrors(next);
-    if (Object.keys(next).length) {
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>(
-            ".cf-invalid input, .cf-invalid button, .wr-trigger[data-invalid]",
-          )
-          ?.focus(),
-      );
-      return;
-    }
-    try {
-      writePreviewValue(PROFILE_KEY, JSON.stringify(profile));
-      setMessage(
-        "이 브라우저에 희망 조건을 저장했어요. 구직 상태는 그대로 유지됩니다.",
-      );
-    } catch {
-      setMessage("저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
-    }
+  /** 단일 입력을 갱신하고 기간·요일의 종속 필드를 함께 정리한다. */
+  function update<K extends keyof InstructorProfile>(
+    key: K,
+    value: InstructorProfile[K],
+  ) {
+    const patch: Partial<InstructorProfile> = { [key]: value };
+    if (patch.days) patch.dayTimes = readDayTimes(patch.days, profile.dayTimes);
+    if (patch.duration && patch.duration !== "단기") patch.endDate = "";
+    change(patch);
   }
 
-  const payBasis =
-    profile.payUnit === "월급"
-      ? "월"
-      : profile.payUnit === "시급"
-        ? "시급"
-        : "회당";
+  /** 검증과 저장이 끝날 때까지 중복 제출을 막고 실패하면 같은 값으로 다시 시도할 수 있게 한다. */
+  function saveProfile(confirmation?: string) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setMessage("");
+    startTransition(async () => {
+      try {
+        /** 같은 브라우저의 첫 체험 저장도 한 번씩 처리해 다른 탭과 저장 공간을 공유한다. */
+        function submit() {
+          return saveInstructorProfile(
+            profile,
+            savedRevision,
+            context,
+            confirmation,
+          );
+        }
+        const result =
+          context === "demo" && savedRevision === 0 && navigator.locks
+            ? await navigator.locks.request(
+                "baton-instructor-first-save",
+                submit,
+              )
+            : await submit();
+        if (result.kind === "review") {
+          setChangeReview(result.review);
+          return;
+        }
+        setChangeReview(null);
+        if (result.kind === "invalid") {
+          setErrors(result.errors);
+          requestAnimationFrame(() =>
+            form.current
+              ?.querySelector<HTMLElement>(
+                ".cf-invalid input, .cf-invalid select, .cf-invalid textarea, .cf-invalid button, [data-invalid]",
+              )
+              ?.focus(),
+          );
+        } else if (result.kind === "conflict") {
+          setConflict(true);
+          setMessage(
+            "다른 탭에서 희망 조건을 저장했어요. 최신 내용을 다시 불러와 주세요.",
+          );
+        } else if (result.kind === "denied") {
+          window.location.reload();
+        } else {
+          setProfile(result.state.profile);
+          setApprovedOther(result.state.profile.otherSubjectName);
+          setSavedRevision(result.state.revision);
+          setErrors({});
+          setMessage("희망 조건을 저장했어요.");
+          if (state) router.replace("/instructor/profile", { scroll: false });
+        }
+      } catch {
+        setChangeReview(null);
+        setMessage(
+          "저장하지 못했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.",
+        );
+      } finally {
+        submitting.current = false;
+      }
+    });
+  }
+
   const timeSummary = weeklySummary(profile.days, profile.dayTimes);
   return (
-    <div className="cf-form-page">
+    <form
+      ref={form}
+      className="cf-form-page ip-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        saveProfile();
+      }}
+      noValidate
+    >
       <div className="svc-page-heading">
         <div>
           <div className="svc-label">내 프로필 / 희망 조건</div>
@@ -211,37 +244,49 @@ export function InstructorConditionForm() {
         </span>
         <span>경력은 본인 입력 정보이며, 서류 확인과 구분돼요.</span>
       </div>
+      {context !== "demo" && savedRevision === 0 && legacy && !edited && (
+        <button
+          type="button"
+          className="cf-button outline"
+          onClick={() => {
+            setProfile(readLegacyProfile(legacy));
+            setErrors({});
+            setMessage("");
+          }}
+        >
+          이 브라우저의 이전 희망 조건 불러오기
+        </button>
+      )}
       {Object.keys(errors).length > 0 && (
         <div className="cf-error-summary" role="alert">
           <b>{Object.keys(errors).length}개 항목을 확인해 주세요</b>
-          <span>입력 안내를 확인하고 다시 저장해 주세요.</span>
+          <span>
+            {errors.form || "입력 안내를 확인하고 다시 저장해 주세요."}
+          </span>
         </div>
       )}
       <div className="cf-layout">
-        <div className="cf-form-stack">
+        <fieldset
+          className="cf-form-stack"
+          disabled={pending}
+          aria-label="내 희망 조건"
+        >
           <ConditionSection
             number={1}
             title="수업 경험"
             description="가르칠 수 있는 과목과 학년, 수업 경력을 알려주세요."
           >
-            <ConditionField label="과목" required>
-              <ConditionSelect
-                label="과목"
-                options={SUBJECTS}
-                value={profile.subject}
-                onChange={(value) => update("subject", value)}
-              />
-            </ConditionField>
-            <ConditionField label="담당 학년" required error={errors.grades}>
-              <ChoicePopover
-                label="담당 학년"
-                options={GRADES}
-                values={profile.grades}
-                onChange={(value) => update("grades", value)}
-              />
-            </ConditionField>
+            <TeachingFields
+              rows={profile.teaching}
+              otherName={profile.otherSubjectName}
+              errors={errors}
+              onChange={(teaching, otherSubjectName, clear) =>
+                change({ teaching, otherSubjectName }, clear)
+              }
+            />
             <ConditionField
               label="수업 경력"
+              error={errors.experience}
               required
               wide
               hint="본인 입력 · 경력 서류 확인 전"
@@ -315,9 +360,11 @@ export function InstructorConditionForm() {
                 );
               })}
             </ConditionField>
-            <ConditionField label="수업 소개" wide>
+            <ConditionField label="수업 소개" wide error={errors.scope}>
               <textarea
+                id="profile-scope"
                 aria-label="수업 소개"
+                aria-invalid={Boolean(errors.scope)}
                 rows={2}
                 value={profile.scope}
                 onChange={(event) => update("scope", event.target.value)}
@@ -347,9 +394,14 @@ export function InstructorConditionForm() {
               errors={errors}
               onChange={(value) => update("dayTimes", value)}
             />
-            <ConditionField label="일정 추가 안내" wide>
+            <ConditionField
+              label="일정 추가 안내"
+              wide
+              error={errors.scheduleNote}
+            >
               <input
                 aria-label="일정 추가 안내"
+                aria-invalid={Boolean(errors.scheduleNote)}
                 value={profile.scheduleNote}
                 onChange={(event) => update("scheduleNote", event.target.value)}
               />
@@ -360,7 +412,7 @@ export function InstructorConditionForm() {
             title="희망 근무 조건"
             description="희망하는 조건과 협의할 수 있는 범위를 선택해 주세요."
           >
-            <ConditionField label="수업 형태" required>
+            <ConditionField label="수업 형태" required error={errors.lesson}>
               <ConditionSelect
                 label="수업 형태"
                 options={[...LESSONS, "협의 가능"]}
@@ -368,23 +420,39 @@ export function InstructorConditionForm() {
                 onChange={(value) => update("lesson", value)}
               />
             </ConditionField>
-            <ConditionField label="희망 기간" required>
+            <ConditionField label="희망 기간" required error={errors.duration}>
               <SegmentedChoice
                 label="희망 기간"
-                options={["장기 근무", "단기 근무", "협의 가능"]}
+                options={DURATIONS}
                 value={profile.duration}
                 onChange={(value) => update("duration", value)}
               />
             </ConditionField>
-            <ConditionField label="급여 단위" required>
+            {profile.duration === "단기" && (
+              <ConditionField
+                label="종료 가능일 (선택)"
+                error={errors.endDate}
+                wide
+              >
+                <input
+                  id="end-date"
+                  type="date"
+                  aria-label="종료 가능일 (선택)"
+                  aria-invalid={Boolean(errors.endDate)}
+                  min={
+                    (!profile.startFlexible && profile.startDate) || undefined
+                  }
+                  value={profile.endDate}
+                  onChange={(event) => update("endDate", event.target.value)}
+                />
+              </ConditionField>
+            )}
+            <ConditionField label="급여 단위" required error={errors.payUnit}>
               <ConditionSelect
                 label="급여 단위"
-                options={["월급", "시급", "회당"]}
+                options={PAY_UNITS}
                 value={profile.payUnit}
-                onChange={(value) => {
-                  update("payUnit", value);
-                  update("payMin", "");
-                }}
+                onChange={(payUnit) => change({ payUnit, payMin: "" })}
               />
             </ConditionField>
             <ConditionField
@@ -429,7 +497,7 @@ export function InstructorConditionForm() {
                 시작일 협의 가능
               </label>
             </ConditionField>
-            <ConditionField label="가능한 수업 외 업무">
+            <ConditionField label="가능한 수업 외 업무" error={errors.duties}>
               <ChoicePopover
                 label="가능한 수업 외 업무"
                 options={DUTIES}
@@ -440,12 +508,12 @@ export function InstructorConditionForm() {
             <div className="cf-flexibility cf-wide">
               <h3>조건별 협의 여부</h3>
               <div className="cf-flexibility-grid">
-                {Object.entries(profile.flexibility).map(([label, value]) => (
+                {FLEXIBILITY.map((label) => (
                   <ConditionField key={label} label={label}>
                     <SegmentedChoice
                       label={`${label} 협의 여부`}
                       options={["필수", "협의 가능"]}
-                      value={value}
+                      value={profile.flexibility[label]}
                       onChange={(next) =>
                         update("flexibility", {
                           ...profile.flexibility,
@@ -458,32 +526,21 @@ export function InstructorConditionForm() {
               </div>
             </div>
           </ConditionSection>
-          <div className="cf-save-bar">
-            <span>저장해도 현재 구직 상태는 유지돼요.</span>
-            <button
-              type="button"
-              className="cf-button primary"
-              onClick={saveProfile}
-            >
-              <Check size={16} /> 희망 조건 저장
-            </button>
-          </div>
-          <p className="cf-save-message" role="status">
-            {message}
-          </p>
-        </div>
+          <ExcludedSchools
+            rows={profile.excluded}
+            errors={errors}
+            onChange={(excluded, clear) => change({ excluded }, clear)}
+          />
+        </fieldset>
         <ConditionPreview
-          title={`${profile.subject} 강사 · 강사 1042`}
-          subtitle="학원에 보이는 익명 프로필"
+          title="내 익명 프로필"
+          subtitle="강사 번호는 매칭마다 새로 부여돼요."
           rows={[
-            ["담당 학년", profile.grades.join("·")],
+            ...teachingRows(profile, approvedOther),
             ["경력", `${profile.years}년 ${profile.months}개월 · 본인 입력`],
             ["희망 근무 지역", instructorRegionSummary(profile.regions)],
             ["가능 일정", timeSummary],
-            [
-              "희망 급여",
-              `${payBasis} 최소 ${profile.payMin || "—"}만 원 · 세전`,
-            ],
+            ["희망 급여", preferredPay(profile) + " · 세전"],
             [
               "시작일",
               profile.startFlexible
@@ -498,6 +555,37 @@ export function InstructorConditionForm() {
           </div>
         </ConditionPreview>
       </div>
-    </div>
+      <div className="cf-save-bar">
+        <span>안내 문구만 고치면 응답과 마감은 그대로예요.</span>
+        <button
+          type="submit"
+          className="cf-button primary"
+          disabled={pending || conflict}
+        >
+          <Check size={16} /> {pending ? "저장 중…" : "희망 조건 저장"}
+        </button>
+      </div>
+      <p className="cf-save-message" role="status">
+        {message}
+      </p>
+      <ChangeDialog
+        review={changeReview}
+        role="instructor"
+        busy={pending}
+        onCancel={() => {
+          if (!pending) setChangeReview(null);
+        }}
+        onConfirm={() => saveProfile(changeReview?.token)}
+      />
+      {conflict && (
+        <button
+          type="button"
+          className="cf-button outline"
+          onClick={() => window.location.reload()}
+        >
+          최신 프로필 다시 불러오기
+        </button>
+      )}
+    </form>
   );
 }

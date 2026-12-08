@@ -1,4 +1,6 @@
 import "server-only";
+import type { MatchRound } from "@/app/matches/_lib/condition-round";
+import type { InstructorProfile } from "@/components/instructor/profile";
 import { join } from "node:path";
 import {
   latestRevision,
@@ -16,12 +18,19 @@ export type StoredRecruitment = OwnerRecruitment & {
   lastRequest: string;
 };
 /** 공고 변경 하나를 원자적으로 반영하는 시연 DB다. */
-type RecruitmentCatalog = {
+export type RecruitmentCatalog = {
+  rounds?: Record<string, MatchRound>;
+  profiles?: Record<string, { revision: number; profile: InstructorProfile }>;
   revision: number;
   records: Record<string, StoredRecruitment>;
 };
 const directory = join(boardPreviewRoot, "recruitment");
 const initial: RecruitmentCatalog = { revision: 0, records: {} };
+
+/** 회원의 비공개 자료와 추천 회차를 같은 버전에서 읽어 부분 반영을 피한다. */
+export function readCatalog() {
+  return latestRevision(directory, initial);
+}
 
 /** 두 기존 공고의 번호와 이전 중지 상태를 유지한다. 추천 수와 결과 요청은 서버 예시값이다. */
 export async function recruitmentExamples(): Promise<StoredRecruitment[]> {
@@ -42,7 +51,7 @@ export async function recruitmentExamples(): Promise<StoredRecruitment[]> {
 /** 예시와 실제로 저장한 변경을 같은 ID 기준으로 결합한다. */
 export async function allRecruitments() {
   const [catalog, seeds] = await Promise.all([
-    latestRevision(directory, initial),
+    readCatalog(),
     recruitmentExamples(),
   ]);
   return { records: catalog.records, seeds };

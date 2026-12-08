@@ -1,24 +1,22 @@
 "use client";
 import { ConfirmationDialog } from "./confirmation-dialog";
-import {
-  defaultSlots,
-  slotLabels,
-  type Slot,
-  useMatchPreviews,
-  updateMatchPreview,
-} from "./match-preview";
+import { defaultSlots, slotLabels, type Slot } from "./match-preview";
 
-import type { MatchScreenProps } from "./sample-matches";
-import { useState } from "react";
+import type { ScheduleProps, ScheduleChange } from "./interview-types";
+import { saveSchedule } from "@/app/matches/_lib/interview-actions";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Clock3, LockKeyhole } from "lucide-react";
 import { roleUrl, Action, Heading, Pill } from "./ui";
+import { InterviewNotice, interviewLabel } from "./interview-condition";
 
 /** 원장의 면접 시간 제안과 강사의 시간 선택을 처리한다. */
-export function Schedule({ role, match }: MatchScreenProps) {
+export function Schedule({ role, match, progress, change }: ScheduleProps) {
   const owner = role === "owner";
-  const progress = useMatchPreviews()[match.id] ?? {};
-  const slots = progress.slots ?? defaultSlots;
+  const [pending, startTransition] = useTransition();
+  const [notice, setNotice] = useState("");
+  const slots =
+    owner && progress.stage === "accepted" ? defaultSlots : progress.slots;
   const [draftSlots, setDraftSlots] = useState<Slot[] | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
   const [editor, setEditor] = useState<Slot | null>(null);
@@ -58,27 +56,29 @@ export function Schedule({ role, match }: MatchScreenProps) {
     );
     setEditor(null);
   }
-  /** 발송한 후보만 강사 화면에 전달하고 이전 일정 응답을 초기화한다. */
-  function sendSlots() {
-    updateMatchPreview(match.id, {
-      slots: editableSlots,
-      stage: "offered",
-      selection: undefined,
-      disclosure: undefined,
+  /** 기존 일정 버튼의 동작을 서버에서 검증한 뒤 최신 공유 단계로 교체한다. */
+  function update(change: ScheduleChange) {
+    if (pending) return;
+    setNotice("");
+    startTransition(async () => {
+      try {
+        if (await saveSchedule(match.id, role, progress.revision, change))
+          setDraftSlots(null);
+        else setNotice("면접 일정이 변경됐어요. 최신 상태를 확인해 주세요.");
+      } catch {
+        setNotice("일정을 저장하지 못했어요. 다시 시도해 주세요.");
+      }
     });
-    setDraftSlots(null);
   }
   return (
     <>
       <Link href={roleUrl(match.path, role)} className="svc-back">
-        ← 제안 상세로
+        ← 매칭 상세로
       </Link>
       <Heading
-        eyebrow={match.subject + " · 면접 일정"}
-        title={
-          owner ? "면접 후보 시간을 제안해요" : "가능한 면접 시간을 선택해요"
-        }
-        description="후보 선택은 일정 확정이 아닙니다. 양측이 같은 시간에 동의하면 확정됩니다."
+        eyebrow={interviewLabel(match, role)}
+        title="면접 일정 조율"
+        description="양측이 같은 시간을 확인하면 면접 일정이 확정돼요."
         action={
           <Pill tone="amber">
             {confirmed
@@ -93,6 +93,8 @@ export function Schedule({ role, match }: MatchScreenProps) {
           </Pill>
         }
       />
+      {change?.status === "notice" && <InterviewNotice change={change} />}
+      {notice && <p role="alert">{notice}</p>}
       <div className="svc2-schedule-layout">
         <section className="svc-panel svc2-schedule-main">
           <div className="svc-panel-head">
@@ -128,9 +130,8 @@ export function Schedule({ role, match }: MatchScreenProps) {
                     {slotLabels(selectedSlot).time}을 선택했어요.
                   </p>
                   <Action
-                    onClick={() =>
-                      updateMatchPreview(match.id, { stage: "confirmed" })
-                    }
+                    disabled={pending}
+                    onClick={() => update({ stage: "confirmed" })}
                   >
                     이 시간으로 일정 확정
                   </Action>
@@ -193,9 +194,13 @@ export function Schedule({ role, match }: MatchScreenProps) {
                   + 후보 시간 추가
                 </Action>
                 <Action
-                  onClick={sendSlots}
+                  onClick={() =>
+                    update({ stage: "offered", slots: editableSlots })
+                  }
                   disabled={
-                    ownerSent || !editableSlots.some((slot) => slot.enabled)
+                    pending ||
+                    ownerSent ||
+                    !editableSlots.some((slot) => slot.enabled)
                   }
                 >
                   {ownerSent ? "후보 시간 발송 완료" : "후보 시간 발송"}
@@ -204,6 +209,9 @@ export function Schedule({ role, match }: MatchScreenProps) {
             </>
           ) : (
             <>
+              {progress.stage === "accepted" && (
+                <p>원장이 면접 후보 시간을 보내면 선택할 수 있어요.</p>
+              )}
               <div className="svc2-date-options">
                 {available.map((slot) => (
                   <label
@@ -240,11 +248,13 @@ export function Schedule({ role, match }: MatchScreenProps) {
               </div>
               <div className="svc2-schedule-actions">
                 <Action
-                  disabled={!selected || selectionSent}
+                  disabled={
+                    pending || !selected || progress.stage !== "offered"
+                  }
                   onClick={() =>
-                    updateMatchPreview(match.id, {
+                    update({
                       stage: "selected",
-                      selection: selected,
+                      selection: selected!,
                     })
                   }
                 >
@@ -253,11 +263,10 @@ export function Schedule({ role, match }: MatchScreenProps) {
                 </Action>
                 <Action
                   variant="outline"
-                  disabled={requested}
+                  disabled={pending || progress.stage !== "offered"}
                   onClick={() =>
-                    updateMatchPreview(match.id, {
+                    update({
                       stage: "requested",
-                      selection: undefined,
                     })
                   }
                 >
@@ -269,7 +278,7 @@ export function Schedule({ role, match }: MatchScreenProps) {
         </section>
         <aside className="svc-stack">
           <section className="svc-panel">
-            <div className="svc-label">제안 조건</div>
+            <div className="svc-label">추천 조건</div>
             <h2>{match.subject}</h2>
             <dl className="svc2-definition">
               <div>
@@ -299,7 +308,7 @@ export function Schedule({ role, match }: MatchScreenProps) {
           <section className="svc-panel">
             <h2>진행 상태</h2>
             <div className="svc2-status-steps">
-              <span className="complete">제안 확인</span>
+              <span className="complete">추천 확인</span>
               <span className="complete">면접 의사 확인</span>
               <span className="active">일정 조율</span>
               <span>양측 확정</span>

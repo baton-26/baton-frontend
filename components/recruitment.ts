@@ -1,3 +1,4 @@
+import type { ChangeReview } from "./member/condition-revision";
 import { type JobConditions, OTHER_SUBJECT } from "./job-conditions";
 import { closingTime } from "./recruitment-time";
 import { EXPERIENCE, LESSONS } from "./job-options";
@@ -26,7 +27,7 @@ export type OwnerRecruitment = {
 /** 서버가 폼에 연결할 필드 오류 또는 반영된 공고의 식별자와 버전이다. */
 export type RecruitmentResult =
   | { ok: true; id: string; version: number }
-  | { ok: false; errors: Record<string, string> };
+  | { ok: false; errors: Record<string, string>; review?: ChangeReview };
 /** 기한에 도달한 모집은 중지 중인 경우까지 종료로 표시한다. */
 export function effectiveState(
   record: OwnerRecruitment,

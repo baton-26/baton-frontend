@@ -7,6 +7,7 @@ import "@/components/condition-forms.css";
 import "@/components/member-home.css";
 import "@/components/prototype-refinements.css";
 import "@/components/footer-contact.css";
+import "@/components/member/recommendations.css";
 
 export const metadata: Metadata = {
   title: "바톤 | 학원과 강사를 잇는 비공개 매칭",

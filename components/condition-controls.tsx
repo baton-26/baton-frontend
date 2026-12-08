@@ -532,8 +532,8 @@ export function ConditionPreview({
         <h2>{title}</h2>
       </div>
       <dl>
-        {rows.map(([label, value]) => (
-          <div key={label}>
+        {rows.map(([label, value], index) => (
+          <div key={index}>
             <dt>{label}</dt>
             <dd>{value || "선택 전"}</dd>
           </div>

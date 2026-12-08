@@ -271,14 +271,14 @@ export function Account({ role }: { role: string }) {
               <div className="svc-panel">
                 <h2>개인정보 보호</h2>
                 <p>
-                  매칭별 공개 동의 현황은 각 매칭 상세에서 관리합니다. 제안
-                  수락만으로 신원 정보는 공개되지 않습니다.
+                  매칭별 공개 동의 현황은 각 매칭 상세에서 관리합니다. 양쪽 모두
+                  공개에 동의하면 신원 정보를 확인할 수 있습니다.
                 </p>
                 <Link
-                  href={`/matches/match-101/disclosure?role=${role}`}
+                  href={`/proposals?role=${role}`}
                   className="svc2-text-link"
                 >
-                  매칭 공개 설정 보기 <ArrowRight size={15} />
+                  내 매칭 보기 <ArrowRight size={15} />
                 </Link>
               </div>
             </>

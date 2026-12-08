@@ -69,7 +69,7 @@ const BrandMark = () => (
 const navItems = [
   { label: "홈", href: "/instructor", icon: House },
   { label: "공고 둘러보기", href: "/jobs", icon: FileText },
-  { label: "받은 제안", href: "/proposals?role=instructor", icon: FileText },
+  { label: "추천 공고함", href: "/proposals?role=instructor", icon: FileText },
   { label: "내 프로필", href: "/instructor/profile", icon: UserRound },
   { label: "내 계정", href: "/account?role=instructor", icon: Settings },
 ];
@@ -78,16 +78,18 @@ export function InstructorFrame({
   children,
   current,
   role,
+  screenTitle,
 }: {
   children: React.ReactNode;
   current: string;
   role: string;
+  screenTitle?: string;
 }) {
   const owner = role === "owner";
   const items = owner
     ? [
         { label: "홈 · 내 구인", href: "/owner", icon: House },
-        { label: "제안함", href: "/proposals?role=owner", icon: FileText },
+        { label: "추천함", href: "/proposals?role=owner", icon: FileText },
         { label: "학원 정보", href: "/owner/academy", icon: House },
         { label: "내 계정", href: "/account?role=owner", icon: Settings },
       ]
@@ -96,7 +98,7 @@ export function InstructorFrame({
     usePreviewValue("baton:preview:notifications:" + role) ?? "n3,n4"
   ).split(",");
   const unread = ["n1", "n2", "n3", "n4"].some((id) => !read.includes(id));
-  const accountName = owner ? "한길학원" : "이서연";
+  const accountName = owner ? "원장" : "강사";
   return (
     <div className="svc-app svc2-app">
       <aside className="svc-sidebar svc2-sidebar">
@@ -120,7 +122,7 @@ export function InstructorFrame({
         <div className="svc-side-help">
           <CircleHelp size={18} />
           <b>도움이 필요하신가요?</b>
-          <small>제안 응답부터 면접까지 차근차근 안내해 드려요.</small>
+          <small>추천 응답부터 면접까지 차근차근 안내해 드려요.</small>
           <Link href={`/guide?role=${role}`}>
             이용 안내 보기 <ArrowRight size={14} />
           </Link>
@@ -140,13 +142,12 @@ export function InstructorFrame({
             current={current}
             title={owner ? "원장 메뉴" : "강사 메뉴"}
           />
-          <div className="svc-crumb">
+          <div
+            className={screenTitle ? "svc-crumb interview-crumb" : "svc-crumb"}
+          >
             <span>{owner ? "원장 서비스" : "강사 서비스"}</span>
             <span>/</span>
-            <b>
-              {accountName}
-              {owner ? "" : "님"}
-            </b>
+            <b>{screenTitle ?? accountName + (owner ? "" : "님")}</b>
           </div>
           <div>
             <Link

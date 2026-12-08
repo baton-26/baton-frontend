@@ -2,6 +2,7 @@
 import {
   reviewRecruitment,
   saveRecruitment,
+  previewRecruitmentChange,
 } from "@/app/owner/_lib/recruitment-actions";
 import {
   effectiveState,
@@ -15,6 +16,8 @@ import { announceAcademyChange } from "./owner/academy-context";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePreviewValue, writePreviewValue } from "./preview-storage";
+import { ChangeDialog } from "./member/condition-change";
+import type { ChangeReview } from "./member/condition-revision";
 import { WorkRegionPicker } from "./work-region-picker";
 import { useOwnerAcademy } from "./owner/academy-context";
 import { mainAcademyId, statusLabel } from "./owner/academy-types";
@@ -60,11 +63,13 @@ export function JobConditionForm({
   jobId = "job-101",
   record,
   initialErrors,
+  initialChange,
 }: {
   state?: string;
   jobId?: string;
   record?: OwnerRecruitment;
   initialErrors?: Record<string, string>;
+  initialChange?: ChangeReview | null;
 }) {
   const router = useRouter();
   const { academy, academies, jobs, now } = useOwnerAcademy();
@@ -106,7 +111,14 @@ export function JobConditionForm({
   const submitting = useRef(false);
   const registrationKey = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [edited, setJob] = useState<JobConditions | null>(null);
+  const [changeReview, setChangeReview] = useState<ChangeReview | null>(
+    initialChange ?? null,
+  );
+  const [edited, setJob] = useState<JobConditions | null>(() =>
+    state === "change" && record
+      ? { ...record.job, payMin: "240", payMax: "260" }
+      : null,
+  );
   const initial: JobConditions = record?.job ?? {
     ...SAMPLE_DRAFT,
     region: postingRegion,
@@ -202,6 +214,7 @@ export function JobConditionForm({
         };
       }
       registrationKey.current = null;
+      setChangeReview(null);
       setErrors({});
       setMessage("임시 저장한 조건을 불러왔어요.");
     } catch {
@@ -241,7 +254,12 @@ export function JobConditionForm({
         return;
       }
       setErrors({});
-      setReview(true);
+      const impact =
+        editing && baseVersion !== -1
+          ? await previewRecruitmentChange(jobId, job)
+          : null;
+      if (impact) setChangeReview(impact);
+      else setReview(true);
     } catch {
       showErrors({
         form: "검토하지 못했어요. 입력한 내용으로 다시 시도해 주세요.",
@@ -275,6 +293,7 @@ export function JobConditionForm({
       }
       registrationKey.current ??= newPostingRequestKey();
       const saved = await saveRecruitment({
+        confirmation: changeReview?.token,
         contextId: academy.id,
         academyId: school.id,
         id: editing ? jobId : activeDraft?.id,
@@ -285,6 +304,12 @@ export function JobConditionForm({
         draft: draftOnly,
       });
       if (!saved.ok) {
+        if (saved.review) {
+          setReview(false);
+          setChangeReview(saved.review);
+          return;
+        }
+        setChangeReview(null);
         showErrors(saved.errors);
         router.refresh();
         return;
@@ -310,6 +335,7 @@ export function JobConditionForm({
       }
       announceAcademyChange();
     } catch {
+      setChangeReview(null);
       showErrors({
         form: "조건을 저장하지 못했어요. 입력한 내용으로 다시 시도해 주세요.",
       });
@@ -766,6 +792,15 @@ export function JobConditionForm({
           </div>
         </ConditionPreview>
       </div>
+      <ChangeDialog
+        review={changeReview}
+        role="owner"
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setChangeReview(null);
+        }}
+        onConfirm={() => save(false)}
+      />
       <ConditionDialog
         open={review}
         onClose={() => {

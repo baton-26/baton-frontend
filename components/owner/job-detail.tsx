@@ -1,3 +1,5 @@
+import { RecommendationRows } from "../member/recommendation-list";
+import { isPast, type Recommendation } from "../member/recommendations";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -20,9 +22,11 @@ import { ActionButton, ServiceLink, Status } from "./layout";
 export function JobDetail({
   record,
   preview,
+  recommendations,
 }: {
   record: OwnerRecruitment;
   preview?: string;
+  recommendations: Recommendation[];
 }) {
   const { academy, now } = useOwnerAcademy();
   const router = useRouter();
@@ -47,8 +51,9 @@ export function JobDetail({
     (preview === "paused" || preview === "closed" || preview === "draft")
       ? preview
       : actual;
-  const draft = state === "draft",
-    held = draft ? 0 : record.ongoing;
+  const draft = state === "draft";
+  const active = draft ? [] : recommendations.filter((item) => !isPast(item));
+  const held = active.length;
   const edit =
     draft && record.state !== "draft" ? "/owner/jobs/new" : editJobUrl(id);
   const code = publicNumber(id);
@@ -174,7 +179,8 @@ export function JobDetail({
           <section className="svc-panel">
             <h2>추천 현황</h2>
             <p>진행 중인 추천 {held}건</p>
-            {held > 0 && (
+            {held > 0 && <RecommendationRows items={active} />}
+            {!draft && (
               <ActionButton href={"/owner/jobs/" + id + "/candidates"}>
                 추천 강사 보기
               </ActionButton>
@@ -213,7 +219,7 @@ export function JobDetail({
           <section className="svc-panel">
             <h2>진행 중인 추천</h2>
             <p>{held} / 5명</p>
-            {held > 0 && (
+            {!draft && (
               <ActionButton href={"/owner/jobs/" + id + "/candidates"}>
                 추천 강사 보기
               </ActionButton>
