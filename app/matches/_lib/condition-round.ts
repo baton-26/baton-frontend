@@ -11,6 +11,7 @@ import type {
   MatchStatus,
 } from "@/components/member/recommendations";
 import type { MatchFixture } from "./fixtures";
+import { interviewEnded, type StoredInterview } from "./interview-change";
 
 /** 조건이 확정된 회차에서 공개할 익명 값이다. 이후 편집으로 과거 응답의 조건을 바꾸지 않는다. */
 export type RoundConditions = {
@@ -24,6 +25,7 @@ export type RoundConditions = {
 
 /** 공급된 회차와 현재 양쪽 응답은 서버 안에만 저장한다. */
 export type MatchRound = {
+  interview?: StoredInterview;
   revision: number;
   intents: Partial<Record<MatchRole, InterviewIntent>>;
   number?: number;
@@ -53,7 +55,8 @@ export function roundStatus(
   role: MatchRole,
   now: number,
 ): MatchStatus {
-  if (state.change?.ended) return "unmatched";
+  if (state.change?.ended || interviewEnded(state.interview, now))
+    return "unmatched";
   if (state.intents.owner === "want" && state.intents.instructor === "want")
     return "matched";
   if (now >= Date.parse(state.deadline ?? match.deadline)) return "unmatched";

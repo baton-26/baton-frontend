@@ -8,6 +8,7 @@ import {
   type MatchRound,
 } from "./condition-round";
 import { conditionPair } from "./condition-comparison";
+import { interviewEnded } from "./interview-change";
 import type {
   InterviewIntent,
   MatchRole,
@@ -103,6 +104,7 @@ export async function matchDetail(
       ...item,
       round: roundId(match, round),
       change,
+      interviewEnded: interviewEnded(round.interview),
       conditions: [],
       comparison: [],
       notes: [],

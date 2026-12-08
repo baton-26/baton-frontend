@@ -23,11 +23,14 @@ export async function proxy(request: NextRequest) {
       const number = /^teacher-(\d{6})$/.exec(candidate ?? "")?.[1];
       const match = number && findParticipantMatch(number, session);
       allowed = !!match && session.role === "owner" && match.jobId === step;
+    } else if (step === "interview-status") {
+      // 갱신 조회는 당사자 확인 후 핸들러에서 면접 단계와 현재 공개 권한만 읽는다.
+      allowed = !!findParticipantMatch(id, session);
     } else if (step) {
       const match = await matchDetail(id, session);
       allowed =
         (step === "schedule" || step === "disclosure") &&
-        match?.status === "matched";
+        (match?.status === "matched" || match?.interviewEnded === true);
     } else {
       allowed = !!findParticipantMatch(id, session);
     }

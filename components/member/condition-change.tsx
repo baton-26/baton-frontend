@@ -13,7 +13,7 @@ import {
 import "./condition-change.css";
 
 /** 변경 항목마다 두 열을 유지해 좁은 화면에서도 같은 위치의 값을 비교할 수 있게 한다. */
-function ChangesTable({ rows }: { rows: ConditionDelta[] }) {
+export function ChangesTable({ rows }: { rows: ConditionDelta[] }) {
   return (
     <table className="change-table">
       <caption className="sr-only">조건 변경 전후 비교</caption>
@@ -41,7 +41,7 @@ function ChangesTable({ rows }: { rows: ConditionDelta[] }) {
 }
 
 /** 서버가 확정한 절대 기한을 시각과 텍스트로 제공한다. */
-function Deadline({ due, label }: { due: string; label: string }) {
+export function Deadline({ due, label }: { due: string; label: string }) {
   return (
     <p className="change-deadline">
       <Clock3 size={16} aria-hidden="true" /> <span>{label}</span>
@@ -89,9 +89,22 @@ export function ChangeDialog({
               종료돼요.
             </p>
           )}
-          {review.ask === 0 && review.end === 0 && (
-            <p>현재 변경할 추천이 없어요.</p>
+          {review.interviewAsk > 0 && (
+            <p>
+              진행 중인 면접 <strong>{review.interviewAsk}건</strong>은 변경된
+              조건을 확인할 때까지 기존 일정을 보관해요.
+            </p>
           )}
+          {review.interviewNotice > 0 && (
+            <p>
+              진행 중인 면접 <strong>{review.interviewNotice}건</strong>은 변경
+              내용을 알리고 일정을 유지해요.
+            </p>
+          )}
+          {review.ask === 0 &&
+            review.end === 0 &&
+            !review.interviewAsk &&
+            !review.interviewNotice && <p>현재 변경할 추천이 없어요.</p>}
           {review.deadlines.map((due) => (
             <Deadline
               key={due}

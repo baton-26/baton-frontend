@@ -1,12 +1,15 @@
 import "server-only";
-import { join } from "node:path";
-import { boardPreviewRoot } from "@/app/jobs/_lib/preview-store";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
+import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
+import { findParticipantMatch } from "./match-store";
+import { legacyRound, type MatchRound } from "./condition-round";
 import {
-  latestRevision,
-  updateRevision,
-} from "@/app/owner/_lib/revision-store";
-import { findParticipantMatch, matchDetail } from "./match-store";
+  hasDisclosure,
+  interviewOnHold,
+  legacyInterview,
+  resolveInterviewChange,
+  type StoredInterview,
+} from "./interview-change";
 import type { MatchRole } from "@/components/member/recommendations";
 import type {
   DisclosureView,
@@ -15,47 +18,77 @@ import type {
   Slot,
 } from "@/components/member/interview-types";
 
-/** 기존 일정·동의 화면의 권한 근거는 같은 회차에 대한 양측 희망과 서버의 공유 기록이다. */
-type Interview = InterviewSchedule & {
-  consents: Partial<Record<MatchRole, boolean>>;
-};
-const initial: Interview = {
-  revision: 0,
-  stage: "accepted",
-  slots: [],
-  consents: {},
-};
+/** 추천 단계에서 이미 종료된 회차는 면접 자료를 열 수 없다. 면접 중 종료된 기록은 양측에 남긴다. */
+function hasInterview(round: MatchRound) {
+  return (
+    !round.change?.ended &&
+    round.intents.owner === "want" &&
+    round.intents.instructor === "want"
+  );
+}
 /** 번호와 역할을 새로 검증하고 매칭 성사가 확정된 경우에만 다음 화면의 자료를 읽는다. */
 export async function interviewAccess(number: string) {
   const session = await currentBoardSession();
   const fixture = findParticipantMatch(number, session);
-  const detail = await matchDetail(number, session);
-  if (!fixture || session.role === "guest" || detail?.status !== "matched")
-    return null;
-  const directory = join(boardPreviewRoot, "interviews", fixture.round);
-  const state = await latestRevision(directory, initial);
-  const revised = detail.change ? detail.comparison : [];
+  if (!fixture || session.role === "guest") return null;
+  const catalog = await readCatalog();
+  const round = catalog.rounds?.[number] ?? (await legacyRound(fixture));
+  if (!hasInterview(round)) return null;
+  const state = round.interview ?? (await legacyInterview(fixture));
+  const revised = round.conditions?.comparison ?? [];
   const match = {
     id: number,
     path: "/matches/" + number,
-    subject: detail.subject,
-    academy: detail.area,
+    posting: fixture.posting,
+    subject: round.conditions?.subject ?? fixture.subject,
+    academy: round.conditions?.area ?? fixture.area,
     hours:
       revised.find((row) => row.label === "요일·시간")?.job ?? fixture.hours,
     pay: revised.find((row) => row.label === "급여")?.job ?? fixture.pay,
-    flag: detail.fit,
+    flag: round.conditions?.fit ?? fixture.fit,
   };
   return {
-    directory,
+    round,
     state,
     match,
     role: session.role,
     validUntil: session.validUntil,
   };
 }
+/** 조건 저장과 일정·동의·결정을 같은 원자적 갱신 안에서 최신 권한으로 적용한다. */
+async function updateInterview(
+  number: string,
+  role: MatchRole,
+  update: (state: StoredInterview) => StoredInterview | null,
+) {
+  const access = await interviewAccess(number);
+  if (!access || access.role !== role) return false;
+  let applied = false;
+  await saveCatalog((catalog) => {
+    applied = false;
+    const round = catalog.rounds?.[number] ?? access.round;
+    if (!hasInterview(round)) return catalog;
+    const state = round.interview ?? access.state;
+    const next = update(state);
+    if (!next) return catalog;
+    applied = true;
+    if (next === state) return catalog;
+    return {
+      ...catalog,
+      rounds: {
+        ...catalog.rounds,
+        [number]: {
+          ...round,
+          interview: { ...next, revision: state.revision + 1 },
+        },
+      },
+    };
+  });
+  return applied;
+}
 /** 렌더링 시 일정에 필요 없는 상대 동의는 전송하지 않는다. */
 export function publicSchedule(
-  state: Interview,
+  state: StoredInterview,
   role: MatchRole,
 ): InterviewSchedule {
   const { revision, stage, slots, selection } = state;
@@ -87,13 +120,14 @@ export async function changeInterview(
   revision: number,
   change: ScheduleChange,
 ) {
-  const access = await interviewAccess(number);
-  if (!access || access.role !== role || !change) return false;
-  let saved = false;
-  await updateRevision<Interview>(access.directory, initial, (state) => {
-    saved = false;
-    if (state.revision !== revision || state.stage === "confirmed")
-      return state;
+  if (!change) return false;
+  return updateInterview(number, role, (state) => {
+    if (
+      state.revision !== revision ||
+      state.stage === "confirmed" ||
+      interviewOnHold(state)
+    )
+      return null;
     if (
       role === "owner" &&
       change.stage === "offered" &&
@@ -102,7 +136,6 @@ export async function changeInterview(
       change.slots.some((s) => s.enabled) &&
       new Set(change.slots.map((s) => s.id)).size === change.slots.length
     ) {
-      saved = true;
       return {
         ...state,
         stage: "offered",
@@ -120,11 +153,9 @@ export async function changeInterview(
         change.stage === "selected" &&
         state.slots.some((s) => s.enabled && s.id === change.selection)
       ) {
-        saved = true;
         return { ...state, stage: "selected", selection: change.selection };
       }
       if (change.stage === "requested") {
-        saved = true;
         return { ...state, stage: "requested", selection: undefined };
       }
     }
@@ -133,23 +164,21 @@ export async function changeInterview(
       state.stage === "selected" &&
       change.stage === "confirmed"
     ) {
-      saved = true;
       return { ...state, stage: "confirmed" };
     }
-    return state;
+    return null;
   });
-  return saved;
 }
 /** 일정 확정·양측 동의를 모두 확인한 순간에만 상대의 예시 연락처를 구성한다. */
 export function disclosureView(
-  state: Interview,
+  state: StoredInterview,
   role: MatchRole,
 ): DisclosureView {
   const slot =
-    state.stage === "confirmed"
+    state.stage === "confirmed" && !interviewOnHold(state)
       ? (state.slots.find((s) => s.id === state.selection) ?? null)
       : null;
-  const allowed = !!slot && state.consents.owner && state.consents.instructor;
+  const allowed = hasDisclosure(state);
   return {
     slot,
     revision: state.revision,
@@ -172,21 +201,47 @@ export async function changeConsent(
   revision: number,
   consent: boolean,
 ) {
-  const access = await interviewAccess(number);
-  if (!access || access.role !== role || typeof consent !== "boolean")
-    return false;
-  const saved = await updateRevision<Interview>(
-    access.directory,
-    initial,
-    (state) => {
-      if (
-        state.stage !== "confirmed" ||
-        (consent && state.revision !== revision) ||
-        state.consents[role] === consent
-      )
-        return state;
-      return { ...state, consents: { ...state.consents, [role]: consent } };
-    },
+  if (typeof consent !== "boolean") return false;
+  return updateInterview(number, role, (state) => {
+    const last = state.lastConsentChange;
+    const otherConsentOnly =
+      last &&
+      last.role !== role &&
+      last.through === state.revision &&
+      revision >= last.from &&
+      revision < state.revision;
+    if (
+      state.stage !== "confirmed" ||
+      (consent &&
+        ((state.revision !== revision && !otherConsentOnly) ||
+          interviewOnHold(state)))
+    )
+      return null;
+    if (state.consents[role] === consent) return state;
+    return {
+      ...state,
+      consents: { ...state.consents, [role]: consent },
+      lastConsentChange: {
+        role,
+        from:
+          last?.role === role && last.through === state.revision
+            ? last.from
+            : state.revision,
+        through: state.revision + 1,
+      },
+    };
+  });
+}
+
+/** 변경을 받은 당사자의 명시적 선택만 해당 기한과 버전에서 한 번 반영한다. */
+export function decideInterview(
+  number: string,
+  role: MatchRole,
+  revision: number,
+  keep: boolean,
+) {
+  if (typeof keep !== "boolean") return Promise.resolve(false);
+  return updateInterview(number, role, (state) =>
+    resolveInterviewChange(state, role, revision, keep),
   );
-  return saved.stage === "confirmed" && saved.consents[role] === consent;
 }
