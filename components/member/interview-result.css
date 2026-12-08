@@ -1,0 +1,200 @@
+.ir-page {
+  max-width: 800px;
+  min-width: 0;
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+.ir-slots {
+  display: grid;
+  gap: 12px;
+}
+.ir-slots label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  min-height: 60px;
+  min-width: 0;
+  border: 1px solid var(--baton-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ir-slots input,
+.ir-slots svg {
+  flex: none;
+  accent-color: var(--baton-blue);
+}
+.ir-slots label:focus-within {
+  outline: 2px solid var(--baton-blue);
+}
+.ir-reschedule .svc-panel {
+  min-width: 0;
+  padding: clamp(18px, 4vw, 24px);
+}
+.ir-reschedule .svc-panel h2 {
+  font-size: 18px;
+}
+.ir-reschedule .svc-panel p {
+  margin-top: 6px;
+}
+.ir-page .ir-panel {
+  display: grid;
+  min-width: 0;
+  gap: 22px;
+  justify-items: start;
+  padding: clamp(18px, 4vw, 24px);
+  border-radius: 16px;
+}
+.ir-header,
+.ir-facts,
+.ir-panel fieldset {
+  width: 100%;
+  min-width: 0;
+}
+.ir-header,
+.ir-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ir-header {
+  justify-content: space-between;
+}
+.ir-page .ir-panel h2 {
+  font-size: 18px;
+}
+.ir-facts {
+  margin: 0;
+}
+.ir-facts > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.42fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--baton-border);
+}
+.ir-facts dt,
+.ir-hint {
+  color: var(--baton-muted);
+}
+.ir-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ir-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ir-panel legend {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 0 10px;
+}
+.ir-attendance {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+  max-width: 570px;
+}
+.ir-choice {
+  position: relative;
+  min-width: 0;
+}
+.ir-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.ir-choice > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ir-attendance .ir-choice > span {
+  border-color: #cbd5e1;
+  border-radius: 10px;
+  min-height: 55px;
+  font-weight: 650;
+}
+.ir-choice small {
+  color: var(--baton-muted);
+  font-weight: 400;
+}
+.ir-choice input:checked + span {
+  border-color: var(--baton-blue);
+  color: var(--baton-blue);
+  background: #eef2ff;
+}
+.ir-choice input:focus-visible + span {
+  outline: 3px solid var(--baton-blue);
+  outline-offset: 2px;
+}
+.ir-choice input:disabled + span {
+  cursor: default;
+}
+.ir-segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 500px;
+  padding: 4px;
+  border: 1px solid var(--baton-border);
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+.ir-segments input:checked + span {
+  background: white;
+  border-color: #c9d3ff;
+  font-weight: 700;
+}
+.ir-page .ir-close {
+  color: var(--baton-danger);
+}
+.ir-page .ir-notice {
+  gap: 14px;
+}
+.ir-page .ir-notice .rec-icon {
+  margin-bottom: 5px;
+}
+.ir-page p {
+  margin: 0;
+}
+.ir-page .svc-page-heading p {
+  margin-top: 8px;
+}
+.ir-page .svc-btn {
+  min-height: 46px;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .ir-page {
+    gap: 24px;
+  }
+  .ir-attendance {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .ir-segments:has(input[name="reason"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.65fr);
+  }
+  .ir-choice > span {
+    padding-inline: 3px;
+  }
+}

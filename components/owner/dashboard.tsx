@@ -1,7 +1,12 @@
 import { useOwnerAcademy } from "./academy-context";
 import { statusLabel } from "./academy-types";
 import { RecommendationRows, PrivacyNote } from "../member/recommendation-list";
-import { isPast, type Recommendation } from "../member/recommendations";
+import {
+  isOngoingRecommendation,
+  isPast,
+  type Recommendation,
+} from "../member/recommendations";
+import { InterviewResultRequests } from "./interview-result-requests";
 import { weeklySummary } from "../weekly-hours";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import {
@@ -21,8 +26,7 @@ export function HomeScreen({
 }) {
   const { academy } = useOwnerAcademy();
   const { records, now } = useManagedJobs();
-  const active = recommendations.filter((row) => !isPast(row));
-  const result = records.find((row) => row.result);
+  const active = recommendations.filter(isOngoingRecommendation);
   const approved = academy.status === "approved";
   const openJobCount = records.filter(
     (record) => effectiveState(record, now) === "open",
@@ -56,18 +60,7 @@ export function HomeScreen({
           인증 정보 보기 <ArrowRight size={15} />
         </ServiceLink>
       </div>
-      {result?.result && (
-        <section className="svc-panel rec-result">
-          <div>
-            <h2>결과 기록 필요</h2>
-            <strong>{result.result.teacher}</strong>
-            <p>{result.job.subjects.join(" · ")} · 아직 결정 전</p>
-          </div>
-          <ServiceLink href={"/owner/jobs/" + result.id}>
-            구인 상세 <ArrowRight size={15} />
-          </ServiceLink>
-        </section>
-      )}
+      <InterviewResultRequests items={recommendations} />
       <section className="svc-stats">
         <article>
           <span>모집 중인 구인</span>
@@ -86,7 +79,11 @@ export function HomeScreen({
         <article>
           <span>매칭 성사</span>
           <b>
-            {active.filter((row) => row.status === "matched").length}
+            {
+              recommendations.filter(
+                (row) => row.status === "matched" && !isPast(row),
+              ).length
+            }
             <small>건</small>
           </b>
         </article>

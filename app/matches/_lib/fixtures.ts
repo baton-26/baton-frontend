@@ -1,4 +1,5 @@
 import "server-only";
+import type { StoredInterview } from "./interview-change";
 import type {
   Comparison,
   InterviewIntent,
@@ -33,11 +34,18 @@ export type MatchFixture = {
   scheduleNote: string;
   extraNote: string;
   initial?: Partial<Record<MatchRole, InterviewIntent>>;
+  initialInterview?: StoredInterview;
 };
 const mainHours = "월 16:00–20:00 · 수 14:00–18:00 · 금 16:00–20:00";
 const dutyNames = ["교재 연구", "학생 상담"];
 const mainDuties = dutyNames.join(" · ");
 const mainPay = "월 220–250만 원";
+const previousSlot = {
+  id: "slot-1",
+  date: "2026-12-05",
+  time: "15:00",
+  enabled: true,
+};
 /** 이 표는 추천 엔진의 예시 응답이다. 값·필수 여부와 함께 서버가 지정한 차이 표시를 유지한다. */
 function comparison(
   minimum: number,
@@ -189,5 +197,30 @@ export const matchFixtures: MatchFixture[] = [
     number: "470185",
     round: "round-previous",
     deadline: "2026-11-25T15:00:00+09:00",
+  },
+  {
+    ...base,
+    number: "482510",
+    round: "round-1048-result",
+    instructor: "instructor-history",
+    deadline: "2026-12-03T15:00:00+09:00",
+    initial: { owner: "want", instructor: "want" },
+    initialInterview: {
+      revision: 0,
+      stage: "confirmed",
+      slots: [previousSlot],
+      selection: previousSlot.id,
+      consents: {},
+      resultRequested: true,
+      results: [
+        {
+          scheduleVersion: 1,
+          slot: previousSlot,
+          decision: { held: true, hiring: "undecided" },
+          reportedAt: "2026-12-05T16:00:00+09:00",
+          reportedBy: "owner-main",
+        },
+      ],
+    },
   },
 ];

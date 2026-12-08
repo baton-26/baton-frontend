@@ -1,6 +1,8 @@
 import type { MatchRole } from "./recommendations";
 import type { ConditionDelta } from "./condition-revision";
 
+export const INTERVIEW_MINUTES = 45;
+
 /** 서버가 현재 참여자에게 허용한 면접 조건 변경 안내다. */
 export type InterviewChangeView = {
   status: "decide" | "wait" | "ended" | "notice" | "continued";
@@ -39,6 +41,7 @@ export type ScheduleProps = {
   role: MatchRole;
   match: InterviewSummary;
   progress: InterviewSchedule;
+  rescheduling?: boolean;
   change?: InterviewChangeView;
 };
 /** 양측 동의와 일정 확정 뒤 해당 역할에게 공개 가능한 상대방 정보다. */

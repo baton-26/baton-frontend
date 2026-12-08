@@ -75,7 +75,9 @@ export function RecommendationRows({ items }: { items: Recommendation[] }) {
               </small>
               <strong>{anonymousTitle(item)}</strong>
               <div className="rec-badges">
-                {!isPast(item) && <FitBadge fit={item.fit} />}
+                {!isPast(item) && !item.resultStatus && (
+                  <FitBadge fit={item.fit} />
+                )}
                 <ResponseBadge status={item.status} />
               </div>
               {item.differences.map((row) => (
@@ -83,11 +85,15 @@ export function RecommendationRows({ items }: { items: Recommendation[] }) {
               ))}
             </div>
             <div className="rec-row-end">
-              {!isPast(item) && (
-                <>
-                  <span>응답 기한</span>{" "}
-                  <b>{formatMatchDeadline(item.deadline)}</b>
-                </>
+              {item.resultStatus ? (
+                <b>면접 결과 확인</b>
+              ) : (
+                !isPast(item) && (
+                  <>
+                    <span>응답 기한</span>{" "}
+                    <b>{formatMatchDeadline(item.deadline)}</b>
+                  </>
+                )
               )}
               <ChevronRight size={16} aria-hidden="true" />
             </div>

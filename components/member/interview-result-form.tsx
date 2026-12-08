@@ -1,0 +1,223 @@
+"use client";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { saveInterviewResult } from "@/app/matches/_lib/interview-actions";
+import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
+import { slotLabels } from "./match-preview";
+import { Pill } from "./ui";
+import {
+  absenceLabels,
+  hiringLabels,
+  type AbsenceReason,
+  type HiringOutcome,
+  type ResultDecision,
+} from "./interview-result-types";
+import type { Slot } from "./interview-types";
+
+/** 전체 레이블을 누르거나 방향키로 선택할 수 있는 단일 선택 항목이다. */
+function Choice({
+  name,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className="ir-choice">
+      <input type="radio" name={name} checked={checked} onChange={onChange} />
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+    </label>
+  );
+}
+
+/** 확정된 면접의 진행 여부를 선택하고, 그 선택에 필요한 값만 원장의 명시적인 제출로 저장한다. */
+export function InterviewResultForm({
+  number,
+  posting,
+  slot,
+  revision,
+  undecided,
+  requested,
+}: {
+  number: string;
+  posting: string;
+  slot: Slot;
+  revision: number;
+  undecided: boolean;
+  requested: boolean;
+}) {
+  const [held, setHeld] = useState<boolean | null>(undecided ? true : null);
+  const [hiring, setHiring] = useState<HiringOutcome | null>(
+    undecided ? "undecided" : null,
+  );
+  const [reason, setReason] = useState<AbsenceReason | null>(null);
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const saving = useRef(false);
+  const router = useRouter();
+  const when = slotLabels(slot);
+  /** 다른 진행 여부로 전환하면 화면에서 사라지는 선택값도 함께 비운다. */
+  function chooseHeld(next: boolean) {
+    setHeld(next);
+    setHiring(null);
+    setReason(null);
+    setError("");
+  }
+  /** 응답 전 연속 클릭을 막고 실패하면 입력을 유지해 같은 화면에서 다시 시도한다. */
+  function save(decision: ResultDecision) {
+    if (saving.current) return;
+    saving.current = true;
+    setError("");
+    startTransition(async () => {
+      try {
+        if (!(await saveInterviewResult(number, revision, decision))) {
+          setError("면접 기록이 변경됐어요. 최신 내용을 확인해 주세요.");
+          return;
+        }
+        announceBoardSessionChange("baton:match-response-change");
+        if (!decision.held && decision.next === "reschedule")
+          router.replace("/matches/" + number + "/schedule");
+      } catch {
+        setError("결과를 저장하지 못했어요. 다시 시도해 주세요.");
+      } finally {
+        saving.current = false;
+      }
+    });
+  }
+  return (
+    <section
+      className="svc-panel ir-panel"
+      aria-labelledby="ir-info"
+      aria-busy={pending}
+    >
+      <div className="ir-header">
+        <h2 id="ir-info">면접 정보</h2>
+        <Pill tone={requested ? "amber" : "gray"}>
+          {requested ? "결과 기록 필요" : "기록 가능"}
+        </Pill>
+      </div>
+      <dl className="ir-facts">
+        <div>
+          <dt>매칭</dt>
+          <dd>TC-{number}</dd>
+        </div>
+        <div>
+          <dt>공고</dt>
+          <dd>{posting}</dd>
+        </div>
+        <div>
+          <dt>면접 일시</dt>
+          <dd>
+            {when.date} {when.time}
+          </dd>
+        </div>
+      </dl>
+      <fieldset disabled={pending || undecided}>
+        <legend>면접 진행 여부</legend>
+        <div className="ir-attendance">
+          <Choice
+            name="attendance"
+            label="진행함"
+            hint="전화·화상 면접도 포함돼요"
+            checked={held === true}
+            onChange={() => chooseHeld(true)}
+          />
+          <Choice
+            name="attendance"
+            label="진행하지 않음"
+            checked={held === false}
+            onChange={() => chooseHeld(false)}
+          />
+        </div>
+      </fieldset>
+      {held === true && (
+        <>
+          <fieldset disabled={pending}>
+            <legend>채용 결과</legend>
+            <div className="ir-segments">
+              {(Object.keys(hiringLabels) as HiringOutcome[]).map((value) => (
+                <Choice
+                  key={value}
+                  name="hiring"
+                  label={hiringLabels[value]}
+                  checked={hiring === value}
+                  onChange={() => setHiring(value)}
+                />
+              ))}
+            </div>
+          </fieldset>
+          {undecided && (
+            <p className="ir-hint" role="status">
+              아직 결정 전으로 기록했어요. 결정되면 최종 결과를 저장해 주세요.
+            </p>
+          )}
+          <button
+            type="button"
+            className="svc-btn primary"
+            disabled={
+              pending || !hiring || (undecided && hiring === "undecided")
+            }
+            onClick={() => hiring && save({ held: true, hiring })}
+          >
+            결과 저장
+          </button>
+        </>
+      )}
+      {held === false && (
+        <>
+          <fieldset disabled={pending}>
+            <legend>미진행 사유</legend>
+            <div className="ir-segments">
+              {(Object.keys(absenceLabels) as AbsenceReason[]).map((value) => (
+                <Choice
+                  key={value}
+                  name="reason"
+                  label={absenceLabels[value]}
+                  checked={reason === value}
+                  onChange={() => setReason(value)}
+                />
+              ))}
+            </div>
+          </fieldset>
+          {reason && (
+            <fieldset disabled={pending} className="ir-next">
+              <legend>다음 단계</legend>
+              <div className="ir-actions">
+                <button
+                  type="button"
+                  className="svc-btn primary"
+                  onClick={() =>
+                    save({ held: false, reason, next: "reschedule" })
+                  }
+                >
+                  면접 일정 다시 잡기
+                </button>
+                <button
+                  type="button"
+                  className="svc-btn outline ir-close"
+                  onClick={() => save({ held: false, reason, next: "close" })}
+                >
+                  매칭 종료
+                </button>
+              </div>
+            </fieldset>
+          )}
+        </>
+      )}
+      {error && (
+        <p className="cf-error-summary" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
