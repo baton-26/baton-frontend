@@ -9,6 +9,11 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
   const requested = (await searchParams).returnTo;
   const returnTo =
+    (typeof requested === "string" &&
+      (/^\/account(?:\?state=(?:alerts|security|safety))?$/.test(requested) ||
+        /^\/notifications(?:\?tab=(?:unread|recommendation|interview|account))?$/.test(
+          requested,
+        ))) ||
     requested === "/proposals?role=owner" ||
     requested === "/proposals?role=instructor"
       ? requested

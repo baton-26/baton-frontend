@@ -1,6 +1,10 @@
 import "server-only";
 import { readSession } from "@/app/jobs/_lib/preview-store";
-import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
+import {
+  readCatalog,
+  saveCatalog,
+  type RecruitmentCatalog,
+} from "@/app/jobs/_lib/recruitment-store";
 import {
   legacyRound,
   roundId,
@@ -65,8 +69,16 @@ async function summary(
     fit: updated?.fit ?? match.fit,
     status,
     ...(result ? { resultStatus: result } : {}),
+    ...(role === "instructor" &&
+    interview?.stage === "offered" &&
+    !interviewOnHold(interview)
+      ? { selectSchedule: true }
+      : {}),
     ...(role === "owner" && result === "undecided" && interview?.resultRequested
-      ? { resultRequested: true }
+      ? {
+          resultRequested: true,
+          resultRequestedAt: interview.resultRequestedAt,
+        }
       : {}),
     differences:
       status === "unmatched"
@@ -80,13 +92,14 @@ async function summary(
 export async function recommendations(
   session: Session,
   jobId?: string,
+  snapshot?: RecruitmentCatalog,
 ): Promise<Recommendation[]> {
   if (session.role === "guest") return [];
   const role = session.role;
   const matches = matchFixtures.filter(
     (match) => party(match, session) && (!jobId || match.jobId === jobId),
   );
-  const catalog = await readCatalog();
+  const catalog = snapshot ?? (await readCatalog());
   const now = Date.now();
   return Promise.all(
     matches.map(async (match) => {
@@ -200,6 +213,7 @@ export async function submitIntent(
       ...current,
       revision: current.revision + 1,
       intents: { ...current.intents, [role]: intent },
+      respondedAt: { ...current.respondedAt, [role]: new Date().toISOString() },
     };
     return { ...before, rounds: { ...before.rounds, [number]: next } };
   });

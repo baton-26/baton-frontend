@@ -212,6 +212,7 @@ export const matchFixtures: MatchFixture[] = [
       selection: previousSlot.id,
       consents: {},
       resultRequested: true,
+      resultRequestedAt: "2026-12-08T10:00:00+09:00",
       results: [
         {
           scheduleVersion: 1,

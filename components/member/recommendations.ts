@@ -32,7 +32,9 @@ export type Recommendation = {
   deadline: string;
   status: MatchStatus;
   resultStatus?: ResultStatus;
+  selectSchedule?: boolean;
   resultRequested?: boolean;
+  resultRequestedAt?: string;
   fit: "조건 일치" | "확인 필요 · 급여 근접" | "확인 필요";
   differences: Comparison[];
 };

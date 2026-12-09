@@ -28,6 +28,7 @@ export type MatchRound = {
   interview?: StoredInterview;
   revision: number;
   intents: Partial<Record<MatchRole, InterviewIntent>>;
+  respondedAt?: Partial<Record<MatchRole, string>>;
   number?: number;
   deadline?: string;
   change?: Omit<ConditionNotice, "retained">;

@@ -1,4 +1,5 @@
 import "server-only";
+import { withScheduleDelivery } from "@/app/notifications/_lib/schedule-delivery";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
 import { findParticipantMatch } from "./match-store";
@@ -56,6 +57,7 @@ export async function interviewAccess(number: string) {
     now: Date.now(),
     role: session.role,
     accountId: session.accountId,
+    fixture,
     validUntil: session.validUntil,
   };
 }
@@ -64,6 +66,7 @@ async function updateInterview(
   number: string,
   role: MatchRole,
   update: (state: StoredInterview, account: string) => StoredInterview | null,
+  scheduleAction = false,
 ) {
   const access = await interviewAccess(number);
   if (!access || access.role !== role || !access.accountId) return false;
@@ -78,8 +81,19 @@ async function updateInterview(
     if (!next) return catalog;
     applied = true;
     if (next === state) return catalog;
+    const changedSchedule =
+      scheduleAction || next.scheduleVersion !== state.scheduleVersion;
+    const saved = changedSchedule
+      ? withScheduleDelivery(
+          catalog,
+          access.fixture,
+          role,
+          next.stage,
+          state.revision + 1,
+        )
+      : catalog;
     return {
-      ...catalog,
+      ...saved,
       rounds: {
         ...catalog.rounds,
         [number]: {
@@ -139,53 +153,58 @@ export async function changeInterview(
   change: ScheduleChange,
 ) {
   if (!change) return false;
-  return updateInterview(number, role, (state) => {
-    if (
-      state.revision !== revision ||
-      state.stage === "confirmed" ||
-      interviewOnHold(state)
-    )
-      return null;
-    if (
-      role === "owner" &&
-      change.stage === "offered" &&
-      Array.isArray(change.slots) &&
-      change.slots.every(validSlot) &&
-      change.slots.some((s) => s.enabled) &&
-      new Set(change.slots.map((s) => s.id)).size === change.slots.length
-    ) {
-      return {
-        ...state,
-        stage: "offered",
-        slots: change.slots.map(({ id, date, time, enabled }) => ({
-          id,
-          date,
-          time,
-          enabled,
-        })),
-        selection: undefined,
-      };
-    }
-    if (role === "instructor" && state.stage === "offered") {
+  return updateInterview(
+    number,
+    role,
+    (state) => {
       if (
-        change.stage === "selected" &&
-        state.slots.some((s) => s.enabled && s.id === change.selection)
+        state.revision !== revision ||
+        state.stage === "confirmed" ||
+        interviewOnHold(state)
+      )
+        return null;
+      if (
+        role === "owner" &&
+        change.stage === "offered" &&
+        Array.isArray(change.slots) &&
+        change.slots.every(validSlot) &&
+        change.slots.some((s) => s.enabled) &&
+        new Set(change.slots.map((s) => s.id)).size === change.slots.length
       ) {
-        return { ...state, stage: "selected", selection: change.selection };
+        return {
+          ...state,
+          stage: "offered",
+          slots: change.slots.map(({ id, date, time, enabled }) => ({
+            id,
+            date,
+            time,
+            enabled,
+          })),
+          selection: undefined,
+        };
       }
-      if (change.stage === "requested") {
-        return { ...state, stage: "requested", selection: undefined };
+      if (role === "instructor" && state.stage === "offered") {
+        if (
+          change.stage === "selected" &&
+          state.slots.some((s) => s.enabled && s.id === change.selection)
+        ) {
+          return { ...state, stage: "selected", selection: change.selection };
+        }
+        if (change.stage === "requested") {
+          return { ...state, stage: "requested", selection: undefined };
+        }
       }
-    }
-    if (
-      role === "owner" &&
-      state.stage === "selected" &&
-      change.stage === "confirmed"
-    ) {
-      return { ...state, stage: "confirmed" };
-    }
-    return null;
-  });
+      if (
+        role === "owner" &&
+        state.stage === "selected" &&
+        change.stage === "confirmed"
+      ) {
+        return { ...state, stage: "confirmed" };
+      }
+      return null;
+    },
+    true,
+  );
 }
 /** 일정 확정·양측 동의를 모두 확인한 순간에만 상대의 예시 연락처를 구성한다. */
 export function disclosureView(
