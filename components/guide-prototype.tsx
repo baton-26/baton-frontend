@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PublicHeader } from "./public-header";
+import type { MemberRole } from "./member-home";
 import {
   ArrowRight,
   BadgeCheck,
@@ -29,18 +30,18 @@ const roleSteps = {
       "중등 수학 · 구미 인동동",
     ],
     [
-      "추천된 익명 강사 확인",
-      "이름 대신 경력과 가능 조건을 살펴봐요.",
+      "익명 강사 추천",
+      "바톤이 추천한 익명 강사의 경력과 가능 조건을 살펴봐요.",
       "경력 3년 6개월 · 월수금 가능",
     ],
     [
       "면접 의사 선택",
-      "원장과 강사에게 동시에 추천되며 응답 기한이 같아요.",
+      "양쪽이 같은 기한 안에 면접 희망 또는 거절을 선택해요.",
       "면접 희망 · 거절",
     ],
     [
       "일정 조율",
-      "면접 후보 시간을 제시하고 강사의 선택을 기다려요.",
+      "둘 다 면접을 희망하면 원장이 후보 시간을 제시하고 강사가 선택해요.",
       "12월 10일 · 12일 · 14일",
     ],
     [
@@ -62,12 +63,12 @@ const roleSteps = {
     ],
     [
       "추천 공고 확인",
-      "구인 조건과 조정이 필요한 내용을 확인해요.",
+      "조건이 맞는 공고를 익명으로 추천받고 조정할 부분을 확인해요.",
       "월 220–250만 원 · 세전",
     ],
     [
       "면접 의사 선택",
-      "양쪽이 면접을 희망하면 일정을 조율해요.",
+      "원장과 강사에게 동시에 추천되며 응답 기한이 같아요. 둘 다 희망하면 일정을 조율해요.",
       "면접 희망 · 거절",
     ],
     [
@@ -86,8 +87,10 @@ const roleSteps = {
 /** 역할별 이용 단계와 자주 묻는 질문을 제공한다. */
 export function GuidePrototype({
   initialRole = "owner",
+  memberRole,
 }: {
-  initialRole?: string;
+  initialRole?: MemberRole;
+  memberRole?: MemberRole;
 }) {
   const role = initialRole === "instructor" ? "instructor" : "owner";
   const steps = roleSteps[role];
@@ -95,15 +98,15 @@ export function GuidePrototype({
 
   return (
     <div className="guide-prototype">
-      <PublicHeader role={role} />
+      <PublicHeader role={role} memberRole={memberRole} />
       <main className="svc-public-page guide-page">
         <div className="guide-intro">
           <div>
             <span className="svc-label">바톤 이용 안내</span>
             <h1>조건을 확인하고, 서로 동의한 뒤에 연결돼요</h1>
             <p>
-              추천 확인 → 면접 의사 → 일정 조율 → 양측 확정·공개 동의 → 면접 →
-              결과
+              동시 추천 → 양측 면접 희망 → 일정 조율 → 양측 확정·공개 동의 →
+              면접 → 결과
             </p>
           </div>
           <div
@@ -202,7 +205,7 @@ export function GuidePrototype({
               ],
               [
                 "급여나 일정이 맞지 않으면 어떻게 하나요?",
-                "추천 상세에서 조건 차이와 양쪽의 필수·협의 가능 설정을 확인할 수 있어요.",
+                "추천 상세에서 조건 차이와 양쪽의 필수·협의 가능 설정을 확인해요. 한쪽이 거절하거나 기한이 지나면 양쪽 모두 ‘매칭되지 않았습니다’로 안내받아요.",
               ],
             ].map(([question, answer]) => (
               <details key={question}>
@@ -219,7 +222,9 @@ export function GuidePrototype({
           <div>
             <BadgeCheck size={20} />
             <span>
-              <b>{roleLabel}으로 시작하기</b>
+              <b>
+                {memberRole ? "내 조건 확인하기" : roleLabel + "으로 시작하기"}
+              </b>
               <small>
                 먼저 역할과 조건을 설정하고, 필요한 정보만 공유하세요.
               </small>
@@ -227,9 +232,16 @@ export function GuidePrototype({
           </div>
           <Link
             className="svc-btn primary"
-            href={`/auth?mode=signup&role=${role}`}
+            href={
+              memberRole
+                ? memberRole === "owner"
+                  ? "/owner"
+                  : "/instructor/profile"
+                : `/auth?mode=signup&role=${role}`
+            }
           >
-            가입하고 시작하기 <ArrowRight size={16} />
+            {memberRole ? "내 조건 확인하기" : "가입하고 시작하기"}{" "}
+            <ArrowRight size={16} />
           </Link>
         </section>
       </main>

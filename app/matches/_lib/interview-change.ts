@@ -38,6 +38,7 @@ export type StoredInterview = InterviewSchedule & {
   scheduleVersion?: number;
   results?: ResultEntry[];
   resultRequested?: boolean;
+  resultRequestedAt?: string;
   consents: Partial<Record<MatchRole, boolean>>;
   change?: InterviewChange;
   otherConfirmation?: InterviewConfirmation;

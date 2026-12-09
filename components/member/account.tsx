@@ -3,7 +3,10 @@ import { ConfirmationDialog } from "./confirmation-dialog";
 import { signOutBoardExample } from "@/app/jobs/_lib/actions";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { storePreviewRole } from "../member-preview";
-import { usePreviewValue, writePreviewValue } from "../preview-storage";
+import { useRouter } from "next/navigation";
+import { NotificationSettings } from "./notification-settings";
+import type { AccountSummary, NoticePreferences } from "./notification-types";
+import type { MatchRole } from "./recommendations";
 
 import Image from "next/image";
 import { useState } from "react";
@@ -12,35 +15,42 @@ import { ArrowRight, Check, ChevronRight, LogOut } from "lucide-react";
 import { Action, Heading, Pill } from "./ui";
 
 /** 회원 정보와 보안 및 알림 설정을 관리하는 시안을 표시한다. */
-export function Account({ role }: { role: string }) {
-  const [tab, setTab] = useState("기본 정보");
+export function Account({
+  role,
+  profile,
+  preferences,
+  tab,
+}: {
+  role: MatchRole;
+  profile: AccountSummary;
+  preferences: NoticePreferences;
+  tab: string;
+}) {
+  const router = useRouter();
   const [modal, setModal] = useState("");
   const [saved, setSaved] = useState(false);
-  const owner = role === "owner";
   const [account, setAccount] = useState({
-    name: owner ? "한길학원" : "이서연",
-    email: owner ? "academy@example.com" : "teacher@example.com",
-    phone: owner ? "010-****-0101" : "010-****-1042",
+    name: profile.name,
+    email: profile.email,
+    phone: profile.phone,
   });
-  const [savedEmail, setSavedEmail] = useState(account.email);
   const [feedback, setFeedback] = useState("");
   const [blocked, setBlocked] = useState(true);
-  const [naverLinked, setNaverLinked] = useState(false);
   const [report, setReport] = useState("");
   const [reports, setReports] = useState<string[]>([]);
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
-  const preferenceKey = "baton:preview:notice-preferences:" + role;
-  const initialPreferences = (usePreviewValue(preferenceKey) ?? "1110")
-    .split("")
-    .map((value) => value === "1");
-  const [draftPreferences, setDraftPreferences] = useState<boolean[] | null>(
-    null,
-  );
-  const preferences = draftPreferences ?? initialPreferences;
   /** 새 탭을 열면 이전 탭의 저장 메시지를 닫는다. */
   function changeTab(next: string) {
-    setTab(next);
+    const state =
+      next === "알림 설정"
+        ? "&state=alerts"
+        : next === "로그인·보안"
+          ? "&state=security"
+          : next === "차단·신고"
+            ? "&state=safety"
+            : "";
+    router.replace("/account?role=" + role + state, { scroll: false });
     setSaved(false);
     setFeedback("");
   }
@@ -61,7 +71,6 @@ export function Account({ role }: { role: string }) {
       return;
     }
     if (modal === "차단 해제") setBlocked(false);
-    if (modal === "Naver 연결") setNaverLinked(true);
     if (modal === "신고하기") setReports([...reports, report.trim()]);
     setFeedback(
       modal === "신고하기"
@@ -115,7 +124,6 @@ export function Account({ role }: { role: string }) {
                 onChange={() => setSaved(false)}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  setSavedEmail(account.email);
                   setSaved(true);
                 }}
               >
@@ -190,55 +198,32 @@ export function Account({ role }: { role: string }) {
                 <div className="svc-panel-head">
                   <div>
                     <h2>연결된 로그인 수단</h2>
-                    <p>연결된 소셜 계정 또는 이메일로 로그인할 수 있습니다.</p>
+                    <p>가입할 때 사용한 로그인 수단이에요.</p>
                   </div>
                 </div>
                 <div className="svc2-login-methods">
-                  {[
-                    ["G", "Google", "연결됨"],
-                    ["K", "Kakao", "연결됨"],
-                    ["N", "Naver", naverLinked ? "연결됨" : "연결"],
-                    ["@", "이메일", savedEmail],
-                  ].map(([initial, name, status]) => (
-                    <div key={name}>
-                      <span className="svc2-method-icon">
-                        {name === "Google" ? (
-                          <Image
-                            width={24}
-                            height={24}
-                            src="/brand/google.svg"
-                            alt=""
-                          />
-                        ) : name === "Kakao" ? (
-                          <Image
-                            width={24}
-                            height={24}
-                            src="/brand/kakao.svg"
-                            alt=""
-                          />
-                        ) : name === "Naver" ? (
-                          <Image
-                            width={24}
-                            height={24}
-                            src="/brand/naver.svg"
-                            alt=""
-                          />
-                        ) : (
-                          initial
-                        )}
-                      </span>
-                      <b>{name}</b>
-                      <small>{status}</small>
-                      {status === "연결" && (
-                        <button
-                          type="button"
-                          onClick={() => setModal(`${name} 연결`)}
-                        >
-                          연결하기
-                        </button>
+                  <div>
+                    <span className="svc2-method-icon">
+                      {profile.provider === "이메일" ? (
+                        "@"
+                      ) : (
+                        <Image
+                          width={24}
+                          height={24}
+                          alt=""
+                          src={
+                            profile.provider === "Google"
+                              ? "/brand/google.svg"
+                              : profile.provider === "카카오"
+                                ? "/brand/kakao.svg"
+                                : "/brand/naver.svg"
+                          }
+                        />
                       )}
-                    </div>
-                  ))}
+                    </span>
+                    <b>{profile.provider}</b>
+                    <small>가입 시 사용</small>
+                  </div>
                 </div>
               </div>
             </>
@@ -284,56 +269,7 @@ export function Account({ role }: { role: string }) {
             </>
           )}
           {tab === "알림 설정" && (
-            <div className="svc-panel">
-              <h2>알림 수신 설정</h2>
-              <p className="svc-muted">
-                중요한 제안과 면접 일정은 서비스 안에서 확인할 수 있습니다.
-              </p>
-              {[
-                ["새 제안 도착", "제안 확인 기한을 놓치지 않도록 알려드려요."],
-                ["면접 일정 변경", "후보 선택 및 확정 상태를 안내해요."],
-                [
-                  "계정·인증 안내",
-                  "프로필이나 인증에 확인이 필요할 때 알려드려요.",
-                ],
-                ["이메일 알림", "중요한 업데이트를 이메일로 받아요."],
-              ].map(([label, desc], i) => (
-                <label className="svc2-setting-row" key={label}>
-                  <span>
-                    <b>{label}</b>
-                    <small>{desc}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={preferences[i]}
-                    onChange={(event) => {
-                      setDraftPreferences(
-                        preferences.map((value, index) =>
-                          index === i ? event.target.checked : value,
-                        ),
-                      );
-                      setSaved(false);
-                    }}
-                  />
-                </label>
-              ))}
-              <Action
-                onClick={() => {
-                  writePreviewValue(
-                    preferenceKey,
-                    preferences.map((value) => (value ? "1" : "0")).join(""),
-                  );
-                  setSaved(true);
-                }}
-              >
-                {saved ? "저장 완료" : "설정 저장"}
-              </Action>
-              {saved && (
-                <p className="svc-save-feedback" role="status">
-                  알림 설정을 저장했어요. (화면 시안)
-                </p>
-              )}
-            </div>
+            <NotificationSettings initial={preferences} />
           )}
           {tab === "차단·신고" && (
             <>
@@ -341,7 +277,7 @@ export function Account({ role }: { role: string }) {
                 <div className="svc-panel-head">
                   <div>
                     <h2>차단한 계정</h2>
-                    <p>차단한 상대의 새 제안을 받지 않습니다.</p>
+                    <p>차단한 상대와는 새 추천을 받지 않습니다.</p>
                   </div>
                 </div>
                 {blocked ? (
@@ -448,7 +384,7 @@ export function Account({ role }: { role: string }) {
           ) : (
             <p>
               {modal === "회원 탈퇴"
-                ? "탈퇴 전 진행 중인 면접과 제안을 확인해야 해요. 현재 화면에서는 탈퇴 절차만 확인할 수 있습니다."
+                ? "탈퇴 전 진행 중인 면접과 추천을 확인해야 해요. 현재 화면에서는 탈퇴 절차만 확인할 수 있습니다."
                 : modal === "연락처 재인증"
                   ? "연락처 인증 화면 시안입니다. 실제 인증 문자는 발송되지 않습니다."
                   : modal + "을 진행할까요?"}

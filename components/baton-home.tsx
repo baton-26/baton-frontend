@@ -5,6 +5,7 @@ import {
   MemberOverview,
   memberLinks,
   type MemberRole,
+  type HomeActivity,
 } from "./member-home";
 import Image from "next/image";
 import {
@@ -27,14 +28,15 @@ const steps = [
   },
   {
     number: "02",
-    title: "양쪽에 동시에 추천해요",
-    description: "원장과 강사가 각자 익명 조건을 보고 면접 의사를 선택해요.",
+    title: "양쪽에 함께 추천해요",
+    description:
+      "학원은 강사를, 강사는 공고를 동시에 추천받고 같은 기한 안에 면접 의사를 정해요.",
   },
   {
     number: "03",
     title: "서로 동의하면 연결돼요",
     description:
-      "양쪽 모두 공개에 동의한 뒤에만 이름과 연락처를 확인할 수 있어요.",
+      "둘 다 면접을 희망하면 일정을 조율해요. 공개에 동의한 뒤에 이름과 연락처를 확인해요.",
   },
 ];
 
@@ -52,7 +54,7 @@ function SampleProfile() {
           </span>
           <span>
             <small>학원 구인 · 가상 예시</small>
-            <strong>구미 인동동 학원</strong>
+            <strong>AC-482131 · 구미시 인동동</strong>
           </span>
           <span className="condition-private">
             <LockKeyhole size={13} /> 비공개
@@ -97,7 +99,7 @@ function SampleProfile() {
           </span>
           <span>
             <small>강사 가능 조건 · 가상 예시</small>
-            <strong>중등 수학 · 경력 3년 6개월</strong>
+            <strong>TC-482131 · 중등 수학</strong>
           </span>
           <span className="condition-private">
             <ShieldCheck size={13} /> 익명
@@ -118,7 +120,7 @@ function SampleProfile() {
           </span>
         </div>
         <div className="condition-overlap">
-          <Check size={14} /> 희망 급여가 공고의 급여 범위에 들어요
+          <Check size={14} /> 조건 일치 · 희망 급여가 공고 범위 안에 있어요
         </div>
       </article>
     </div>
@@ -126,7 +128,15 @@ function SampleProfile() {
 }
 
 /** Retain the brand introduction and adapt the next action to the returning member. */
-function Hero({ memberRole }: { memberRole?: MemberRole }) {
+function Hero({
+  memberRole,
+  name,
+  activity,
+}: {
+  memberRole?: MemberRole;
+  name?: string;
+  activity?: HomeActivity;
+}) {
   return (
     <section className="hero" id="top">
       <div className="hero-grid">
@@ -174,7 +184,7 @@ function Hero({ memberRole }: { memberRole?: MemberRole }) {
         </div>
         <div className="hero-visual">
           {memberRole ? (
-            <MemberOverview role={memberRole} />
+            <MemberOverview role={memberRole} name={name} activity={activity} />
           ) : (
             <SampleProfile />
           )}
@@ -189,7 +199,7 @@ function Hero({ memberRole }: { memberRole?: MemberRole }) {
           {memberRole ? (
             <span className="member-home-chip">
               <span />
-              {memberLinks(memberRole).greeting}으로 이용 중
+              {memberLinks(memberRole, name).greeting}으로 이용 중
             </span>
           ) : (
             "학원도, 강사도 먼저 둘러볼 수 있어요"
@@ -214,7 +224,7 @@ function HowItWorks() {
           복잡한 연락은 줄이고,
           <br className="mobile-break" /> 필요한 만남에 집중해요.
         </h2>
-        <p>바톤은 조건 확인부터 정보 공개까지, 양쪽의 동의로 이어져요.</p>
+        <p>바톤은 조건 확인부터 면접 일정까지, 양쪽의 동의로 이어져요.</p>
       </div>
       <div className="steps">
         {steps.map((step, index) => (
@@ -367,8 +377,8 @@ function TrustSection() {
           <span className="section-kicker">YOUR PRIVACY, FIRST</span>
           <h2>내 정보는 내가 공개할 때만.</h2>
           <p>
-            추천 확인 → 면접 의사 → 일정 조율 → 양측 확정·공개 동의 → 면접 →
-            결과.
+            동시 추천 → 양측 면접 희망 → 일정 조율 → 양측 확정·공개 동의 → 면접
+            → 결과.
             <br />
             면접 일정 확정과 양측 동의 후에만 상대에게 정보가 공개돼요.
           </p>
@@ -438,15 +448,19 @@ function StartSection({ memberRole }: { memberRole?: MemberRole }) {
 /** Show an explicit signed-in preview and retain that preview state when returning from member pages. */
 export function BatonHome({
   initialMemberRole,
+  name,
+  activity,
 }: {
   initialMemberRole?: MemberRole;
+  name?: string;
+  activity?: HomeActivity;
 }) {
   const memberRole = initialMemberRole;
   return (
     <div className={`baton-home${memberRole ? " is-member" : ""}`}>
-      <HomeNavigation memberRole={memberRole} />
+      <HomeNavigation memberRole={memberRole} name={name} />
       <main>
-        <Hero memberRole={memberRole} />
+        <Hero memberRole={memberRole} name={name} activity={activity} />
         <HowItWorks />
         <AudienceSection signedIn={Boolean(memberRole)} />
         <TrustSection />
