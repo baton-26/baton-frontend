@@ -60,7 +60,7 @@ export function roundStatus(
   role: MatchRole,
   now: number,
 ): MatchStatus {
-  if (state.change?.ended || interviewEnded(state.interview, now))
+  if (state.change?.ended || interviewEnded(state.interview))
     return "unmatched";
   if (state.intents.owner === "want" && state.intents.instructor === "want")
     return "matched";

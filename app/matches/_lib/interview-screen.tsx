@@ -37,9 +37,7 @@ export async function InterviewScreen({
   const hold = interviewOnHold(state);
   const disclosure = page === "disclosure";
   const title = hold
-    ? change?.status === "ended"
-      ? "면접 진행 종료"
-      : "면접 진행 확인"
+    ? "면접 진행 종료"
     : disclosure
       ? "정보 공개 동의"
       : "면접 일정 조율";
@@ -49,8 +47,7 @@ export async function InterviewScreen({
         area="matches"
         validUntil={access.validUntil}
         refreshAt={
-          change?.deadline ??
-          (ends && ends > now ? new Date(ends).toISOString() : undefined)
+          ends && ends > now ? new Date(ends).toISOString() : undefined
         }
       />
       <InterviewFrame
@@ -61,22 +58,11 @@ export async function InterviewScreen({
       >
         <InterviewSync number={number} role={role} revision={state.revision}>
           {hold && change ? (
-            <>
-              <InterviewConditionScreen
-                change={change}
-                match={match}
-                role={role}
-                revision={state.revision}
-              />
-              {disclosure && state.consents[role] && (
-                <Disclosure
-                  match={match}
-                  role={role}
-                  view={disclosureView(state, role)}
-                  withdrawOnly
-                />
-              )}
-            </>
+            <InterviewConditionScreen
+              change={change}
+              match={match}
+              role={role}
+            />
           ) : disclosure ? (
             <Disclosure
               match={match}

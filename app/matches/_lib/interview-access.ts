@@ -8,7 +8,6 @@ import {
   hasDisclosure,
   interviewOnHold,
   legacyInterview,
-  resolveInterviewChange,
   type StoredInterview,
 } from "./interview-change";
 import type { MatchRole } from "@/components/member/recommendations";
@@ -271,17 +270,4 @@ export async function changeConsent(
       },
     };
   });
-}
-
-/** 변경을 받은 당사자의 명시적 선택만 해당 기한과 버전에서 한 번 반영한다. */
-export function decideInterview(
-  number: string,
-  role: MatchRole,
-  revision: number,
-  keep: boolean,
-) {
-  if (typeof keep !== "boolean") return Promise.resolve(false);
-  return updateInterview(number, role, (state) =>
-    resolveInterviewChange(state, role, revision, keep),
-  );
 }

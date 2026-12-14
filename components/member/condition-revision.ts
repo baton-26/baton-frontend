@@ -8,8 +8,9 @@ export type ChangeReview = {
   rows: ConditionDelta[];
   ask: number;
   end: number;
-  interviewAsk: number;
-  interviewNotice: number;
+  cancelled: string[];
+  maintained: string[];
+  outdated?: boolean;
   deadlines: string[];
   token: string;
 };

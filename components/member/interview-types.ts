@@ -5,10 +5,9 @@ export const INTERVIEW_MINUTES = 45;
 
 /** 서버가 현재 참여자에게 허용한 면접 조건 변경 안내다. */
 export type InterviewChangeView = {
-  status: "decide" | "wait" | "ended" | "notice" | "continued";
+  status: "ended" | "notice";
   subject: "공고 조건" | "강사 희망 조건";
   rows: ConditionDelta[];
-  deadline?: string;
 };
 
 /** 기존 일정 화면이 사용하는 비식별 면접 시간 후보다. */
