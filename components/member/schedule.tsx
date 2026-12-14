@@ -1,12 +1,13 @@
 "use client";
 import { ConfirmationDialog } from "./confirmation-dialog";
-import { defaultSlots, slotLabels, type Slot } from "./match-preview";
+import { CancelInterview, VenueInput } from "./interview-controls";
+import { slotLabels, type Slot } from "./match-preview";
 
 import type { ScheduleProps, ScheduleChange } from "./interview-types";
 import { saveSchedule } from "@/app/matches/_lib/interview-actions";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Clock3, LockKeyhole } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock3 } from "lucide-react";
 import { roleUrl, Action, Heading, Pill } from "./ui";
 import { InterviewNotice, interviewLabel } from "./interview-condition";
 import { PrivacyNote } from "./recommendation-list";
@@ -19,14 +20,14 @@ export function Schedule({
   progress,
   change,
   rescheduling,
+  editable,
 }: ScheduleProps) {
   const owner = role === "owner";
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState("");
-  const slots =
-    owner && progress.stage === "accepted" ? defaultSlots : progress.slots;
+  const slots = progress.slots;
+  const [venue, setVenue] = useState(progress.venue ?? "");
   const [draftSlots, setDraftSlots] = useState<Slot[] | null>(null);
-  const [customTimes, setCustomTimes] = useState(false);
   const [choice, setChoice] = useState<string | null>(null);
   const [editor, setEditor] = useState<Slot | null>(null);
   const [error, setError] = useState("");
@@ -57,6 +58,12 @@ export function Schedule({
       setError("같은 날짜와 시간이 이미 있어요.");
       return;
     }
+    if (
+      Date.parse(editor.date + "T" + editor.time + ":00+09:00") <= Date.now()
+    ) {
+      setError("앞으로 다가올 날짜와 시간을 선택해 주세요.");
+      return;
+    }
     const exists = editableSlots.some((slot) => slot.id === editor.id);
     setDraftSlots(
       exists
@@ -79,91 +86,8 @@ export function Schedule({
       }
     });
   }
-  if (owner && rescheduling && progress.stage === "accepted" && !customTimes) {
-    return (
-      <div className="rec-page ir-reschedule">
-        <Heading
-          eyebrow={interviewLabel(match, role)}
-          title="면접 일정 조율"
-          description="새로운 면접 시간을 골라 다시 일정을 조율해 주세요."
-          action={<Pill tone="green">매칭 성사</Pill>}
-        />
-        <div className="svc2-schedule-layout">
-          <section className="svc-panel rec-stack">
-            <div>
-              <h2>면접 후보 시간</h2>
-              <p>
-                학원 내 면접실 · 정확한 위치는 양측이 공개에 동의한 후
-                알려드려요.
-              </p>
-            </div>
-            <div className="ir-slots">
-              {editableSlots.map((slot) => {
-                const when = slotLabels(slot);
-                return (
-                  <label key={slot.id}>
-                    <input
-                      type="checkbox"
-                      checked={slot.enabled}
-                      onChange={(e) =>
-                        setDraftSlots(
-                          editableSlots.map((item) =>
-                            item.id === slot.id
-                              ? { ...item, enabled: e.target.checked }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <CalendarDays size={16} aria-hidden="true" />
-                    <span>
-                      {when.date} {when.time}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <div className="ir-actions">
-              <Action
-                disabled={
-                  pending || !editableSlots.some((slot) => slot.enabled)
-                }
-                onClick={() =>
-                  update({ stage: "offered", slots: editableSlots })
-                }
-              >
-                후보 시간 전달
-              </Action>
-              <Action
-                variant="quiet"
-                disabled={pending}
-                onClick={() => setCustomTimes(true)}
-              >
-                다른 시간 입력
-              </Action>
-            </div>
-            {notice && <p role="alert">{notice}</p>}
-          </section>
-          <aside className="svc-panel rec-stack">
-            <h2>일정 진행 상황</h2>
-            <dl className="ir-facts">
-              <div>
-                <dt>매칭</dt>
-                <dd>TC-{match.id}</dd>
-              </div>
-              <div>
-                <dt>면접 일정</dt>
-                <dd>조율 중</dd>
-              </div>
-            </dl>
-            <PrivacyNote />
-          </aside>
-        </div>
-      </div>
-    );
-  }
   return (
-    <>
+    <div className="rec-page iv-page">
       <Link href={roleUrl(match.path, role)} className="svc-back">
         ← 매칭 상세로
       </Link>
@@ -195,11 +119,11 @@ export function Schedule({
         <section className="svc-panel svc2-schedule-main">
           <div className="svc-panel-head">
             <div>
-              <h2>{owner ? "제안할 후보 시간" : "학원이 제안한 후보 시간"}</h2>
+              <h2>{owner ? "면접 후보 시간" : "가능한 시간 선택"}</h2>
               <p>
                 {owner
-                  ? "후보 시간을 편집하고 선택한 시간만 발송할 수 있어요."
-                  : "가능한 시간 하나를 선택해 주세요."}
+                  ? "가능한 날짜와 시간을 골라 보내 주세요."
+                  : "정확한 위치는 양측이 공개에 동의한 후 알려드려요."}
               </p>
             </div>
             <CalendarDays size={20} />
@@ -217,6 +141,25 @@ export function Schedule({
             <Action href={disclosureHref}>
               면접 정보 공개 동의 <ArrowRight size={15} />
             </Action>
+          ) : owner && ownerSent ? (
+            <div className="rec-stack">
+              <h2>면접 후보 시간을 보냈어요</h2>
+              <p>
+                강사님이 시간을 선택하면 알림함에서 확정된 일정을 확인할 수
+                있어요.
+              </p>
+              <dl className="iv-details">
+                <div>
+                  <dt>면접 장소</dt>
+                  <dd>{progress.venue}</dd>
+                </div>
+              </dl>
+              <p>장소는 양측 공개 동의 전까지 원장님만 볼 수 있어요.</p>
+              <Action href="/notifications?role=owner">알림함</Action>
+              <Action variant="outline" onClick={() => setDraftSlots(slots)}>
+                후보 시간 다시 선택
+              </Action>
+            </div>
           ) : owner ? (
             <>
               {progress.stage === "selected" && selectedSlot && (
@@ -241,26 +184,28 @@ export function Schedule({
               <div className="svc2-owner-dates">
                 {editableSlots.map((slot) => (
                   <div className="svc2-date-edit" key={slot.id}>
-                    <input
-                      type="checkbox"
-                      aria-label={
-                        slotLabels(slot).date + " " + slot.time + " 발송"
-                      }
-                      checked={slot.enabled}
-                      onChange={(event) =>
-                        setDraftSlots(
-                          editableSlots.map((item) =>
-                            item.id === slot.id
-                              ? { ...item, enabled: event.target.checked }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <span>
-                      <b>{slotLabels(slot).date}</b>
-                      <small>{slotLabels(slot).time}</small>
-                    </span>
+                    <label>
+                      <input
+                        type="checkbox"
+                        aria-label={
+                          slotLabels(slot).date + " " + slot.time + " 발송"
+                        }
+                        checked={slot.enabled}
+                        onChange={(event) =>
+                          setDraftSlots(
+                            editableSlots.map((item) =>
+                              item.id === slot.id
+                                ? { ...item, enabled: event.target.checked }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                      <span>
+                        <b>{slotLabels(slot).date}</b>
+                        <small>{slotLabels(slot).time}</small>
+                      </span>
+                    </label>
                     <button
                       type="button"
                       aria-label={slotLabels(slot).date + " 시간 변경"}
@@ -274,6 +219,12 @@ export function Schedule({
                   </div>
                 ))}
               </div>
+              <VenueInput
+                value={venue}
+                onChange={setVenue}
+                address={progress.defaultVenue ?? ""}
+              />
+              <p>강사에게는 양측이 공개에 동의한 후 알려드려요.</p>
               <div className="svc2-owner-date-actions">
                 <Action
                   variant="outline"
@@ -291,15 +242,13 @@ export function Schedule({
                 </Action>
                 <Action
                   onClick={() =>
-                    update({ stage: "offered", slots: editableSlots })
+                    update({ stage: "offered", slots: editableSlots, venue })
                   }
                   disabled={
-                    pending ||
-                    ownerSent ||
-                    !editableSlots.some((slot) => slot.enabled)
+                    pending || !editableSlots.some((slot) => slot.enabled)
                   }
                 >
-                  {ownerSent ? "후보 시간 발송 완료" : "후보 시간 발송"}
+                  후보 시간 전달
                 </Action>
               </div>
             </>
@@ -308,107 +257,103 @@ export function Schedule({
               {progress.stage === "accepted" && (
                 <p>원장이 면접 후보 시간을 보내면 선택할 수 있어요.</p>
               )}
-              <div className="svc2-date-options">
-                {available.map((slot) => (
-                  <label
-                    key={slot.id}
-                    className={`svc2-date-option ${selected === slot.id ? "chosen" : ""}`}
-                  >
-                    <input
-                      type="radio"
-                      name="schedule"
-                      value={slot.id}
-                      checked={selected === slot.id}
-                      onChange={() => setChoice(slot.id)}
-                    />
-                    <span className="svc2-radio" />
-                    <span className="svc2-date-copy">
-                      <b>{slotLabels(slot).date}</b>
-                      <small>{slotLabels(slot).time} · 45분</small>
+              {requested && (
+                <div className="rec-stack">
+                  <h2>다른 일정을 요청했어요</h2>
+                  <p>새로운 후보 시간이 도착하면 알림을 보내 드려요.</p>
+                  <Action href="/notifications?role=instructor">알림함</Action>
+                </div>
+              )}
+              {progress.stage !== "accepted" && !requested && (
+                <>
+                  <div className="svc2-date-options">
+                    {available.map((slot) => (
+                      <label
+                        key={slot.id}
+                        className={`svc2-date-option ${selected === slot.id ? "chosen" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name="schedule"
+                          value={slot.id}
+                          checked={selected === slot.id}
+                          onChange={() => setChoice(slot.id)}
+                        />
+                        <span className="svc2-radio" />
+                        <span className="svc2-date-copy">
+                          <b>{slotLabels(slot).date}</b>
+                          <small>{slotLabels(slot).time} · 45분</small>
+                        </span>
+                        <span className="svc2-date-state">
+                          {selected === slot.id ? "선택됨" : "선택"}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="svc2-schedule-state" role="status">
+                    <Clock3 size={16} />
+                    <span>
+                      {selectionSent
+                        ? "선택한 시간을 보냈어요. 학원의 최종 확인 전까지 일정은 확정되지 않습니다."
+                        : "선택한 시간을 보내면 학원의 최종 확인을 기다립니다."}
                     </span>
-                    <span className="svc2-date-state">
-                      {selected === slot.id ? "선택됨" : "선택"}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <div className="svc2-schedule-state" role="status">
-                <Clock3 size={16} />
-                <span>
-                  {requested
-                    ? "다른 일정 요청을 보냈어요. 학원의 새 후보를 기다려 주세요."
-                    : selectionSent
-                      ? "선택한 시간을 보냈어요. 학원의 최종 확인 전까지 일정은 확정되지 않습니다."
-                      : "선택한 시간을 보내면 학원의 최종 확인을 기다립니다."}
-                </span>
-              </div>
-              <div className="svc2-schedule-actions">
-                <Action
-                  disabled={
-                    pending || !selected || progress.stage !== "offered"
-                  }
-                  onClick={() =>
-                    update({
-                      stage: "selected",
-                      selection: selected!,
-                    })
-                  }
-                >
-                  {selectionSent ? "선택 전달 완료" : "이 시간으로 응답하기"}{" "}
-                  <ArrowRight size={15} />
-                </Action>
-                <Action
-                  variant="outline"
-                  disabled={pending || progress.stage !== "offered"}
-                  onClick={() =>
-                    update({
-                      stage: "requested",
-                    })
-                  }
-                >
-                  가능한 시간이 없어요
-                </Action>
-              </div>
+                  </div>
+                  <div className="svc2-schedule-actions">
+                    <Action
+                      disabled={
+                        pending || !selected || progress.stage !== "offered"
+                      }
+                      onClick={() =>
+                        update({
+                          stage: "selected",
+                          selection: selected!,
+                        })
+                      }
+                    >
+                      {selectionSent ? "선택 전달 완료" : "선택한 시간 전달"}{" "}
+                      <ArrowRight size={15} />
+                    </Action>
+                    <Action
+                      variant="outline"
+                      disabled={pending || progress.stage !== "offered"}
+                      onClick={() =>
+                        update({
+                          stage: "requested",
+                        })
+                      }
+                    >
+                      다른 일정 요청
+                    </Action>
+                  </div>
+                </>
+              )}
             </>
           )}
         </section>
         <aside className="svc-stack">
-          <section className="svc-panel">
-            <div className="svc-label">추천 조건</div>
-            <h2>{match.subject}</h2>
-            <dl className="svc2-definition">
+          <section className="svc-panel rec-stack">
+            <h2>일정 진행 상황</h2>
+            <dl className="iv-details">
               <div>
-                <dt>근무지</dt>
-                <dd>{match.academy}</dd>
+                <dt>매칭</dt>
+                <dd>
+                  {owner ? "TC-" : "AC-"}
+                  {match.id}
+                </dd>
               </div>
               <div>
-                <dt>가능 시간</dt>
-                <dd>{match.hours}</dd>
-              </div>
-              <div>
-                <dt>급여</dt>
-                <dd>{match.pay}</dd>
+                <dt>면접 일정</dt>
+                <dd>{confirmed ? "일정 확정" : "조율 중"}</dd>
               </div>
             </dl>
-            <Pill tone="amber">{match.flag || "조건 확인"}</Pill>
-          </section>
-          <section className="svc2-privacy-note">
-            <LockKeyhole size={18} />
-            <p>
-              <b>면접 장소는 아직 비공개</b>
-              <br />
-              학원 내 면접실 · 정확한 주소는 일정 확정 및 양측 동의 후
-              안내됩니다.
-            </p>
-          </section>
-          <section className="svc-panel">
-            <h2>진행 상태</h2>
-            <div className="svc2-status-steps">
-              <span className="complete">추천 확인</span>
-              <span className="complete">면접 의사 확인</span>
-              <span className="active">일정 조율</span>
-              <span>양측 확정</span>
-            </div>
+            <PrivacyNote />
+            {editable && (
+              <CancelInterview
+                match={match}
+                role={role}
+                revision={progress.revision}
+              />
+            )}
           </section>
         </aside>
       </div>
@@ -449,6 +394,6 @@ export function Schedule({
           {error && <p role="alert">{error}</p>}
         </ConfirmationDialog>
       )}
-    </>
+    </div>
   );
 }

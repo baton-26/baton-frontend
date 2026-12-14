@@ -115,6 +115,16 @@ export function planChanges(
     const current = rounds[match.number] ?? legacy;
     const status = roundStatus(match, current, edit.role, now);
     if (status === "unmatched") continue;
+    /** 검토만 하면 호출자가 미리보기를 버린다. 확정할 때만 전체 기록과 함께 저장한다. */
+    const events = (interview: boolean, ended: boolean) => [
+      ...(current.conditionEvents ?? []),
+      {
+        actor: edit.role,
+        sentAt: new Date(now).toISOString(),
+        interview,
+        ended,
+      },
+    ];
     const pair = conditionPair(match, catalog);
     if (edit.role === "owner") pair.job = edit.after;
     else pair.teacher = edit.after;
@@ -141,7 +151,12 @@ export function planChanges(
         interviewRows,
         conditions.comparison,
       );
-      rounds[match.number] = { ...current, conditions, interview: next };
+      rounds[match.number] = {
+        ...current,
+        conditions,
+        interview: next,
+        conditionEvents: events(true, next.change?.mode === "ended"),
+      };
       // 이름, 연락처, 주소 대신 상대방의 익명 번호와 공개 가능한 동네만 담는다.
       const label =
         edit.role === "owner"
@@ -179,6 +194,7 @@ export function planChanges(
     if (intents[other] !== "decline") delete intents[other];
     rounds[match.number] = {
       revision: current.revision + 1,
+      conditionEvents: events(false, ended),
       number: (current.number ?? 0) + 1,
       conditions: ended ? current.conditions : conditions,
       deadline,

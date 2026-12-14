@@ -149,6 +149,11 @@ export async function matchDetail(
       round: roundId(match, round),
       change,
       interviewEnded: interviewEnded(round.interview),
+      cancellation: round.interview?.cancelledBy
+        ? round.interview.cancelledBy === session.role
+          ? "self"
+          : "other"
+        : undefined,
       conditions: [],
       comparison: [],
       notes: [],

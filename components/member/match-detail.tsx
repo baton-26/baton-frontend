@@ -69,9 +69,13 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
       ) : item.status === "unmatched" ? (
         <section className="svc-panel rec-empty">
           <h2>
-            {item.interviewEnded
-              ? "조건이 변경되어 종료되었습니다"
-              : "매칭되지 않았습니다"}
+            {item.cancellation
+              ? item.cancellation === "self"
+                ? "면접을 취소했어요"
+                : "상대가 면접을 취소했어요"
+              : item.interviewEnded
+                ? "조건이 변경되어 종료되었습니다"
+                : "매칭되지 않았습니다"}
           </h2>
           {item.interviewEnded ? (
             <Link

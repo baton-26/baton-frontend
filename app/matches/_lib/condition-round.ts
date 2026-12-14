@@ -34,6 +34,13 @@ export type MatchRound = {
   number?: number;
   deadline?: string;
   change?: Omit<ConditionNotice, "retained">;
+  /** 저장이 끝난 변경만 수신 일시와 종류를 남긴다. 안내에 개인정보나 응답 내역은 없다. */
+  conditionEvents?: {
+    actor: MatchRole;
+    sentAt: string;
+    interview: boolean;
+    ended: boolean;
+  }[];
   retained?: InterviewIntent;
   conditions?: RoundConditions;
 };

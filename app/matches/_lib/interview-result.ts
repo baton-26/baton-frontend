@@ -120,12 +120,13 @@ export function recordResult(
       scheduleVersion: scheduleVersion + 1,
       stage: "accepted",
       slots: [],
+      previousVenue: undefined,
       selection: undefined,
       consents: {},
       lastConsentChange: undefined,
       change: undefined,
     };
-  if (!decision.held || decision.hiring !== "undecided")
+  if (!decision.held || decision.hiring === "not-hired")
     return { ...next, consents: {}, lastConsentChange: undefined };
   return next;
 }

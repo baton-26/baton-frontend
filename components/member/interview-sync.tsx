@@ -5,7 +5,7 @@ import type { MatchRole } from "./recommendations";
 
 const ContactVisible = createContext(true);
 
-/** 다른 기기에서 동의를 철회하면 이미 열린 연락처도 다음 권한 확인에서 지운다. */
+/** 다른 기기에서 면접이 취소되면 이미 열린 연락처도 다음 권한 확인에서 지운다. */
 export function useContactVisibility() {
   return useContext(ContactVisible);
 }

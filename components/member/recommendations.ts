@@ -47,6 +47,7 @@ export type RecommendationDetail = Recommendation & {
   round: string;
   change?: ConditionNotice;
   interviewEnded?: boolean;
+  cancellation?: "self" | "other";
   conditions: [string, string][];
   comparison: Comparison[];
   notes: [string, string][];

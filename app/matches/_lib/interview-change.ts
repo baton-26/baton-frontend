@@ -24,6 +24,8 @@ type InterviewChange = {
 /** 동의와 판단 근거를 포함한 서버 전용 면접 기록이다. */
 export type StoredInterview = InterviewSchedule & {
   scheduleVersion?: number;
+  cancelledBy?: MatchRole;
+  previousVenue?: string;
   results?: ResultEntry[];
   resultRequested?: boolean;
   resultRequestedAt?: string;
@@ -46,9 +48,9 @@ export function legacyInterview(match: MatchFixture) {
   );
 }
 
-/** 조건 변경으로 종료된 면접은 이후 어떤 경로에서도 공개하거나 수정하지 않는다. */
+/** 직접 취소되거나 조건 변경으로 종료된 면접은 이후 어떤 경로에서도 공개하거나 수정하지 않는다. */
 export function interviewEnded(state?: StoredInterview) {
-  return state?.change?.mode === "ended";
+  return !!state?.cancelledBy || state?.change?.mode === "ended";
 }
 export const interviewOnHold = interviewEnded;
 
@@ -56,7 +58,7 @@ export const interviewOnHold = interviewEnded;
 export function hasDisclosure(state: StoredInterview) {
   const decision = currentResult(state)?.decision;
   return (
-    (!decision || (decision.held && decision.hiring === "undecided")) &&
+    (!decision || (decision.held && decision.hiring !== "not-hired")) &&
     !interviewOnHold(state) &&
     state.stage === "confirmed" &&
     state.slots.some((slot) => slot.id === state.selection && slot.enabled) &&

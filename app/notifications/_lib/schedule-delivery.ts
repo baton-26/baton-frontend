@@ -9,7 +9,7 @@ export type ScheduleDelivery = {
   id: string;
   recipient: string;
   number: string;
-  stage: InterviewSchedule["stage"];
+  stage: InterviewSchedule["stage"] | "cancelled" | "venue" | "disclosed";
   sentAt: string;
 };
 
@@ -18,7 +18,7 @@ export function withScheduleDelivery(
   catalog: RecruitmentCatalog,
   match: MatchFixture,
   actor: MatchRole,
-  stage: InterviewSchedule["stage"],
+  stage: ScheduleDelivery["stage"],
   revision: number,
 ): RecruitmentCatalog {
   const recipient = actor === "owner" ? match.instructor : match.owner;

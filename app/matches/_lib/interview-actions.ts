@@ -1,6 +1,8 @@
 "use server";
 import { refresh, revalidatePath } from "next/cache";
 import {
+  cancelInterview,
+  changeVenue,
   changeConsent,
   changeInterview,
   changeResult,
@@ -31,14 +33,35 @@ export async function saveSchedule(
   refresh();
   return ok;
 }
-/** 동의·철회 후 새 권한에 맞는 화면을 다시 읽는다. */
+/** 동의 후 새 권한에 맞는 화면을 다시 읽는다. */
 export async function saveConsent(
   number: string,
   role: MatchRole,
   revision: number,
-  consent: boolean,
 ) {
-  const ok = await changeConsent(number, role, revision, consent);
+  const ok = await changeConsent(number, role, revision);
+  refresh();
+  return ok;
+}
+
+/** 일정과 공개 동의를 함께 종료하고 뒤로 가기에 남은 화면을 갱신한다. */
+export async function cancelSchedule(
+  number: string,
+  role: MatchRole,
+  revision: number,
+) {
+  const ok = await cancelInterview(number, role, revision);
+  if (ok) revalidatePath("/matches/" + number + "/disclosure");
+  refresh();
+  return ok;
+}
+/** 원장의 변경 확인 버튼으로만 새 면접 장소를 반영한다. */
+export async function saveVenue(
+  number: string,
+  revision: number,
+  venue: string,
+) {
+  const ok = await changeVenue(number, revision, venue);
   refresh();
   return ok;
 }
