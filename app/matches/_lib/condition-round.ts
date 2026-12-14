@@ -16,6 +16,8 @@ import { interviewEnded, type StoredInterview } from "./interview-change";
 /** 조건이 확정된 회차에서 공개할 익명 값이다. 이후 편집으로 과거 응답의 조건을 바꾸지 않는다. */
 export type RoundConditions = {
   subject: string;
+  publicTitle: string;
+  pay: string;
   area: string;
   fit: Recommendation["fit"];
   comparison: Comparison[];

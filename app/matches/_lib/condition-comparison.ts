@@ -1,4 +1,5 @@
 import "server-only";
+import { publicPosition } from "@/app/jobs/_lib/board-types";
 import type { RecruitmentCatalog } from "@/app/jobs/_lib/recruitment-store";
 import {
   SAMPLE_PROFILE,
@@ -33,28 +34,17 @@ export function conditionPair(
   catalog: RecruitmentCatalog,
 ): Pair {
   const english = match.jobId === "job-103";
-  const job = structuredClone(OWNER_EXAMPLES["job-101"].job);
+  const job = structuredClone(
+    OWNER_EXAMPLES[english ? "job-102" : "job-101"].job,
+  );
   const teacher = structuredClone(SAMPLE_PROFILE);
   if (match.jobId === "job-104") job.region = "경상북도 " + match.area;
   if (english) {
-    Object.assign(job, {
-      subjects: ["영어"],
-      grades: ["중1", "중2"],
-      lesson: "파트 강의",
-      region: "경상북도 칠곡군 석적읍",
-      days: ["화", "목"],
-      dayTimes: {
-        화: { start: "15:00", end: "19:00" },
-        목: { start: "15:00", end: "19:00" },
-      },
-      payMin: "180",
-      payMax: "210",
-      description: match.lessonNote,
-    });
     Object.assign(teacher, {
       teaching: [{ id: "subject-0", subject: "영어", grades: job.grades }],
       regions: [job.region],
       lesson: job.lesson,
+      payUnit: job.payUnit,
       days: job.days,
       dayTimes: job.dayTimes,
       scope: match.teacherNote,
@@ -235,6 +225,8 @@ export function comparePair({ job, teacher }: Pair) {
     (input.endDate ? " · " + input.endDate : "");
   const conditions: RoundConditions = {
     subject: a.과목.value + " " + job.lesson,
+    publicTitle: publicPosition(job.subjects, job.lesson, job.grades),
+    pay: a.급여.value,
     area: a.지역.value.replace(/^경상북도 /, ""),
     fit,
     comparison: comparison.filter(

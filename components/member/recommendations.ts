@@ -6,6 +6,8 @@ export type MatchRole = "owner" | "instructor";
 export type InterviewIntent = "want" | "decline";
 /** 서버가 현재 당사자에게 공개하는 네 가지 상태다. */
 export type MatchStatus = "required" | "waiting" | "matched" | "unmatched";
+export const recommendationGuide =
+  "자동 추천은 공고당 기본 5명이에요. 자리가 비면 다음 강사를 추천하며 운영자 직접 추천으로 5명을 넘을 수 있어요.";
 export const matchStatusLabels: Record<MatchStatus, string> = {
   required: "응답 필요",
   waiting: "응답 완료(결과 대기)",
@@ -28,6 +30,8 @@ export type Recommendation = {
   ownerJobId?: string;
   role: MatchRole;
   subject: string;
+  publicTitle?: string;
+  pay?: string;
   area: string;
   deadline: string;
   status: MatchStatus;

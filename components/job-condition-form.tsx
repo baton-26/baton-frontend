@@ -753,30 +753,6 @@ export function JobConditionForm({
             </label>
             <p>켜면 익명 공고 게시판에 올라가요. 꺼 두어도 추천은 진행돼요.</p>
           </section>
-          <div className="cf-save-bar">
-            <span>모집 시작 전 조건을 한 번 더 확인해요.</span>
-            <div>
-              <button
-                type="button"
-                className="cf-button quiet"
-                disabled={busy}
-                onClick={() => save(true)}
-              >
-                임시 저장
-              </button>
-              <button
-                type="button"
-                className="cf-button primary"
-                disabled={busy}
-                onClick={openReview}
-              >
-                입력 내용 검토 <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-          <p className="cf-save-message" role="status">
-            {message}
-          </p>
         </div>
         <ConditionPreview
           title={
@@ -791,6 +767,30 @@ export function JobConditionForm({
             <MapPin size={14} /> 상세 주소는 공개 동의 전 표시하지 않아요.
           </div>
         </ConditionPreview>
+        <div className="cf-save-bar">
+          <span>모집 시작 전 조건을 한 번 더 확인해요.</span>
+          <div>
+            <button
+              type="button"
+              className="cf-button quiet"
+              disabled={busy}
+              onClick={() => save(true)}
+            >
+              임시 저장
+            </button>
+            <button
+              type="button"
+              className="cf-button primary"
+              disabled={busy}
+              onClick={openReview}
+            >
+              입력 내용 검토 <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+        <p className="cf-save-message" role="status">
+          {message}
+        </p>
       </div>
       <ChangeDialog
         review={changeReview}

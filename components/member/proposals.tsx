@@ -5,7 +5,12 @@ import {
   PrivacyNote,
   RecommendationRows,
 } from "./recommendation-list";
-import { isPast, type MatchRole, type Recommendation } from "./recommendations";
+import {
+  recommendationGuide,
+  isPast,
+  type MatchRole,
+  type Recommendation,
+} from "./recommendations";
 
 /** URL의 탭으로 진행 중인 추천과 지난 추천을 구분한다. 공개 정보와 순서는 서버가 정한다. */
 export function Proposals({
@@ -78,7 +83,7 @@ export function Proposals({
               </h2>
               <p>
                 {owner
-                  ? "한 공고에서 최대 5명이 동시에 진행돼요. 자리가 비면 다음 강사를 추천해요."
+                  ? recommendationGuide
                   : "원장과 강사에게 동시에 추천되며 응답 기한이 같아요"}
               </p>
             </div>

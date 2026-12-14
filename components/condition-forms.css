@@ -1319,3 +1319,25 @@
 .cf-review-rows dd {
   white-space: pre-line;
 }
+
+/* 미리보기를 확인한 다음 저장하도록 좁은 화면에서도 같은 문서 순서를 유지한다. */
+.cf-layout > .cf-save-bar,
+.cf-layout > .cf-save-message {
+  grid-column: 1 / -1;
+}
+.cf-layout > .cf-save-bar > span {
+  max-width: none;
+}
+.cf-layout > .cf-save-message:empty {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .cf-layout > .cf-save-bar > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cf-layout > .cf-save-bar .cf-button {
+    white-space: normal;
+    padding-inline: 8px;
+  }
+}

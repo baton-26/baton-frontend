@@ -288,7 +288,7 @@
 }
 .jb-row-top {
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   flex-wrap: wrap;
 }
@@ -297,8 +297,8 @@
   color: #344c9b;
 }
 .jb-row-top small {
-  font-size: 11px;
-  color: #66748b;
+  font-size: 13px;
+  color: #57637a;
 }
 .jb-row h3 {
   font-size: 20px;
@@ -333,7 +333,7 @@
 }
 .jb-row-end small {
   color: #536276;
-  font-size: 12px;
+  font-size: 13px;
 }
 .jb-row-end .soon {
   color: #ae4d28;
@@ -482,7 +482,7 @@
     font-size: 19px;
   }
   .jb-results > .jb-notice {
-    font-size: 12px;
+    font-size: 13px;
   }
   .jb-row {
     padding: 16px;
@@ -627,6 +627,6 @@
     padding-block: 24px;
   }
   .jb-teaching {
-    font-size: 12px;
+    font-size: 13px;
   }
 }

@@ -84,7 +84,7 @@
 .rec-row-end > span,
 .rec-deadline small {
   color: #54647e;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rec-badges {
   display: flex;
@@ -295,7 +295,7 @@
     flex-wrap: wrap;
     justify-content: start;
     gap: 4px 6px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .rec-row-end svg {
     margin-left: auto;
@@ -318,5 +318,36 @@
   }
   .rec-privacy svg {
     margin-top: 3px;
+  }
+}
+
+.rec-row-body > span {
+  color: #435375;
+  font-size: 14px;
+}
+.rec-comparison .rec-verdict {
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e6f6f0;
+  color: #126849;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rec-diff-row .rec-verdict {
+  color: #8e5008;
+  background: #ffeac2;
+}
+@media (max-width: 480px) {
+  .rec-comparison th,
+  .rec-comparison td {
+    padding: 10px 4px;
+    overflow-wrap: anywhere;
+  }
+  .rec-comparison .rec-verdict {
+    padding: 2px 4px;
+  }
+  .rec-comparison small {
+    font-size: 13px;
   }
 }

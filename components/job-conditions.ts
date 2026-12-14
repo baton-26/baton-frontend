@@ -70,7 +70,7 @@ const ENGLISH_JOB = {
   region: "경상북도 칠곡군 석적읍",
   experience: "경력 무관",
   startFlexible: true,
-  deadline: "2026-12-08",
+  deadline: "2026-12-18",
   description: "초등 영어 수업, 수업 준비 및 학생 피드백",
 };
 /** 원장 화면과 익명 목록이 같은 예시 공고의 조건과 게시일을 공유한다. */

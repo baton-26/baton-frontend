@@ -64,6 +64,12 @@ async function summary(
     role,
     area: updated?.area ?? match.area,
     subject: updated?.subject ?? match.subject,
+    ...(status !== "unmatched"
+      ? {
+          publicTitle: updated?.publicTitle ?? match.publicTitle,
+          ...(role === "instructor" ? { pay: updated?.pay ?? match.pay } : {}),
+        }
+      : {}),
     ...(role === "owner" ? { ownerJobId: match.jobId } : {}),
     deadline: state.deadline ?? match.deadline,
     fit: updated?.fit ?? match.fit,
@@ -171,7 +177,10 @@ export async function matchDetail(
             ["근무 지역", match.area],
             ["경력", match.experience],
             ["근무 일정", match.hours],
-            ["근무 시작 예정일", "2027년 1월 4일"],
+            [
+              "근무 시작 예정일",
+              pair.job.startFlexible ? "협의 가능" : "2027년 1월 4일",
+            ],
             ["근무 기간", "장기"],
           ]),
     notes: owner
