@@ -2,6 +2,7 @@ import "server-only";
 import { readCatalog } from "@/app/jobs/_lib/recruitment-store";
 import { recommendations } from "@/app/matches/_lib/match-store";
 import {
+  recommendationUrl,
   anonymousTitle,
   formatMatchDeadline,
 } from "@/components/member/recommendations";
@@ -18,32 +19,26 @@ const recommendationDeliveries = [
   {
     number: "482131",
     arrived: "2026-12-06T15:00:00+09:00",
-    reminder: "2026-12-08T15:00:00+09:00",
   },
   {
     number: "517204",
     arrived: "2026-12-05T15:00:00+09:00",
-    reminder: "2026-12-08T15:00:00+09:00",
   },
   {
     number: "482304",
     arrived: "2026-12-06T15:10:00+09:00",
-    reminder: "2026-12-08T15:10:00+09:00",
   },
   {
     number: "482286",
     arrived: "2026-12-06T15:30:00+09:00",
-    reminder: "2026-12-08T15:30:00+09:00",
   },
   {
     number: "482167",
     arrived: "2026-12-06T15:20:00+09:00",
-    reminder: "2026-12-08T15:20:00+09:00",
   },
   {
     number: "482209",
     arrived: "2026-12-06T15:40:00+09:00",
-    reminder: "2026-12-08T15:40:00+09:00",
   },
 ];
 const exampleInterviews: ScheduleDelivery[] = [
@@ -97,7 +92,7 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
   for (const delivery of recommendationDeliveries) {
     const item = items.find((row) => row.number === delivery.number);
     if (!item) continue;
-    const href = "/matches/" + item.number;
+    const href = recommendationUrl(item);
     if (enabledAt(state, "recommendations", delivery.arrived))
       add({
         id: "arrival-" + item.number,
@@ -110,17 +105,12 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
         sentAt: delivery.arrived,
         href,
       });
-    const round = catalog.rounds?.[item.number];
-    const answered = round?.respondedAt?.[member.role];
-    const reminder = round?.deadline
-      ? new Date(Date.parse(round.deadline) - 24 * 60 * 60 * 1000).toISOString()
-      : delivery.reminder;
-    // 회차에 보존된 내 응답과 변경된 실제 기한을 함께 확인한다.
+    // 변경된 회차를 포함해 서버가 내려준 현재 마감 시각을 기준으로 안내한다.
+    const reminder = new Date(
+      Date.parse(item.deadline) - 24 * 60 * 60 * 1000,
+    ).toISOString();
     if (
       item.status !== "required" ||
-      round?.change?.ended ||
-      (round?.intents[member.role] &&
-        (!answered || Date.parse(answered) <= Date.parse(reminder))) ||
       !enabledAt(state, "recommendations", reminder)
     )
       continue;
@@ -148,7 +138,10 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
         kind: "면접",
         icon: event.stage === "confirmed" ? "confirmed" : "calendar",
         title: scheduleTitles[event.stage],
-        summary: anonymousTitle(item) + " · " + item.posting,
+        summary:
+          event.stage === "offered" && item.publicTitle
+            ? item.publicTitle + " · 후보 시간을 확인해 주세요"
+            : anonymousTitle(item) + " · " + item.posting,
         sentAt: event.sentAt,
         href:
           "/matches/" +
@@ -180,9 +173,18 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
             (change.interview ? "면접" : "추천") +
             "이 종료됐어요"
           : (owner ? "강사 희망 조건" : "공고 조건") + "이 변경됐어요",
-        summary: anonymousTitle(item) + " · " + item.posting,
+        summary:
+          anonymousTitle(item) +
+          " · " +
+          (change.ended
+            ? item.posting
+            : change.interview
+              ? "면접은 그대로 진행돼요"
+              : "다시 응답해 주세요"),
         sentAt: change.sentAt,
-        href: "/matches/" + item.number + (change.interview ? "/schedule" : ""),
+        href: change.interview
+          ? "/matches/" + item.number + "/schedule"
+          : recommendationUrl(item),
       });
     }
     if (!owner || !item.resultRequested || !item.resultRequestedAt) continue;

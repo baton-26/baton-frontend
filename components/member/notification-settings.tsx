@@ -61,7 +61,10 @@ export function NotificationSettings({
         <label className="svc2-setting-row">
           <span>
             <b>면접 일정 변경</b>
-            <small>후보 선택 및 확정 상태를 안내해요.</small>
+            <small>
+              후보 선택과 확정, 면접 취소, 조건 변경 안내, 면접 장소 변경을
+              알려드려요.
+            </small>
           </span>
           <input
             type="checkbox"

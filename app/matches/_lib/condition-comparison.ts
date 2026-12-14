@@ -206,6 +206,7 @@ export function comparePair({ job, teacher }: Pair) {
     jobRule: a[label].rule,
     teacherRule: b[label].rule,
     different: !compatible[label],
+    near: label === "급여" && near,
   }));
   const ended = comparison.some(
     (row) =>

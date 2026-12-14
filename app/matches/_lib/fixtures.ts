@@ -70,6 +70,7 @@ function comparison(
       jobRule: "필수",
       teacherRule: "협의 가능",
       different: payDifference,
+      near: payDifference,
     },
     {
       label: "수업 외 업무",
@@ -110,17 +111,7 @@ const base: MatchFixture = {
 };
 // 서버의 추천 순서는 화면에서 재정렬하지 않는다. 자동 추천 기본 인원 외에 운영자가 직접 추천할 수 있다.
 export const matchFixtures: MatchFixture[] = [
-  { ...base, initial: { owner: "want", instructor: "want" } },
-  {
-    ...base,
-    number: "482203",
-    jobId: "job-104",
-    posting: "BT-1042",
-    round: "round-1042-a",
-    area: "구미시 형곡동",
-    owner: "owner-secondary",
-    initial: { owner: "want", instructor: "want" },
-  },
+  base,
   {
     ...base,
     number: "482304",
@@ -205,6 +196,16 @@ export const matchFixtures: MatchFixture[] = [
         different: false,
       },
     ],
+  },
+  {
+    ...base,
+    number: "482203",
+    jobId: "job-104",
+    posting: "BT-1042",
+    round: "round-1042-a",
+    area: "구미시 형곡동",
+    owner: "owner-secondary",
+    initial: { owner: "want", instructor: "want" },
   },
   {
     ...base,

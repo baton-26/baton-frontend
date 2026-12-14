@@ -139,7 +139,7 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
                       <th scope="row">
                         {row.label}
                         <small className="rec-verdict">
-                          {row.different ? "차이" : "일치"}
+                          {row.near ? "근접" : row.different ? "차이" : "일치"}
                         </small>
                       </th>
                       <td>

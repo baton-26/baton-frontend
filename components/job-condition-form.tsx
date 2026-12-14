@@ -666,7 +666,7 @@ export function JobConditionForm({
                 </ConditionField>
               </div>
               <p>
-                급여 단위를 바꾸면 금액을 다시 입력해 주세요. 후보의 희망 급여와
+                급여 단위를 바꾸면 금액을 다시 입력해 주세요. 강사의 희망 급여와
                 함께 비교됩니다.
               </p>
             </div>
@@ -708,7 +708,10 @@ export function JobConditionForm({
             <div className="cf-flexibility cf-wide">
               <div>
                 <h3>조건별 협의 여부</h3>
-                <p>‘필수’ 조건은 후보를 확인할 때 우선 비교해요.</p>
+                <p>
+                  원장과 강사가 모두 필수로 정한 조건이 맞지 않으면 추천되지
+                  않아요.
+                </p>
               </div>
               <div className="cf-flexibility-grid">
                 {Object.entries(job.flexibility).map(([label, value]) => (

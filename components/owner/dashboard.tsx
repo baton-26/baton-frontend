@@ -4,7 +4,6 @@ import { RecommendationRows, PrivacyNote } from "../member/recommendation-list";
 import {
   recommendationGuide,
   isOngoingRecommendation,
-  isPast,
   type Recommendation,
 } from "../member/recommendations";
 import { InterviewResultRequests } from "./interview-result-requests";
@@ -80,11 +79,7 @@ export function HomeScreen({
         <article>
           <span>매칭 성사</span>
           <b>
-            {
-              recommendations.filter(
-                (row) => row.status === "matched" && !isPast(row),
-              ).length
-            }
+            {active.filter((row) => row.status === "matched").length}
             <small>건</small>
           </b>
         </article>

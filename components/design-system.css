@@ -1,8 +1,11 @@
 :root {
   --muted-foreground: #58667e;
-  --baton-surface: #f6f8fc;
+  --baton-surface: #fff;
+  --baton-background: #f5f7fb;
+  --baton-border: #e0e6f0;
+  --baton-muted: #58667e;
   --baton-ink: #182139;
-  --baton-stroke: #dce3ef;
+  --baton-stroke: #e0e6f0;
 }
 .baton-shell :is(h1, h2, h3, p, button, label, dt, dd) {
   word-break: keep-all;
@@ -36,6 +39,7 @@
 }
 .baton-shell .svc-panel h2 {
   font-size: 20px;
+  font-weight: 700;
   line-height: 28px;
   letter-spacing: -0.025em;
 }
@@ -254,5 +258,77 @@
   }
   .review-bulk {
     max-width: 100%;
+  }
+}
+
+/* 4단계 디자인의 통계와 버튼·선택 행은 화면별 좁은 레이아웃에서도 조작 높이를 유지한다. */
+.baton-shell .svc-stats article > b {
+  font-size: 28px;
+  line-height: 1.35;
+}
+.baton-shell .svc-stats article > b small {
+  font-size: 14px;
+}
+.baton-shell
+  :is(.cf-dialog-actions .cf-button, .member-dialog-actions .svc-btn) {
+  min-height: 48px;
+}
+.baton-shell
+  :is(
+    .auth-consents label,
+    .jr-board label,
+    .cf-check,
+    .cf-segments button,
+    .cf-choice-options label,
+    .svc2-setting-row,
+    .cf-bulk-actions button,
+    .rec-tabs a,
+    .svc2-tabs button
+  ) {
+  min-height: 44px;
+}
+.baton-shell .svc2-switch {
+  position: relative;
+  flex-shrink: 0;
+}
+.baton-shell .svc2-switch::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.baton-shell .svc2-setting-row small,
+.baton-shell .svc2-notice-row small,
+.baton-shell .svc2-seeking small,
+.baton-shell .svc-panel .rec-comparison small {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.baton-shell .svc2-setting-row span {
+  min-width: 0;
+}
+.baton-shell .rec-comparison :is(th, td) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .baton-shell .svc-stats article > b {
+    font-size: 24px;
+  }
+}
+
+.baton-shell .svc-app {
+  background: var(--baton-background);
+}
+.baton-shell .cf-choice-grid {
+  container-type: inline-size;
+}
+@container (max-width:345px) {
+  .cf-choice-grid .cf-choice-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:245px) {
+  .cf-choice-grid .cf-choice-options {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

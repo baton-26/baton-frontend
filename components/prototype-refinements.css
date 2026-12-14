@@ -3212,6 +3212,15 @@ body {
     time,
     summary,
     figcaption
+  ):not(
+    :where(
+      .svc-stats article > b,
+      .svc-stats article > b small,
+      .rec-row-body > strong,
+      .rec-row-body > small,
+      .svc-panel p,
+      .svc-page-heading p
+    )
   ) {
   font-size: max(13px, 1em) !important;
   line-height: 1.55;
@@ -3458,6 +3467,15 @@ body {
     time,
     summary,
     figcaption
+  ):not(
+    :where(
+      .svc-stats article > b,
+      .svc-stats article > b small,
+      .rec-row-body > strong,
+      .rec-row-body > small,
+      .svc-panel p,
+      .svc-page-heading p
+    )
   ) {
   font-size: max(13px, 1em) !important;
   line-height: 1.55 !important;
