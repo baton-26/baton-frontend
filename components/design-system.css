@@ -188,3 +188,71 @@
     flex-wrap: wrap;
   }
 }
+
+.business-review dl > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid #e5eaf4;
+  padding: 10px 0;
+  flex-wrap: wrap;
+}
+.business-review dt {
+  color: #58667e;
+  font-size: 14px;
+  min-width: 100px;
+}
+.business-review dd {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 100px;
+}
+.business-review h3 {
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+.business-review button,
+.review-bulk button {
+  background: #eff3ff;
+  color: #304fc0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.review-bulk {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.admin-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+.admin-compare > div {
+  padding: 16px;
+  background: #f5f7fa;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.admin-compare > div + div {
+  color: #304fc0;
+  background: #eef2ff;
+}
+.admin-compare b {
+  display: block;
+  font-size: 16px;
+  margin-top: 4px;
+}
+@media (max-width: 650px) {
+  .admin-verification-layout .svc-panel-head {
+    flex-wrap: wrap;
+  }
+  .review-bulk {
+    max-width: 100%;
+  }
+}

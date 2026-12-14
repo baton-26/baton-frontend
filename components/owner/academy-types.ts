@@ -1,5 +1,8 @@
 /** 같은 원장이 관리하는 학원의 기본 입력값이다. */
 export type AcademyDetails = {
+  label: string;
+  representative: string;
+  openedOn: string;
   name: string;
   registration: string;
   region: string;
@@ -7,21 +10,17 @@ export type AcademyDetails = {
   phone: string;
 };
 
-/** 화면 시연에서는 실제 파일 대신 선택한 서류의 메타데이터만 다룬다. */
-export type VerificationFile = { name: string; size: number };
-
 /** 한 학원의 인증 신청 또는 재제출 한 회차다. */
 export type Submission = {
   requestId: string;
   submittedAt: string;
-  files: VerificationFile[];
+  details: AcademyDetails;
 };
 
 /** 학원 인증과 구인 소속을 이름 변경과 무관하게 같은 ID로 연결한다. */
 export type Academy = AcademyDetails & {
   id: string;
-  label: string;
-  status: "approved" | "pending" | "changes";
+  status: "approved" | "pending" | "changes" | "rejected";
   version: number;
   basicSaved: boolean;
   submissions: Submission[];
@@ -36,14 +35,14 @@ export type AcademyWorkspace = {
 
 /** 학원 폼에서 오류를 연결할 수 있는 입력 항목이다. */
 export type AcademyErrors = Partial<
-  Record<keyof AcademyDetails | "consent" | "documents" | "form", string>
+  Record<keyof AcademyDetails | "consent" | "form", string>
 >;
 
 /** 서버가 검증할 신청 정보다. 인증 상태와 회차는 서버에서 정한다. */
 export type AcademyApplication = {
   details: AcademyDetails;
   consent: boolean;
-  files: VerificationFile[];
+
   requestId: string;
 };
 
@@ -55,6 +54,9 @@ export type AcademyResult =
 export const mainAcademyId = "main";
 export const pendingExampleId = "annex";
 export const emptyAcademy: AcademyDetails = {
+  label: "",
+  representative: "",
+  openedOn: "",
   name: "",
   registration: "",
   region: "",
@@ -63,7 +65,8 @@ export const emptyAcademy: AcademyDetails = {
 };
 export const statusLabel = {
   approved: "인증 완료",
-  pending: "인증 대기",
+  pending: "검수 대기",
+  rejected: "반려",
   changes: "보완 요청",
 } as const;
 
@@ -81,16 +84,18 @@ export function postingAcademyId(jobId: string, raw?: string | null) {
   return jobId === "job-102" ? "third" : mainAcademyId;
 }
 
-/** 업로드 선택과 서버 신청에 동일한 파일 형식·파일별 용량 제한을 적용한다. */
-export function verificationFileError(file: VerificationFile) {
-  if (
-    !file ||
-    typeof file.name !== "string" ||
-    !/\.(?:pdf|jpe?g|png)$/i.test(file.name) ||
-    !Number.isSafeInteger(file.size) ||
-    file.size < 0 ||
-    file.size > 10 * 1024 * 1024
-  ) {
-    return "PDF, JPG, PNG 형식의 10MB 이하 파일을 선택해 주세요.";
-  }
+/** 구분 이름과 담당 연락처만 바꿀 때는 검수 상태를 유지한다. */
+export function needsVerification(
+  before: AcademyDetails,
+  after: AcademyDetails,
+) {
+  const keys: (keyof AcademyDetails)[] = [
+    "name",
+    "registration",
+    "representative",
+    "openedOn",
+    "region",
+    "address",
+  ];
+  return keys.some((key) => before[key] !== after[key].trim());
 }
