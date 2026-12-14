@@ -16,29 +16,27 @@ function example(
   index: number,
 ): Academy {
   const pending = id === pendingExampleId;
-  return {
-    id,
+  const details = {
     label,
     name,
     region,
     address,
+    representative: "김하늘",
+    openedOn: "2021-03-02",
+    registration: "000-00-0000" + index,
+    phone: "010-0000-000" + (index + 1),
+  };
+  return {
+    ...details,
+    id,
     version: 0,
     basicSaved: false,
-    registration: index === 0 ? "000-00-00000" : "000-00-0000" + index,
-    phone: "010-0000-000" + (index + 1),
     status: pending ? "pending" : "approved",
     submissions: [
       {
         requestId: "example-" + id,
         submittedAt: "2026-11-28T00:00:00Z",
-        files: [
-          {
-            name:
-              (id === mainAcademyId ? "사업자등록증" : label + "_인증자료") +
-              ".pdf",
-            size: 1024,
-          },
-        ],
+        details,
       },
     ],
   };
@@ -80,5 +78,6 @@ export const initialWorkspace: AcademyWorkspace = {
       "석적 예시로 3",
       2,
     ),
+    pendingAcademy,
   ],
 };

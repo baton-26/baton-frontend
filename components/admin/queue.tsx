@@ -90,7 +90,7 @@ export function AdminHome() {
       : item.type;
     return (
       (filter === "전체" || filter === group) &&
-      [item.target, item.type, item.status, item.detail, item.assignee]
+      [item.target, item.type, item.status, item.detail]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase())
@@ -184,7 +184,7 @@ export function AdminHome() {
               <tr>
                 <th>유형 / 대상</th>
                 <th>상태</th>
-                <th>담당자</th>
+
                 <th>접수·경과</th>
                 <th>우선순위</th>
                 <th>
@@ -225,7 +225,7 @@ export function AdminHome() {
                         : item.status}
                     </Chip>
                   </td>
-                  <td data-label="담당자">{item.assignee}</td>
+
                   <td data-label="접수·경과">
                     <span className="admin-elapsed">
                       <Clock3 size={14} />

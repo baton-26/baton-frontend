@@ -27,7 +27,7 @@ export function announceAcademyChange() {
   }
 }
 
-/** 원장 경로 사이에 현재 서버 응답을 공유하고 다른 탭의 전환·서류 제출을 반영한다. */
+/** 원장 경로 사이에 현재 서버 응답을 공유하고 다른 탭의 전환·인증 신청을 반영한다. */
 export function AcademyProvider({
   workspace,
   jobs,

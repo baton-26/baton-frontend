@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileText, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Plus, ShieldCheck } from "lucide-react";
 import {
   applyForAcademy,
   saveAcademyDetails,
-  submitAcademyDocuments,
+  selectAcademy,
 } from "@/app/owner/_lib/academy-actions";
 import { newPostingRequestKey } from "../job-identifiers";
 import { WorkRegionPicker } from "../work-region-picker";
@@ -12,17 +12,27 @@ import { ServiceLink, Status, PageHeading } from "./layout";
 import { announceAcademyChange, useOwnerAcademy } from "./academy-context";
 import {
   emptyAcademy,
-  mainAcademyId,
   statusLabel,
-  verificationFileError,
+  needsVerification,
   type Academy,
   type AcademyDetails,
   type AcademyErrors,
-  type Submission,
-  type VerificationFile,
 } from "./academy-types";
 
+import { ConfirmationDialog } from "../member/confirmation-dialog";
+const placeholders = {
+  label: "예) 본원, 2호점",
+  name: "등록된 상호 입력",
+  registration: "000-00-00000",
+  representative: "사업자등록증에 적힌 이름",
+  openedOn: "날짜 선택",
+  address: "도로명과 상세 주소 입력",
+  phone: "연락처 입력",
+};
 const labels = {
+  label: "구분 이름",
+  representative: "대표자 이름",
+  openedOn: "개업일자",
   name: "학원명",
   registration: "사업자등록번호",
   address: "상세 주소",
@@ -35,218 +45,144 @@ const seoulDate = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
 });
 
-/** 제출 회차별로 접수일과 당시 파일명을 보여준다. */
-function FileRound({
-  submission,
-  round,
-  status,
-}: {
-  submission: Submission;
-  round: number;
-  status: string;
-}) {
-  return (
-    <div className="oa-round">
-      {submission.files.map((file) => (
-        <div className="svc-review" key={file.name}>
-          <div className="svc-review-icon">
-            <FileText size={19} />
-          </div>
-          <div>
-            <b>{file.name}</b>
-            <small>
-              {round}차 제출 ·{" "}
-              {seoulDate.format(new Date(submission.submittedAt))}
-            </small>
-          </div>
-          <Status tone={status === "확인 완료" ? "green" : "amber"}>
-            {status}
-          </Status>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** 선택한 학원이 달라지거나 새 양식을 열면 입력·오류·첨부 상태도 새로 시작한다. */
+/** 학원 전환 시 이전 신청의 편집값과 오류를 초기화한다. */
 export function AcademyScreen({ state }: { state?: string }) {
-  const { academy } = useOwnerAcademy();
-  const fresh = state === "new";
+  const { academy, academies } = useOwnerAcademy();
+  const selected =
+    state === "pending"
+      ? (academies.find((a) => a.status === "pending") ?? academy)
+      : academy;
   return (
-    <AcademyForm
-      key={fresh ? "new-" + academy.id : academy.id + "-" + (state || "")}
-      academy={academy}
-      fresh={fresh}
-      showUploadFailure={
-        state === "upload-error" &&
-        academy.id === mainAcademyId &&
-        academy.submissions.length === 1 &&
-        academy.status !== "pending"
-      }
-    />
+    <AcademyForm key={selected.id + state} academy={selected} state={state} />
   );
 }
 
-/** 빈 등록 신청, 기존 기본 정보 수정, 인증 보완·재제출을 학원별로 처리한다. */
-function AcademyForm({
-  academy,
-  fresh,
-  showUploadFailure,
-}: {
-  academy: Academy;
-  fresh: boolean;
-  showUploadFailure: boolean;
-}) {
-  const router = useRouter();
-  const form = useRef<HTMLFormElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const request = useRef("");
-  const [editingVersion, setEditingVersion] = useState<number | null>(null);
-  const saving = useRef(false);
-  const prefix = useId();
+/** 인증에 쓰는 사업자 정보는 해당 학원의 신청과 검수 화면에서만 다룬다. */
+function AcademyForm({ academy, state }: { academy: Academy; state?: string }) {
+  const { academies } = useOwnerAcademy();
+  const router = useRouter(),
+    prefix = useId();
+  const form = useRef<HTMLFormElement>(null),
+    request = useRef(""),
+    saving = useRef(false);
+  const fresh = state === "new";
   const [edited, setEdited] = useState<AcademyDetails | null>(null);
-  const details = edited ?? (fresh ? emptyAcademy : academy);
+  const [version, setVersion] = useState<number | null>(null);
   const [consent, setConsent] = useState(!fresh);
-  const [files, setFiles] = useState<VerificationFile[]>([]);
+  const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<AcademyErrors>({});
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [showFailure, setShowFailure] = useState(showUploadFailure);
-  const status = showUploadFailure ? "changes" : academy.status;
-  const pending = !fresh && status === "pending";
-  const needsReview = !fresh && status === "changes";
-  const editing = !fresh && !pending;
-
-  /** 입력한 필드의 오류를 지우고 작성 중인 다른 값은 유지한다. */
+  const [dialog, setDialog] = useState<"delete" | "review" | "sent" | null>(
+    null,
+  );
+  const details =
+    edited ?? (fresh ? emptyAcademy : { ...emptyAcademy, ...academy });
+  const status =
+    state === "rejected"
+      ? "rejected"
+      : state === "changes" || state === "upload-error"
+        ? "changes"
+        : academy.status;
+  const pending = !fresh && (status === "pending" || status === "rejected");
+  const last = academy.submissions.at(-1);
+  /** 입력 중인 버전은 다른 탭의 변경과 충돌하는지 확인하는 데 사용한다. */
   function change(key: keyof AcademyDetails, value: string) {
-    setEditingVersion((version) => version ?? academy.version);
+    setVersion((v) => v ?? academy.version);
     setEdited({ ...details, [key]: value });
-    setErrors((prior) => ({ ...prior, [key]: undefined, form: undefined }));
+    setErrors((current) => ({ ...current, [key]: undefined, form: undefined }));
     setMessage("");
   }
-
-  /** 서버에서 돌려준 필드 오류로 이동한다. 첨부 실패 후 동일한 파일도 다시 고를 수 있다. */
-  function showErrors(next: AcademyErrors) {
-    setErrors(next);
-    requestAnimationFrame(() =>
-      form.current
-        ?.querySelector<HTMLElement>(
-          '[aria-invalid="true"],[data-invalid="true"]',
-        )
-        ?.focus(),
-    );
-  }
-
-  /** 파일 본문은 전송하지 않고 유효한 파일의 이름·크기만 현재 신청에 모은다. */
-  function chooseFiles(input: HTMLInputElement) {
-    const picked = Array.from(input.files || []).map(({ name, size }) => ({
-      name,
-      size,
-    }));
-    input.value = "";
-    if (!picked.length) return;
-    const error = picked.map(verificationFileError).find(Boolean);
-    if (error) {
-      setShowFailure(true);
-      setErrors({ ...errors, documents: error });
-      return;
-    }
-    setEditingVersion((version) => version ?? academy.version);
-    const unique = new Map(files.map((file) => [file.name, file]));
-    for (const file of picked) unique.set(file.name, file);
-    setFiles([...unique.values()]);
-    setShowFailure(false);
-    setErrors({ ...errors, documents: undefined });
-    setMessage("");
-  }
-
-  /** 한 번의 사용자 동작마다 선택한 학원만 저장하고 재시도 때 같은 신청 키를 사용한다. */
-  async function save(kind: "basic" | "documents" | "new") {
+  /** 신청 실패 시 입력을 유지하고 첫 오류로 이동한다. */
+  async function save(confirmed = false) {
     if (saving.current || pending) return;
     saving.current = true;
     setBusy(true);
     setMessage("");
+    setDialog(null);
     try {
       request.current ||= newPostingRequestKey();
-      const application = {
-        details,
-        consent,
-        files,
-        requestId: request.current,
-      };
-      const result =
-        kind === "new"
-          ? await applyForAcademy(application)
-          : kind === "basic"
-            ? await saveAcademyDetails(
-                academy.id,
-                editingVersion ?? academy.version,
-                details,
-                consent,
-              )
-            : await submitAcademyDocuments(
-                academy.id,
-                editingVersion ?? academy.version,
-                application,
-              );
+      const application = { details, consent, requestId: request.current };
+      const result = fresh
+        ? await applyForAcademy(application)
+        : await saveAcademyDetails(
+            academy.id,
+            version ?? academy.version,
+            application,
+            confirmed,
+          );
       if (!result.ok) {
-        showErrors(result.errors);
-        if (result.errors.form && !fresh) router.refresh();
+        setErrors(result.errors);
+        requestAnimationFrame(() =>
+          form.current
+            ?.querySelector<HTMLElement>(
+              "[aria-invalid=true],[data-invalid=true]",
+            )
+            ?.focus(),
+        );
         return;
       }
-      setErrors(
-        kind === "basic" && errors.documents
-          ? { documents: errors.documents }
-          : {},
-      );
-      setEdited(null);
-      if (kind !== "basic") {
-        setFiles([]);
-        setShowFailure(false);
-      }
+      setErrors({});
       request.current = "";
-      setEditingVersion(null);
+      setEdited(null);
+      setVersion(null);
       announceAcademyChange();
-      if (kind === "new") router.replace("/owner?state=branch");
+      const next = result.workspace.academies.find(
+        (a) => a.id === result.workspace.selectedId,
+      );
+      if (fresh) router.replace("/owner/academy");
+      else if (status === "changes") setDialog("sent");
       else
         setMessage(
-          kind === "basic"
-            ? "학원 기본 정보를 저장했어요."
-            : "인증 서류를 제출했어요. 심사 결과를 기다려 주세요.",
+          next?.status === "pending"
+            ? "재검수를 신청했어요."
+            : "학원 기본 정보를 저장했어요.",
         );
     } catch {
       setErrors({
-        form: "저장하지 못했어요. 입력한 내용으로 다시 시도해 주세요.",
+        form: "저장하지 못했어요. 입력을 확인하고 다시 시도해 주세요.",
       });
     } finally {
       saving.current = false;
       setBusy(false);
     }
   }
-
-  /** Enter 제출도 포커스된 버튼과 같은 저장 또는 신청을 실행한다. */
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  /** 재검수 시에만 추가 확인을 받는다. */
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const button = (event.nativeEvent as SubmitEvent).submitter;
-    void save(
-      fresh
-        ? "new"
-        : button?.getAttribute("value") === "documents"
-          ? "documents"
-          : "basic",
-    );
+    if (!fresh && status === "approved" && needsVerification(academy, details))
+      setDialog("review");
+    else void save();
   }
-
-  /** 각 필드의 레이블·오류를 연결하고 심사 중인 제출본은 읽기 전용으로 표시한다. */
+  /** 현재 원장의 다른 학원을 선택한다. */
+  async function switchTo(id: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await selectAcademy(id);
+      if (result.ok) {
+        announceAcademyChange();
+        router.replace("/owner/academy");
+      } else setErrors(result.errors);
+    } catch {
+      setErrors({ form: "학원을 전환하지 못했어요." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** 검수 중이거나 반려된 학원의 입력을 보호한다. */
   function field(key: keyof typeof labels) {
     return (
       <label className="svc-field">
-        <span>{labels[key]}</span>
+        <span>
+          {labels[key]} <b aria-hidden="true">*</b>
+        </span>
         <input
-          type={key === "phone" ? "tel" : "text"}
+          type={key === "openedOn" ? "date" : key === "phone" ? "tel" : "text"}
+          required
+          placeholder={placeholders[key]}
           aria-label={labels[key]}
           readOnly={pending}
-          value={details[key]}
+          value={details[key] ?? ""}
           aria-invalid={Boolean(errors[key])}
           aria-describedby={errors[key] ? prefix + key : undefined}
           onChange={(event) => change(key, event.target.value)}
@@ -264,65 +200,68 @@ function AcademyForm({
     <>
       <PageHeading
         eyebrow="학원 정보"
-        title="학원 등록·인증"
+        title={fresh ? "새 학원 등록" : "학원 등록·인증"}
         description={
           fresh
-            ? "이 학원의 기본 정보를 입력하고 인증 서류를 제출해 주세요."
-            : pending
-              ? "이 학원의 기본 정보와 제출한 인증 서류를 확인할 수 있어요."
-              : "학원 정보를 확인하고 권한 증빙을 제출해 주세요."
-        }
-        action={
-          <Status
-            tone={fresh ? "gray" : status === "approved" ? "green" : "amber"}
-          >
-            {fresh ? "새 학원" : statusLabel[status]}
-          </Status>
+            ? "학원 정보를 입력해 인증을 신청해 주세요."
+            : "학원 정보를 관리하고 인증 상태를 확인하세요."
         }
       />
       <form
         ref={form}
         className="svc-two-col oa-form"
+        onSubmit={submit}
         noValidate
-        onSubmit={onSubmit}
         aria-busy={busy}
       >
         <section className="svc-panel svc-form">
-          <h2>학원 기본 정보</h2>
-          {editing && (
-            <p className="svc-muted">
-              입력한 정보는 학원 인증 및 추천 진행에 사용됩니다.
+          {status === "changes" && !fresh && (
+            <p role="status" className="oa-warning">
+              보완 요청 · 대표자 이름을 수정한 뒤 다시 신청해 주세요.
             </p>
           )}
-          <div className="svc-field-grid">
+          <h2>학원 기본 정보</h2>
+          <p>사업자등록 정보와 동일하게 입력해 주세요.</p>
+          <fieldset disabled={busy} className="svc-field-grid">
+            {field("label")}
             {field("name")}
             {field("registration")}
+            {field("representative")}
+            {field("openedOn")}
             <div className="oa-region">
-              <b>학원 소재 지역</b>
+              <b>학원 소재 지역 *</b>
               {pending ? (
-                <p>{details.region || "지역 미설정"}</p>
+                <p>{details.region}</p>
               ) : (
                 <WorkRegionPicker
+                  required
                   value={details.region}
-                  onChange={(region) => change("region", region)}
-                  required={fresh}
+                  onChange={(value) => change("region", value)}
                   error={errors.region}
                 />
               )}
             </div>
             {field("address")}
             {field("phone")}
-          </div>
+          </fieldset>
+          <p>
+            면접이 확정되고 양쪽이 공개에 동의하면 강사에게 공개되는 연락처예요.
+          </p>
           {!pending && (
             <>
+              {!fresh && (
+                <p className="oa-warning">
+                  학원명, 소재 지역·주소, 사업자등록번호, 대표자 이름,
+                  개업일자를 변경하면 다시 검수해요. 담당자 연락처만 바꾸면
+                  인증은 유지돼요.
+                </p>
+              )}
               <label className="svc-check">
                 <input
                   type="checkbox"
                   checked={consent}
-                  aria-invalid={Boolean(errors.consent)}
-                  aria-describedby={
-                    errors.consent ? prefix + "consent" : undefined
-                  }
+                  disabled={busy}
+                  aria-invalid={!!errors.consent}
                   onChange={(e) => {
                     setConsent(e.target.checked);
                     setErrors({ ...errors, consent: undefined });
@@ -331,212 +270,148 @@ function AcademyForm({
                 입력한 정보가 사실임을 확인합니다.
               </label>
               {errors.consent && (
-                <small id={prefix + "consent"} className="svc-field-error">
+                <small role="alert" className="svc-field-error">
                   {errors.consent}
                 </small>
               )}
-            </>
-          )}
-          {editing && (
-            <div className="oa-save">
-              <button
-                type="submit"
-                value="basic"
-                className="svc-btn primary"
-                disabled={busy}
-              >
-                변경 내용 저장
-              </button>
-            </div>
-          )}
-          {errors.form && (
-            <p role="alert" className="svc-field-error">
-              {errors.form}
-              {editingVersion !== null &&
-                editingVersion !== academy.version && (
+              <div className="oa-save">
+                {fresh && (
                   <button
                     type="button"
-                    className="svc-btn quiet"
-                    onClick={() => {
-                      setEdited(null);
-                      setFiles([]);
-                      setErrors({});
-                      setEditingVersion(null);
-                      request.current = "";
-                      router.refresh();
-                    }}
+                    className="svc-btn outline"
+                    disabled={busy}
+                    onClick={() => setDialog("delete")}
                   >
-                    최신 정보 불러오기
+                    삭제
                   </button>
-                )}
-            </p>
-          )}
-          {message && (
-            <p role="status" className="svc-save-feedback">
-              {message}
-            </p>
-          )}
-        </section>
-        <div className="svc-stack">
-          <section className="svc-panel oa-documents">
-            <div className="svc-panel-head">
-              <h2>인증 서류</h2>
-              {!fresh && (
-                <Status tone={status === "approved" ? "green" : "amber"}>
-                  {statusLabel[status]}
-                </Status>
-              )}
-            </div>
-            {fresh && (
-              <p className="svc-muted">
-                사업자등록증과 운영 권한을 확인할 수 있는 서류를 이 학원에
-                제출해 주세요.
-              </p>
-            )}
-            {!fresh && (
-              <>
-                <FileRound
-                  submission={
-                    academy.submissions[academy.submissions.length - 1]
-                  }
-                  round={academy.submissions.length}
-                  status={
-                    pending
-                      ? "검토 대기"
-                      : needsReview
-                        ? "재제출 필요"
-                        : "확인 완료"
-                  }
-                />
-                {academy.submissions.length > 1 && (
-                  <details>
-                    <summary>이전 제출 내역</summary>
-                    {academy.submissions.slice(0, -1).map((s, i) => (
-                      <FileRound
-                        key={s.requestId}
-                        submission={s}
-                        round={i + 1}
-                        status="이전 제출"
-                      />
-                    ))}
-                  </details>
-                )}
-              </>
-            )}
-            {editing && (
-              <div className="svc-callout">
-                <b>
-                  {needsReview ? "보완 요청 항목" : "학원 운영 권한 확인 완료"}
-                </b>
-                <p>
-                  {needsReview
-                    ? "사업자등록증의 대표자명과 계정 담당자 정보가 일치하지 않습니다. 위임장 또는 최신 서류를 첨부해 주세요."
-                    : "학원 인증이 완료됐어요. 학원 정보가 변경되면 최신 서류로 교체해 주세요."}
-                </p>
-              </div>
-            )}
-            {!pending && (
-              <>
-                {files.length > 0 && (
-                  <ul className="oa-files">
-                    {files.map((f) => (
-                      <li key={f.name}>
-                        <FileText size={16} />
-                        <strong>{f.name}</strong>
-                        <button
-                          type="button"
-                          aria-label={f.name + " 삭제"}
-                          onClick={() =>
-                            setFiles(
-                              files.filter((item) => item.name !== f.name),
-                            )
-                          }
-                        >
-                          <X size={16} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <label className="svc-upload oa-upload">
-                  <Plus size={16} />
-                  <span>{fresh ? "인증 서류 선택" : "파일 교체하기"}</span>
-                  <small>PDF, JPG, PNG · 파일당 최대 10MB</small>
-                  <input
-                    ref={fileInput}
-                    aria-label={fresh ? "인증 서류 선택" : "파일 교체하기"}
-                    type="file"
-                    multiple
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    aria-invalid={Boolean(errors.documents)}
-                    aria-describedby={
-                      errors.documents || showFailure
-                        ? prefix + "upload"
-                        : undefined
-                    }
-                    onChange={(e) => chooseFiles(e.target)}
-                  />
-                </label>
-                {(errors.documents || showFailure) && (
-                  <div
-                    className="svc-upload-error"
-                    role="alert"
-                    id={prefix + "upload"}
-                  >
-                    <b>
-                      {showFailure
-                        ? "파일 업로드에 실패했어요"
-                        : "인증 서류를 확인해 주세요."}
-                    </b>
-                    <p>
-                      {errors.documents ||
-                        "네트워크 문제로 파일을 받지 못했습니다. 파일을 다시 선택해 주세요."}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowFailure(false);
-                        setErrors({ ...errors, documents: undefined });
-                        fileInput.current?.click();
-                      }}
-                    >
-                      다시 시도
-                    </button>
-                  </div>
                 )}
                 <button
                   type="submit"
-                  value="documents"
-                  className="svc-btn primary"
                   disabled={busy}
+                  className="svc-btn primary"
                 >
-                  {fresh
-                    ? "인증 신청"
-                    : needsReview
-                      ? "보완 서류 제출"
-                      : "변경 서류 제출"}
+                  {busy
+                    ? "신청 중…"
+                    : fresh
+                      ? "인증 신청"
+                      : status === "changes"
+                        ? "수정해서 다시 신청"
+                        : "변경 내용 저장"}
                 </button>
-              </>
+              </div>
+            </>
+          )}
+          {errors.form && <p role="alert">{errors.form}</p>}
+          {message && <p role="status">{message}</p>}
+        </section>
+        <aside className="academy-summary">
+          <section className="svc-panel">
+            <div className="svc-panel-head">
+              <h2>{fresh ? "학원별 인증 안내" : "인증 상태"}</h2>
+              <Status
+                tone={
+                  fresh ? "gray" : status === "approved" ? "green" : "amber"
+                }
+              >
+                {fresh ? "신청 전" : statusLabel[status]}
+              </Status>
+            </div>
+            {!fresh && last && (
+              <p>신청일 · {seoulDate.format(new Date(last.submittedAt))}</p>
             )}
+            <h3>
+              {fresh
+                ? "학원 인증"
+                : status === "changes"
+                  ? "보완 요청 항목 · 대표자 이름"
+                  : status === "rejected"
+                    ? "반려 사유"
+                    : "운영팀 안내"}
+            </h3>
+            <p>
+              {fresh
+                ? "학원마다 따로 신청해 주세요. 운영팀이 입력한 사업자 정보를 국세청 등록 정보와 대조합니다."
+                : status === "pending"
+                  ? "입력 정보를 확인하고 있어요. 인증이 완료되면 모집을 시작할 수 있어요."
+                  : status === "changes"
+                    ? "입력한 대표자 이름이 사업자등록 정보와 일치하지 않아요. 확인 후 다시 신청해 주세요."
+                    : status === "rejected"
+                      ? "신청한 학원의 운영 권한을 확인할 수 없어 인증이 반려됐어요."
+                      : "사업자 정보와 운영 권한을 확인했어요."}
+            </p>
+            <p className="academy-private">
+              <ShieldCheck size={18} />
+              사업자등록번호, 대표자 이름, 개업일자는 원장님과 운영팀만 확인할
+              수 있어요.
+            </p>
           </section>
           {!fresh && (
-            <section className="svc-panel svc-info">
-              <ShieldCheck size={19} />
-              <div>
-                <b>{pending ? "인증 대기" : "인증 후 가능한 기능"}</b>
-                <p>
-                  {pending
-                    ? "인증이 완료되면 이 학원으로 모집을 시작할 수 있어요."
-                    : "학원 인증이 완료되면 공고를 등록하고 익명 강사를 추천받을 수 있어요."}
-                </p>
-                <ServiceLink href="/owner/jobs/new">
-                  구인 초안 먼저 작성 <ArrowRight size={14} />
-                </ServiceLink>
-              </div>
+            <section className="svc-panel">
+              <h2>내 학원 목록</h2>
+              {academies.map((item) => (
+                <button
+                  className="academy-row"
+                  type="button"
+                  key={item.id}
+                  aria-pressed={item.id === academy.id}
+                  disabled={busy}
+                  onClick={() => switchTo(item.id)}
+                >
+                  <span>
+                    <b>{item.label}</b>
+                    <small>{item.region.replace(/^경상북도 /, "")}</small>
+                  </span>
+                  {statusLabel[item.id === academy.id ? status : item.status]}
+                </button>
+              ))}
+              <ServiceLink href="/owner/academy?state=new">
+                <Plus size={16} /> 학원 추가
+              </ServiceLink>
             </section>
           )}
-        </div>
+          <ServiceLink href="/owner/jobs/new">
+            구인 초안 먼저 작성 <ArrowRight size={15} />
+          </ServiceLink>
+        </aside>
       </form>
+      {dialog && (
+        <ConfirmationDialog
+          disabled={busy}
+          title={
+            dialog === "delete"
+              ? "작성 중인 학원을 삭제할까요?"
+              : dialog === "sent"
+                ? "다시 신청했어요"
+                : "학원 정보를 변경할까요?"
+          }
+          onClose={() => {
+            if (dialog === "sent") router.replace("/owner/academy");
+            setDialog(null);
+          }}
+          confirmLabel={
+            dialog === "delete"
+              ? "삭제"
+              : dialog === "sent"
+                ? "내 학원 전환"
+                : "변경 후 재검수"
+          }
+          onConfirm={() => {
+            if (dialog === "review") void save(true);
+            else
+              router.replace(
+                dialog === "sent" ? "/owner?state=branch" : "/owner/academy",
+              );
+          }}
+        >
+          <p>
+            {dialog === "delete"
+              ? "신청 전에 입력한 내용이 삭제돼요. 다른 학원 정보는 그대로 유지됩니다."
+              : dialog === "sent"
+                ? "수정한 정보를 운영팀이 확인하고 있어요. 검수가 끝나면 알림으로 알려드려요."
+                : "학원명·주소 또는 사업자 정보가 바뀌어 운영팀의 확인이 다시 필요합니다. 담당자 연락처만 바꾸면 다시 검수하지 않아요."}
+          </p>
+        </ConfirmationDialog>
+      )}
     </>
   );
 }

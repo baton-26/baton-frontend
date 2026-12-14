@@ -20,7 +20,7 @@ export const queueItems: QueueItem[] = [
     elapsed: "접수 3시간 전",
     href: "/admin/verifications/verification-101",
     urgency: "urgent",
-    detail: "사업자·담당 권한 서류 확인",
+    detail: "사업자 정보와 담당자 운영 권한 확인",
   },
   {
     id: "m-102",
