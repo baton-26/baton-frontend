@@ -22,6 +22,8 @@ export type Comparison = {
   jobRule: "필수" | "협의 가능";
   teacherRule: "필수" | "협의 가능";
   different: boolean;
+  /** 급여 범위를 넘었으나 협의할 수 있다고 서버가 판정한 경우다. */
+  near?: boolean;
 };
 /** 받은 추천 목록에 필요한 공개 필드만 포함한다. */
 export type Recommendation = {

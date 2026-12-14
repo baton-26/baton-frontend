@@ -16,8 +16,8 @@ import { Pill } from "./ui";
 export function Difference({ row }: { row: Comparison }) {
   return (
     <p className="rec-difference">
-      {row.label} · 공고 {row.job}({row.jobRule}) / 강사 {row.teacher}(
-      {row.teacherRule})
+      {row.label} {row.near ? "근접" : "차이"} · 공고 {row.job}({row.jobRule}) /
+      강사 {row.teacher}({row.teacherRule})
     </p>
   );
 }

@@ -473,7 +473,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 6px;
-  min-height: 38px;
+  min-height: 44px;
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
@@ -654,9 +654,7 @@
   border: 1px solid #dce4ef;
   background: #fff;
   border-radius: 14px;
-  position: sticky;
-  bottom: 16px;
-  z-index: 20;
+  position: static;
   box-shadow: 0 8px 28px #1c315012;
 }
 .cf-save-bar > span {
@@ -973,7 +971,6 @@
   }
   .cf-save-bar {
     padding: 13px 12px;
-    bottom: 8px;
     gap: 8px;
     flex-wrap: wrap;
   }
@@ -1000,9 +997,6 @@
   }
   .cf-popover-panel {
     padding: 10px;
-  }
-  .cf-choice-options label {
-    min-height: 42px;
   }
   .cf-dialog {
     padding: 22px 18px;

@@ -7,7 +7,10 @@ import {
   readLegacyProfile,
 } from "../instructor/profile";
 import Link from "next/link";
-import { type Recommendation, isPast } from "./recommendations";
+import {
+  type Recommendation,
+  isOngoingRecommendation,
+} from "./recommendations";
 import { RecommendationRows, PrivacyNote } from "./recommendation-list";
 import { ArrowRight, Check, Clock3, UserRound } from "lucide-react";
 import { Action, Heading } from "./ui";
@@ -26,7 +29,7 @@ export function ProfileHome({
   const saved =
     readLegacy && legacy ? homeSummary(readLegacyProfile(legacy), "") : summary;
   const seeking = usePreviewValue("baton:preview:seeking") !== "paused";
-  const active = recommendations.filter((row) => !isPast(row));
+  const active = recommendations.filter(isOngoingRecommendation);
   return (
     <>
       <Heading
@@ -65,12 +68,12 @@ export function ProfileHome({
       <div className="rec-stack">
         <section className="svc-panel svc2-seeking">
           <div>
-            <div className="svc-label">현재 구직 상태</div>
-            <h2>{seeking ? "구직 중" : "잠시 쉬는 중"}</h2>
+            <div className="svc-label">내 구직 상태</div>
+            <h2>{seeking ? "구직 중" : "추천 중지"}</h2>
             <p>
               {seeking
                 ? "조건에 맞는 새 추천을 받아요."
-                : "새 추천을 잠시 쉬어요. 기존 추천과 면접은 계속 확인할 수 있어요."}
+                : "새 추천을 잠시 받지 않아요. 기존 추천과 면접은 계속 확인할 수 있어요."}
             </p>
           </div>
           <button
