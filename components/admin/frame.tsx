@@ -25,8 +25,11 @@ const adminNav = [
 /** 운영자 메뉴와 현재 업무를 모바일·데스크톱 내비게이션에 표시한다. */
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const current =
-    adminNav.find((item) => item.href === path)?.label ?? "업무 현황";
+  const current = path.startsWith("/admin/reports/")
+    ? "신고·제재"
+    : path.startsWith("/admin/matches/")
+      ? "매칭 관리"
+      : (adminNav.find((item) => item.href === path)?.label ?? "업무 현황");
   return (
     <div className="svc-app admin-shell">
       <aside className="svc-sidebar admin-sidebar">
@@ -62,11 +65,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="svc-main">
         <header className="svc-topbar">
-          <MobileMenuDrawer
-            items={adminNav}
-            current={current}
-            title="운영자"
-          />
+          <MobileMenuDrawer items={adminNav} current={current} title="운영자" />
           <div className="svc-crumb">
             <span>바톤 운영</span>
             <span>/</span>

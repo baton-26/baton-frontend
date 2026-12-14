@@ -1,7 +1,8 @@
 "use client";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { CancelInterview, VenueInput } from "./interview-controls";
-import { slotLabels, type Slot } from "./match-preview";
+import { slotLabels } from "./match-preview";
+import type { Slot } from "./interview-types";
 
 import type { ScheduleProps, ScheduleChange } from "./interview-types";
 import { saveSchedule } from "@/app/matches/_lib/interview-actions";

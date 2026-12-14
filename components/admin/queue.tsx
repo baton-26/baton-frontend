@@ -38,7 +38,11 @@ const screenLinks = [
   ["업무 현황", "/admin"],
   ["인증 검수", "/admin/verifications/verification-101"],
   ["매칭 조율", "/admin/matches/match-101"],
-  ["신고·제재", "/admin/reports/report-101"],
+  ["공고 내용 신고", "/admin/reports/report-101"],
+  ["프로필 내용 신고", "/admin/reports/report-102"],
+  ["면접 결과 대리 기록", "/admin/matches/482131/result?state=operator-past"],
+  ["공고 둘러보기", "/jobs"],
+  ["익명 공고 상세", "/jobs/BT-1048"],
 ];
 /** 업무 목록에서 검색·유형 필터·상세 이동과 알림 재시도를 제공한다. */
 export function AdminHome() {
@@ -64,26 +68,20 @@ export function AdminHome() {
         status: state.verification.decision,
         urgency: "normal",
       };
-    if (item.id === "r-101" && state.report)
-      return {
-        ...item,
-        status: "처리 완료",
-        assignee: "김수민",
-        urgency: "normal",
-      };
+    if (
+      (item.id === "r-101" && state.report) ||
+      (item.id === "r-102" && state.profileReport)
+    )
+      return { ...item, status: "처리 완료", urgency: "normal" };
     if (item.type === "알림 발송 실패" && retried)
       return { ...item, status: "재시도 요청" };
-    if (item.href.startsWith("/admin/matches/"))
-      return {
-        ...item,
-        assignee: state.assignee ?? item.assignee,
-        status:
-          item.id === "m-101"
-            ? (state.matchAction ?? item.status)
-            : item.status,
-      };
+    if (item.id === "m-102" && state.matchAction)
+      return { ...item, status: state.matchAction, urgency: "normal" };
     return item;
   });
+  const reports = rows.filter(
+    (row) => row.type === "신고" && row.status !== "처리 완료",
+  ).length;
   const filtered = rows.filter((item) => {
     const group = item.href.startsWith("/admin/matches/")
       ? "매칭 조율"
@@ -115,24 +113,30 @@ export function AdminHome() {
           </span>
           <b>{state.verification ? 0 : 1}</b>
           <small>
-            {state.verification
-              ? "검수 결정 기록 완료"
-              : "한길학원 · 접수 3시간"}
+            {state.verification ? "검수 결정 기록 완료" : "구미시 · 접수 3시간"}
           </small>
         </article>
         <article>
           <span>
             <BriefcaseBusiness size={16} /> 매칭 조율
           </span>
-          <b>3</b>
-          <small>후보 부족 1 · 조건 확인 1 · 일정 지연 1</small>
+          <b>{state.matchAction ? 1 : 2}</b>
+          <small>
+            {state.matchAction ? "추천 전달 완료" : "추천 대기 1"} · 일정 지연 1
+          </small>
         </article>
         <article>
           <span>
             <Flag size={16} /> 신규 신고
           </span>
-          <b>{state.report ? 0 : 1}</b>
-          <small>{state.report ? "처리 결과 기록 완료" : "접수 25분 전"}</small>
+          <b>{reports}</b>
+          <small>
+            {!reports
+              ? "처리 결과 기록 완료"
+              : state.report
+                ? "검토 중 1건"
+                : "접수 25분 전"}
+          </small>
         </article>
         <article>
           <span>
@@ -200,7 +204,7 @@ export function AdminHome() {
                     item.urgency === "urgent" ? "admin-row-urgent" : ""
                   }
                 >
-                  <td className="admin-row-end">
+                  <td>
                     <div className="admin-target-cell">
                       <b>{item.type}</b>
                       <span>{item.target}</span>
@@ -211,7 +215,7 @@ export function AdminHome() {
                     <Chip
                       tone={
                         (item.id === "v-101" && state.verification) ||
-                        (item.id === "r-101" && state.report)
+                        item.status === "처리 완료"
                           ? "gray"
                           : item.type === "신고"
                             ? "red"
@@ -256,7 +260,10 @@ export function AdminHome() {
                         {retried ? "재시도 요청됨" : "재시도"}
                       </button>
                     ) : (
-                      <PageTitleLink href={item.href} label={item.type} />
+                      <PageTitleLink
+                        href={item.href}
+                        label={item.type + " " + item.target}
+                      />
                     )}
                   </td>
                 </tr>
