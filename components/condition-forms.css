@@ -45,7 +45,7 @@
   border-radius: 99px;
   color: #3454c2;
   padding: 8px 13px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -68,7 +68,7 @@
   justify-content: space-between;
   gap: 12px;
   margin: 0 0 24px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--cf-muted);
 }
 .cf-form-intro span {
@@ -129,7 +129,7 @@
 .cf-section-head p {
   margin: 5px 0 0;
   color: var(--cf-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .cf-grid {
@@ -166,7 +166,7 @@
 .cf-other-heading small {
   flex: none;
   color: var(--cf-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
@@ -200,7 +200,7 @@
 }
 .cf-hint,
 .cf-error {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--cf-muted);
 }
@@ -227,7 +227,7 @@
   font-size: 13px;
 }
 .cf-error-summary span {
-  font-size: 12px;
+  font-size: 13px;
 }
 .cf-select {
   position: relative;
@@ -267,7 +267,7 @@
   background: transparent;
   color: #627086;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 .cf-segments button[aria-pressed="true"] {
@@ -318,14 +318,14 @@
   font-variant-numeric: tabular-nums;
 }
 .cf-time-range > span {
-  font-size: 12px;
+  font-size: 13px;
   color: #8792a3;
 }
 .cf-check {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   color: #58657c;
   cursor: pointer;
@@ -349,7 +349,7 @@
   right: 13px;
   top: 14px;
   color: #6b7890;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cf-pay-block {
   background: #f8faff;
@@ -370,7 +370,7 @@
   margin: 0;
 }
 .cf-pay-heading > span {
-  font-size: 11px;
+  font-size: 13px;
   color: #66758c;
 }
 .cf-pay-grid {
@@ -379,7 +379,7 @@
   gap: 12px;
 }
 .cf-pay-block > p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: #66758c;
   margin: 14px 0 0;
@@ -394,7 +394,7 @@
   margin: 0 0 6px;
 }
 .cf-flexibility p {
-  font-size: 11px;
+  font-size: 13px;
   color: #65728a;
   margin: 0;
 }
@@ -450,7 +450,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   margin: 2px 2px 10px;
 }
 .cf-popover-heading span {
@@ -473,9 +473,9 @@
   align-items: center;
   gap: 6px;
   padding: 8px 6px;
-  min-height: 38px;
+  min-height: 44px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .cf-choice-options label > span {
@@ -502,7 +502,7 @@
   border: 0;
   background: #edf2ff;
   color: #3457cc;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 7px;
   font-weight: 700;
 }
@@ -521,10 +521,10 @@
   box-shadow: none !important;
   padding: 8px 6px !important;
   min-height: 36px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 .cf-empty {
-  font-size: 12px;
+  font-size: 13px;
   color: #68758c;
   line-height: 1.7;
   margin: 12px 4px;
@@ -549,7 +549,7 @@
   align-items: center;
 }
 .cf-day-time-list b {
-  font-size: 12px;
+  font-size: 13px;
   flex: 0 0 43px;
 }
 .cf-day-time-list .cf-time-range {
@@ -567,7 +567,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   color: #596c8c;
   padding: 18px 20px;
   background: #f7f9ff;
@@ -583,7 +583,7 @@
   padding: 23px 20px 18px;
 }
 .cf-preview-title > span {
-  font-size: 11px;
+  font-size: 13px;
   color: #66748a;
 }
 .cf-preview-title h2 {
@@ -604,7 +604,7 @@
   justify-content: space-between;
   border-bottom: 1px solid #edf0f6;
   padding: 13px 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .cf-preview dt {
@@ -621,7 +621,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: #67758e;
   padding: 18px 20px 0;
@@ -639,7 +639,7 @@
   border-radius: 9px;
   background: #f5f7fb;
   color: #65738a;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .cf-privacy p {
@@ -654,13 +654,11 @@
   border: 1px solid #dce4ef;
   background: #fff;
   border-radius: 14px;
-  position: sticky;
-  bottom: 16px;
-  z-index: 20;
+  position: static;
   box-shadow: 0 8px 28px #1c315012;
 }
 .cf-save-bar > span {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: #66748a;
   max-width: 160px;
@@ -678,7 +676,7 @@
   border: 1px solid transparent;
   padding: 11px 16px;
   border-radius: 9px;
-  font-size: 12px !important;
+  font-size: 13px !important;
   white-space: nowrap;
   font-weight: 700 !important;
   text-decoration: none;
@@ -701,7 +699,7 @@
   border-color: #d5dfed;
 }
 .cf-save-message {
-  font-size: 12px;
+  font-size: 13px;
   color: #376747;
   margin: 0;
   line-height: 1.7;
@@ -719,7 +717,7 @@
   border-radius: 11px;
   background: #edf2ff;
   padding: 12px 16px;
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 18px;
 }
 .cf-draft-notice button {
@@ -752,7 +750,7 @@
   align-items: flex-start;
 }
 .cf-dialog-head span {
-  font-size: 12px;
+  font-size: 13px;
   color: #60708c;
 }
 .cf-dialog-head h2 {
@@ -784,7 +782,7 @@
   gap: 14px;
   padding: 10px 0;
   border-bottom: 1px solid #edf0f6;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .cf-review-rows dt {
@@ -801,7 +799,7 @@
 }
 .cf-review-notes {
   padding: 16px 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .cf-review-notes b {
@@ -819,7 +817,7 @@
   background: #f2f5fd;
   border-radius: 10px;
   color: #5d6e8b;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .cf-review-privacy svg {
@@ -896,7 +894,7 @@
     padding: 6px 8px;
   }
   .cf-form-intro {
-    font-size: 11px;
+    font-size: 13px;
     gap: 10px;
     margin-bottom: 18px;
   }
@@ -916,7 +914,7 @@
     font-size: 18px;
   }
   .cf-section-head p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .cf-layout {
     gap: 20px;
@@ -929,13 +927,13 @@
     min-height: 48px;
   }
   .cf-label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .cf-time-range input {
     font-size: 14px !important;
   }
   .cf-segments button {
-    font-size: 12px;
+    font-size: 13px;
     min-height: 36px;
   }
   .cf-days button {
@@ -952,7 +950,7 @@
     gap: 10px;
   }
   .cf-flexibility-grid .cf-label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .cf-pay-block {
     padding: 16px 13px;
@@ -969,17 +967,16 @@
   }
   .cf-unit-input > span {
     top: 16px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .cf-save-bar {
     padding: 13px 12px;
-    bottom: 8px;
     gap: 8px;
     flex-wrap: wrap;
   }
   .cf-save-bar > span {
     flex-basis: 100%;
-    font-size: 11px;
+    font-size: 13px;
   }
   .cf-save-bar > div {
     width: 100%;
@@ -1000,9 +997,6 @@
   }
   .cf-popover-panel {
     padding: 10px;
-  }
-  .cf-choice-options label {
-    min-height: 42px;
   }
   .cf-dialog {
     padding: 22px 18px;
@@ -1050,7 +1044,7 @@
 }
 .wr-step-label {
   color: #59677d;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
 }
@@ -1102,7 +1096,7 @@
 .wr-group {
   padding: 10px 10px 2px;
   color: #637086;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .wr-option {
@@ -1158,7 +1152,7 @@
 }
 .wr-multi-label {
   color: #637086;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .wr-picker[data-multiple] .wr-menu {
@@ -1190,7 +1184,7 @@
   margin-top: 9px;
   padding-top: 8px;
   border-top: 1px solid #e4e9f1;
-  font-size: 12px;
+  font-size: 13px;
 }
 .wr-menu-foot > span {
   color: #546681;
@@ -1235,7 +1229,7 @@
   border-radius: 8px;
   background: #f2f5ff;
   color: #3654a8;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .wr-tags button:hover {
@@ -1275,7 +1269,7 @@
   border: 0;
   background: transparent;
   color: #3654bc;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   padding: 5px 6px;
   cursor: pointer;
@@ -1297,7 +1291,7 @@
   padding: 8px 12px;
   background: #f1f4ff;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: #42547a;
 }
 .wr-legacy p {
@@ -1318,4 +1312,26 @@
 .cf-preview dd,
 .cf-review-rows dd {
   white-space: pre-line;
+}
+
+/* 미리보기를 확인한 다음 저장하도록 좁은 화면에서도 같은 문서 순서를 유지한다. */
+.cf-layout > .cf-save-bar,
+.cf-layout > .cf-save-message {
+  grid-column: 1 / -1;
+}
+.cf-layout > .cf-save-bar > span {
+  max-width: none;
+}
+.cf-layout > .cf-save-message:empty {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .cf-layout > .cf-save-bar > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cf-layout > .cf-save-bar .cf-button {
+    white-space: normal;
+    padding-inline: 8px;
+  }
 }

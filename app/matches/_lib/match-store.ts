@@ -1,6 +1,10 @@
 import "server-only";
 import { readSession } from "@/app/jobs/_lib/preview-store";
-import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
+import {
+  readCatalog,
+  saveCatalog,
+  type RecruitmentCatalog,
+} from "@/app/jobs/_lib/recruitment-store";
 import {
   legacyRound,
   roundId,
@@ -60,13 +64,27 @@ async function summary(
     role,
     area: updated?.area ?? match.area,
     subject: updated?.subject ?? match.subject,
+    ...(status !== "unmatched"
+      ? {
+          publicTitle: updated?.publicTitle ?? match.publicTitle,
+          ...(role === "instructor" ? { pay: updated?.pay ?? match.pay } : {}),
+        }
+      : {}),
     ...(role === "owner" ? { ownerJobId: match.jobId } : {}),
     deadline: state.deadline ?? match.deadline,
     fit: updated?.fit ?? match.fit,
     status,
     ...(result ? { resultStatus: result } : {}),
+    ...(role === "instructor" &&
+    interview?.stage === "offered" &&
+    !interviewOnHold(interview)
+      ? { selectSchedule: true }
+      : {}),
     ...(role === "owner" && result === "undecided" && interview?.resultRequested
-      ? { resultRequested: true }
+      ? {
+          resultRequested: true,
+          resultRequestedAt: interview.resultRequestedAt,
+        }
       : {}),
     differences:
       status === "unmatched"
@@ -80,13 +98,14 @@ async function summary(
 export async function recommendations(
   session: Session,
   jobId?: string,
+  snapshot?: RecruitmentCatalog,
 ): Promise<Recommendation[]> {
   if (session.role === "guest") return [];
   const role = session.role;
   const matches = matchFixtures.filter(
     (match) => party(match, session) && (!jobId || match.jobId === jobId),
   );
-  const catalog = await readCatalog();
+  const catalog = snapshot ?? (await readCatalog());
   const now = Date.now();
   return Promise.all(
     matches.map(async (match) => {
@@ -130,6 +149,11 @@ export async function matchDetail(
       round: roundId(match, round),
       change,
       interviewEnded: interviewEnded(round.interview),
+      cancellation: round.interview?.cancelledBy
+        ? round.interview.cancelledBy === session.role
+          ? "self"
+          : "other"
+        : undefined,
       conditions: [],
       comparison: [],
       notes: [],
@@ -158,7 +182,10 @@ export async function matchDetail(
             ["근무 지역", match.area],
             ["경력", match.experience],
             ["근무 일정", match.hours],
-            ["근무 시작 예정일", "2027년 1월 4일"],
+            [
+              "근무 시작 예정일",
+              pair.job.startFlexible ? "협의 가능" : "2027년 1월 4일",
+            ],
             ["근무 기간", "장기"],
           ]),
     notes: owner
@@ -200,6 +227,7 @@ export async function submitIntent(
       ...current,
       revision: current.revision + 1,
       intents: { ...current.intents, [role]: intent },
+      respondedAt: { ...current.respondedAt, [role]: new Date().toISOString() },
     };
     return { ...before, rounds: { ...before.rounds, [number]: next } };
   });

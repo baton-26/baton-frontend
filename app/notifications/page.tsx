@@ -5,8 +5,10 @@ import { previewOptions } from "@/app/_preview";
 
 /** 알림함 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/notifications">) {
-  const { role, state } = await previewOptions(searchParams);
-  return <MemberPages path="/notifications" state={state} role={role} />;
+  const { role, state, tab } = await previewOptions(searchParams);
+  return (
+    <MemberPages path="/notifications" state={state} tab={tab} role={role} />
+  );
 }
 
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */

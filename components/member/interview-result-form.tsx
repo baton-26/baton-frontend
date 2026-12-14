@@ -39,7 +39,7 @@ function Choice({
   );
 }
 
-/** 확정된 면접의 진행 여부를 선택하고, 그 선택에 필요한 값만 원장의 명시적인 제출로 저장한다. */
+/** 확정된 면접의 진행 여부를 선택하고, 그 선택에 필요한 값만 기록자의 명시적인 제출로 저장한다. */
 export function InterviewResultForm({
   number,
   posting,
@@ -47,6 +47,7 @@ export function InterviewResultForm({
   revision,
   undecided,
   requested,
+  onOperatorSave,
 }: {
   number: string;
   posting: string;
@@ -54,6 +55,7 @@ export function InterviewResultForm({
   revision: number;
   undecided: boolean;
   requested: boolean;
+  onOperatorSave?: (decision: ResultDecision) => boolean;
 }) {
   const [held, setHeld] = useState<boolean | null>(undecided ? true : null);
   const [hiring, setHiring] = useState<HiringOutcome | null>(
@@ -79,6 +81,12 @@ export function InterviewResultForm({
     setError("");
     startTransition(async () => {
       try {
+        // 운영자용 시안에서는 원장 전용 저장 요청을 호출하지 않는다.
+        if (onOperatorSave) {
+          if (!onOperatorSave(decision))
+            setError("대리 기록을 저장하지 못했어요.");
+          return;
+        }
         if (!(await saveInterviewResult(number, revision, decision))) {
           setError("면접 기록이 변경됐어요. 최신 내용을 확인해 주세요.");
           return;
@@ -108,7 +116,10 @@ export function InterviewResultForm({
       <dl className="ir-facts">
         <div>
           <dt>매칭</dt>
-          <dd>TC-{number}</dd>
+          <dd>
+            {onOperatorSave ? "매칭 " : "TC-"}
+            {number}
+          </dd>
         </div>
         <div>
           <dt>공고</dt>

@@ -33,24 +33,27 @@ export function boardReturnPath(value: unknown) {
 
 /** 공개 가능한 구조화된 조건으로 목록과 상세의 제목을 만든다. */
 export function positionName(job: BoardJob) {
-  const levels = job.teaching?.grades.map((grade) => {
+  return publicPosition(job.subjects, job.lesson, job.teaching?.grades);
+}
+/** 로그인에 따라 허용된 학년만 사용한다. 작성자가 입력한 제목은 익명 화면으로 전달하지 않는다. */
+export function publicPosition(
+  subjects: string[],
+  lessonType: string,
+  grades?: string[],
+) {
+  const levels = grades?.map((grade) => {
     if (grade.startsWith("초")) return "초등";
     if (grade.startsWith("중")) return "중등";
     if (grade.startsWith("고")) return "고등";
     return grade;
   });
   const lesson =
-    job.lesson === "정규 강의"
+    lessonType === "정규 강의"
       ? "정규"
-      : job.lesson === "파트 강의"
+      : lessonType === "파트 강의"
         ? "파트"
-        : job.lesson;
-  return [
-    [...new Set(levels)].join("·"),
-    job.subjects.join("·"),
-    lesson,
-    "강사",
-  ]
+        : lessonType;
+  return [[...new Set(levels)].join("·"), subjects.join("·"), lesson, "강사"]
     .filter(Boolean)
     .join(" ");
 }

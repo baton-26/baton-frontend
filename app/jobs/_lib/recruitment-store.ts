@@ -1,4 +1,6 @@
 import "server-only";
+import type { NoticeState } from "@/app/notifications/_lib/member-state";
+import type { ScheduleDelivery } from "@/app/notifications/_lib/schedule-delivery";
 import type { MatchRound } from "@/app/matches/_lib/condition-round";
 import type { InstructorProfile } from "@/components/instructor/profile";
 import { join } from "node:path";
@@ -20,6 +22,8 @@ export type StoredRecruitment = OwnerRecruitment & {
 /** 공고 변경 하나를 원자적으로 반영하는 시연 DB다. */
 export type RecruitmentCatalog = {
   rounds?: Record<string, MatchRound>;
+  noticeStates?: Record<string, NoticeState>;
+  scheduleDeliveries?: ScheduleDelivery[];
   profiles?: Record<string, { revision: number; profile: InstructorProfile }>;
   revision: number;
   records: Record<string, StoredRecruitment>;

@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Loading from "@/app/loading";
+import { currentMember } from "@/app/notifications/_lib/member-state";
 import { GuidePrototype } from "@/components/guide-prototype";
 import { previewOptions } from "@/app/_preview";
 
 /** 역할별 이용 안내 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/guide">) {
-  const { role } = await previewOptions(searchParams, "owner");
-  return <GuidePrototype initialRole={role} />;
+  const member = await currentMember();
+  const { role } = await previewOptions(searchParams, member?.role ?? "owner");
+  return <GuidePrototype initialRole={role} memberRole={member?.role} />;
 }
 
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */

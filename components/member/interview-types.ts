@@ -5,10 +5,9 @@ export const INTERVIEW_MINUTES = 45;
 
 /** 서버가 현재 참여자에게 허용한 면접 조건 변경 안내다. */
 export type InterviewChangeView = {
-  status: "decide" | "wait" | "ended" | "notice" | "continued";
+  status: "ended" | "notice";
   subject: "공고 조건" | "강사 희망 조건";
   rows: ConditionDelta[];
-  deadline?: string;
 };
 
 /** 기존 일정 화면이 사용하는 비식별 면접 시간 후보다. */
@@ -19,10 +18,13 @@ export type InterviewSchedule = {
   stage: "accepted" | "offered" | "selected" | "requested" | "confirmed";
   slots: Slot[];
   selection?: string;
+  /** 장소는 일정 조율 중 원장 응답에만 있다. */
+  venue?: string;
+  defaultVenue?: string;
 };
 /** 이전부터 제공하던 일정 화면의 명시적인 네 동작이다. */
 export type ScheduleChange =
-  | { stage: "offered"; slots: Slot[] }
+  | { stage: "offered"; slots: Slot[]; venue: string }
   | { stage: "selected"; selection: string }
   | { stage: "requested" | "confirmed" };
 /** 면접 화면에 전달하는 공개 가능 조건이다. */
@@ -42,6 +44,7 @@ export type ScheduleProps = {
   match: InterviewSummary;
   progress: InterviewSchedule;
   rescheduling?: boolean;
+  editable: boolean;
   change?: InterviewChangeView;
 };
 /** 양측 동의와 일정 확정 뒤 해당 역할에게 공개 가능한 상대방 정보다. */
@@ -49,6 +52,9 @@ export type ReleasedContact = { name: string; phone: string; place?: string };
 /** 동의 페이지가 받을 수 있는 내 동의와 선택적인 공개 결과다. */
 export type DisclosureView = {
   consented: boolean;
+  mine: ReleasedContact | null;
+  defaultVenue?: string;
+  previousVenue?: string;
   contact: ReleasedContact | null;
   slot: Slot | null;
   revision: number;

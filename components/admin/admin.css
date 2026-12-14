@@ -1486,3 +1486,100 @@
     grid-template-columns: auto minmax(0, 1fr) minmax(42px, auto);
   }
 }
+
+.admin-facts {
+  margin: 14px 0 20px;
+  min-width: 0;
+}
+.admin-facts > div {
+  display: grid;
+  grid-template-columns: minmax(78px, 0.46fr) minmax(0, 1fr);
+  padding: 12px 0;
+  gap: 12px;
+  border-bottom: 1px solid #e8ecf3;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.admin-facts dt,
+.admin-demo {
+  color: #56657f;
+}
+.admin-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.admin-pair {
+  padding: 18px;
+  background: #f5f7fc;
+  border-radius: 14px;
+  margin-block: 16px;
+}
+.admin-pair p,
+.admin-direct p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.admin-direct .svc-btn {
+  min-height: 46px;
+  margin-top: 12px;
+  width: 100%;
+  white-space: normal;
+}
+.admin-direct label:first-child {
+  margin-top: 0;
+}
+.admin-shell .admin-field textarea {
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  field-sizing: content;
+  min-height: 108px;
+  max-height: 48vh;
+  line-height: 1.6;
+}
+.admin-shell .admin-field {
+  min-width: 0;
+}
+.admin-shell .admin-field select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.admin-shell .admin-report-copy h2 {
+  margin-bottom: 12px;
+}
+.admin-shell .admin-report-copy p,
+.admin-shell .admin-report-copy b {
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-report-layout,
+.admin-shell .admin-match-layout,
+.admin-shell .admin-direct {
+  min-width: 0;
+}
+.admin-shell .admin-table td:first-child {
+  grid-column: 1/-1;
+}
+.admin-shell .ir-page {
+  max-width: 820px;
+  margin: 0 auto;
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .admin-facts > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .admin-shell .admin-info-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-shell .admin-field select {
+    padding-inline: 8px;
+  }
+  .admin-shell .admin-pair {
+    padding: 12px;
+  }
+}

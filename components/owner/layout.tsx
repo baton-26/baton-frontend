@@ -1,13 +1,13 @@
 "use client";
 import {
   ArrowRight,
-  Bell,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
   House,
   Settings,
 } from "lucide-react";
+import { NotificationBell } from "../member/notification-bell";
 import { AcademySwitcher } from "./academy-switcher";
 import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
@@ -70,14 +70,18 @@ const ownerNav = [
   { name: "학원 정보", href: "/owner/academy", icon: House },
   { name: "내 계정", href: "/account?role=owner", icon: Settings },
 ];
+/** 원장 화면에서 현재 활성화할 메뉴를 결정한다. */
+function ownerMenuPath(path: string) {
+  if (path === "/account") return "/account?role=owner";
+  if (path === "/notifications") return undefined;
+  if (path === "/owner/academy") return path;
+  if (path.includes("/candidates") || path.startsWith("/matches/"))
+    return "/proposals?role=owner";
+  return "/owner";
+}
 /** 원장 메뉴에서 현재 위치를 표시한다. */
 function Sidebar({ path }: { path: string }) {
-  const activePath =
-    path.includes("/candidates") || path.startsWith("/matches/")
-      ? "/proposals?role=owner"
-      : path === "/owner/academy"
-        ? path
-        : "/owner";
+  const activePath = ownerMenuPath(path);
   return (
     <aside className="svc-sidebar">
       <Brand />
@@ -119,19 +123,18 @@ export function AppFrame({
   children,
   path,
   state,
+  screenTitle,
 }: {
   children: React.ReactNode;
   path: string;
   state?: string;
+  screenTitle?: string;
 }) {
-  const activePath =
-    path.includes("/candidates") || path.startsWith("/matches/")
-      ? "/proposals?role=owner"
-      : path === "/owner/academy"
-        ? path
-        : "/owner";
+  const activePath = ownerMenuPath(path);
   const current =
-    ownerNav.find((item) => item.href === activePath)?.name ?? "홈 · 내 구인";
+    ownerNav.find((item) => item.href === activePath)?.name ??
+    screenTitle ??
+    "홈 · 내 구인";
   return (
     <div className="svc-app">
       <Sidebar path={path} />
@@ -146,19 +149,16 @@ export function AppFrame({
             current={current}
             title="원장 메뉴"
           />
+          {screenTitle && <b className="notice-mobile-title">{screenTitle}</b>}
           <div className="oa-switch-wrap">
             <span className="oa-crumb">원장 서비스　 /</span>
             <AcademySwitcher key={path + (state || "")} state={state} />
           </div>
           <div>
-            <ServiceLink
-              href="/notifications?role=owner"
-              className="svc-icon-btn"
-              aria-label="알림"
-            >
-              <Bell size={19} />
-              <i />
-            </ServiceLink>
+            <NotificationBell
+              role="owner"
+              current={path === "/notifications"}
+            />
             <span className="svc-top-user">원장님</span>
             <span className="svc-avatar small">한</span>
           </div>

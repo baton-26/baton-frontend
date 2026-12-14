@@ -1,84 +1,104 @@
 "use client";
-import { usePreviewValue, writePreviewValue } from "../preview-storage";
-
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  Clock3,
   FileText,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { readMemberNotices } from "@/app/notifications/_lib/actions";
+import type { MemberNotice } from "./notification-types";
+import { announceNoticeChange } from "./notification-bell";
 import { Action, Heading } from "./ui";
 
-/** 역할별 예시 알림을 분류하고 읽음 상태를 관리한다. */
-export function Notifications({ role }: { role: string }) {
-  const [tab, setTab] = useState("전체");
-  const readKey = "baton:preview:notifications:" + role;
-  const read = (usePreviewValue(readKey) ?? "n3,n4").split(",");
-  const notifications = [
-    {
-      id: "n1",
-      group: "오늘 · 12월 1일",
-      kind: "추천",
-      title:
-        role === "owner"
-          ? "새로운 익명 강사가 추천됐어요"
-          : "새로운 추천 공고가 도착했어요",
-      summary: "익명 조건과 응답 기한을 확인해 주세요.",
-      time: "오전 10:42",
-      href: "/proposals?role=" + role,
-      icon: FileText,
-    },
-    {
-      id: "n2",
-      group: "오늘 · 12월 1일",
-      kind: "면접",
-      title:
-        role === "owner"
-          ? "면접 후보 시간을 확인해 주세요"
-          : "면접 후보 시간을 선택해 주세요",
-      summary: "중등 수학 정규 강사 · 후보 시간 3개",
-      time: "오전 09:15",
-      href: "/proposals?role=" + role,
-      icon: CalendarDays,
-    },
-    {
-      id: "n3",
-      group: "이전 · 11월 30일",
-      kind: "계정",
-      title:
-        role === "owner"
-          ? "학원 정보 확인이 필요해요"
-          : "프로필 확인이 필요해요",
-      summary:
-        role === "owner"
-          ? "학원 주소와 담당자 정보를 확인해 주세요."
-          : "시작 가능일을 입력하면 프로필이 더 정확해져요.",
-      time: "오후 4:20",
-      href: role === "owner" ? "/owner/academy" : "/instructor/profile",
-      icon: UserRound,
-    },
-    {
-      id: "n4",
-      group: "이전 · 11월 29일",
-      kind: "면접",
-      title: "면접 일정이 확정됐어요",
-      summary: "양측 공개 동의 후 면접 정보를 확인할 수 있어요.",
-      time: "오전 11:02",
-      href: "/proposals?role=" + role,
-      icon: ShieldCheck,
-    },
-  ];
-  const shown = notifications.filter(
-    (n) =>
-      tab === "전체" ||
-      (tab === "읽지 않음" ? !read.includes(n.id) : n.kind === tab),
-  );
-  /** 읽음 상태를 먼저 반영한 뒤 알림의 목적지로 이동한다. */
-  function mark(id: string) {
-    if (!read.includes(id)) writePreviewValue(readKey, [...read, id].join(","));
+const icons = {
+  file: FileText,
+  clock: Clock3,
+  calendar: CalendarDays,
+  account: UserRound,
+  confirmed: ShieldCheck,
+};
+const filters = {
+  전체: "",
+  "읽지 않음": "unread",
+  추천: "recommendation",
+  면접: "interview",
+  계정: "account",
+} as const;
+type Filter = keyof typeof filters;
+const tabs = Object.keys(filters) as Filter[];
+const day = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "long",
+  day: "numeric",
+});
+const clock = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+const dayKey = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** 서버의 발송 순서와 날짜를 유지하면서 실제 알림을 열 때에만 읽음으로 바꾼다. */
+export function Notifications({
+  items,
+  initialFilter = "",
+}: {
+  items: MemberNotice[];
+  initialFilter?: string;
+}) {
+  const query = useSearchParams();
+  const current =
+    query.get("tab") ??
+    (query.get("state") === "result-reminder" ? initialFilter : "");
+  const tab = tabs.find((label) => filters[label] === current) ?? "전체";
+  /** 공개 가능한 분류만 주소에 남겨 새로고침·뒤로 가기에서도 선택을 유지한다. */
+  function setTab(label: Filter) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("state");
+    if (filters[label]) url.searchParams.set("tab", filters[label]);
+    else url.searchParams.delete("tab");
+    window.history.pushState(null, "", url.pathname + url.search);
+  }
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+  const unread = items.filter((item) => !item.read).length;
+  const groups = new Map<string, MemberNotice[]>();
+  for (const item of items) {
+    if (tab !== "전체" && (tab === "읽지 않음" ? item.read : item.kind !== tab))
+      continue;
+    const key = dayKey.format(new Date(item.sentAt));
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  /** 요청이 실패하면 현재 목록과 필터를 유지해 같은 동작을 다시 실행할 수 있게 한다. */
+  async function mark(id: string | null) {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const saved = await readMemberNotices(id);
+      if (!saved) throw new Error();
+      announceNoticeChange();
+      if (saved.href) router.push(saved.href);
+      else router.refresh();
+    } catch {
+      setError("알림을 확인하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setPending(false);
+    }
   }
   return (
     <>
@@ -89,76 +109,80 @@ export function Notifications({ role }: { role: string }) {
         action={
           <Action
             variant="outline"
-            disabled={notifications.every((n) => read.includes(n.id))}
-            onClick={() =>
-              writePreviewValue(
-                readKey,
-                notifications.map((n) => n.id).join(","),
-              )
-            }
+            disabled={pending || !unread}
+            onClick={() => void mark(null)}
           >
             모두 읽음 처리
           </Action>
         }
       />
-      <div className="svc2-tabs">
-        {["전체", "읽지 않음", "추천", "면접", "계정"].map((t) => (
+      <div className="svc2-tabs" role="group" aria-label="알림 필터">
+        {tabs.map((label) => (
           <button
-            key={t}
-            aria-pressed={tab === t}
-            className={tab === t ? "active" : ""}
-            onClick={() => setTab(t)}
+            type="button"
+            key={label}
+            aria-pressed={tab === label}
+            className={tab === label ? "active" : ""}
+            onClick={() => setTab(label)}
           >
-            {t}
-            {t === "읽지 않음" && (
-              <span className="svc2-count">
-                {notifications.filter((n) => !read.includes(n.id)).length}
-              </span>
+            {label}
+            {label === "읽지 않음" && (
+              <span className="svc2-count">{unread}</span>
             )}
           </button>
         ))}
       </div>
-      {!shown.length && (
+      {error && (
+        <p className="svc-save-feedback" role="alert">
+          {error}
+        </p>
+      )}
+      {!groups.size && (
         <div className="svc-panel svc2-empty" role="status">
           <h2>표시할 알림이 없어요</h2>
         </div>
       )}
-      {["오늘 · 12월 1일", "이전 · 11월 30일", "이전 · 11월 29일"].map(
-        (group) => {
-          const groupItems = shown.filter((n) => n.group === group);
-          return groupItems.length ? (
-            <section className="svc2-notification-group" key={group}>
-              <h2>{group}</h2>
-              {groupItems.map((n) => {
-                const Icon = n.icon;
-                return (
-                  <Link
-                    href={n.href}
-                    key={n.id}
-                    onClick={() => mark(n.id)}
-                    className={`svc-panel svc2-notice-row ${read.includes(n.id) ? "read" : ""}`}
-                  >
-                    <span className="svc2-notice-icon">
-                      <Icon size={19} />
-                    </span>
-                    <span className="svc2-notice-copy">
-                      <span>
-                        <b>{n.title}</b>
-                        {!read.includes(n.id) && <i />}
-                      </span>
-                      <small>{n.summary}</small>
-                      <small>
-                        {n.kind} · {n.time}
-                      </small>
-                    </span>
-                    <ArrowRight size={17} />
-                  </Link>
-                );
-              })}
-            </section>
-          ) : null;
-        },
-      )}
+      {Array.from(groups, ([key, notices]) => (
+        <section className="svc2-notification-group" key={key}>
+          <h2>{day.format(new Date(notices[0].sentAt))}</h2>
+          {notices.map((n) => {
+            const Icon = icons[n.icon];
+            return (
+              <Link
+                href={n.href}
+                key={n.id}
+                prefetch={false}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  void mark(n.id);
+                }}
+                className={
+                  "svc-panel svc2-notice-row " + (n.read ? "read" : "unread")
+                }
+                aria-busy={pending}
+              >
+                <span className="svc2-notice-icon">
+                  <Icon size={19} aria-hidden="true" />
+                </span>
+                <span className="svc2-notice-copy">
+                  <span>
+                    <b>{n.title}</b>
+                    {!n.read && <i aria-label="읽지 않음" />}
+                  </span>
+                  <small>{n.summary}</small>
+                  <small>
+                    {n.kind} ·{" "}
+                    <time dateTime={n.sentAt}>
+                      {clock.format(new Date(n.sentAt))}
+                    </time>
+                  </small>
+                </span>
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            );
+          })}
+        </section>
+      ))}
     </>
   );
 }

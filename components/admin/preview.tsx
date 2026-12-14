@@ -4,7 +4,12 @@ import { useState } from "react";
 import { usePreviewValue, writePreviewValue } from "../preview-storage";
 
 /** 화면에 표시하는 예시 업무 구분. */
-type CaseType = "verification" | "match" | "report" | "delivery" | "personal";
+type CaseType =
+  | "verification"
+  | "match"
+  | "report"
+  | "delivery"
+  | "profileReport";
 /** 운영자가 확인한 세 가지 인증 항목. */
 export type VerificationChecks = {
   academy: boolean;
@@ -34,11 +39,12 @@ type AdminState = {
     reason: string;
     checks: VerificationChecks;
   };
-  assignee?: string;
+  sentPairs?: string[];
+  operatorResult?: string;
   matchAction?: string;
   matchNote?: string;
   report?: ReportDecision;
-  blocked?: boolean;
+  profileReport?: ReportDecision;
   retried?: boolean;
   entries?: HistoryEntry[];
 };
@@ -79,6 +85,18 @@ export function useAdminPreview() {
   ) {
     try {
       const current = parse(localStorage.getItem(key));
+      // 다른 탭에서 이미 처리한 직접 추천 요청을 중복 기록하지 않는다.
+      if (patch.sentPairs) {
+        const incoming = patch.sentPairs.at(-1);
+        if (!incoming || current.sentPairs?.includes(incoming)) {
+          setError("이미 추천을 보낸 조합이에요.");
+          return false;
+        }
+        patch = {
+          ...patch,
+          sentPairs: [...(current.sentPairs ?? []), incoming],
+        };
+      }
       const entry = {
         id: String((current.entries?.length ?? 0) + 1),
         section,

@@ -17,6 +17,7 @@ export type MatchFixture = {
   posting: string;
   deadline: string;
   subject: string;
+  publicTitle: string;
   area: string;
   hours: string;
   teacherHours: string;
@@ -69,6 +70,7 @@ function comparison(
       jobRule: "필수",
       teacherRule: "협의 가능",
       different: payDifference,
+      near: payDifference,
     },
     {
       label: "수업 외 업무",
@@ -87,8 +89,9 @@ const base: MatchFixture = {
   instructor: "instructor-main",
   jobId: "job-101",
   posting: "BT-1048",
-  deadline: "2026-12-09T15:00:00+09:00",
+  deadline: "2026-12-17T15:00:00+09:00",
   subject: "수학 정규 강의",
+  publicTitle: "중등 수학 정규 강사",
   area: "구미시 인동동",
   hours: mainHours,
   teacherHours: mainHours,
@@ -106,7 +109,7 @@ const base: MatchFixture = {
   scheduleNote: "월·수·금 15:30 이후 시작 협의 가능",
   extraNote: "급여는 경력에 따라 협의 가능합니다.",
 };
-// 서버의 추천 순서는 화면에서 재정렬하지 않는다. 같은 공고의 진행 회차는 최대 다섯 건이다.
+// 서버의 추천 순서는 화면에서 재정렬하지 않는다. 자동 추천 기본 인원 외에 운영자가 직접 추천할 수 있다.
 export const matchFixtures: MatchFixture[] = [
   base,
   {
@@ -114,14 +117,14 @@ export const matchFixtures: MatchFixture[] = [
     number: "482304",
     instructor: "instructor-b",
     round: "round-1048-b",
-    deadline: "2026-12-09T15:10:00+09:00",
+    deadline: "2026-12-17T15:10:00+09:00",
   },
   {
     ...base,
     number: "482286",
     instructor: "instructor-c",
     round: "round-1048-c",
-    deadline: "2026-12-09T15:30:00+09:00",
+    deadline: "2026-12-17T15:30:00+09:00",
     fit: "확인 필요 · 급여 근접",
     minimum: 275,
     comparison: comparison(275, false, true),
@@ -131,7 +134,7 @@ export const matchFixtures: MatchFixture[] = [
     number: "482167",
     instructor: "instructor-time",
     round: "round-1048-d",
-    deadline: "2026-12-09T15:20:00+09:00",
+    deadline: "2026-12-17T15:20:00+09:00",
     fit: "확인 필요 · 급여 근접",
     minimum: 265,
     teacherHours: "월 16:00–20:00 · 수 14:00–18:00 · 금 17:00–20:00",
@@ -142,7 +145,7 @@ export const matchFixtures: MatchFixture[] = [
     number: "482209",
     instructor: "instructor-duties",
     round: "round-1048-e",
-    deadline: "2026-12-09T15:40:00+09:00",
+    deadline: "2026-12-17T15:40:00+09:00",
     fit: "확인 필요",
     minimum: 230,
     teacherDuties: ["교재 연구"],
@@ -156,28 +159,30 @@ export const matchFixtures: MatchFixture[] = [
     jobId: "job-103",
     posting: "BT-1047",
     subject: "영어 파트 강의",
+    publicTitle: "초등 영어 파트 강사",
     area: "칠곡군 석적읍",
-    hours: "화 15:00–19:00 · 목 15:00–19:00",
-    teacherHours: "화 15:00–19:00 · 목 15:00–19:00",
-    pay: "월 180–210만 원",
-    minimum: 180,
-    grades: "중1 · 중2",
-    lessonNote: "중등 영어 독해와 문법 수업",
-    teacherNote: "중등 영어 독해와 문법",
+    hours: "화 15:00–18:00 · 목 16:00–19:00",
+    teacherHours: "화 15:00–18:00 · 목 16:00–19:00",
+    pay: "시급 2.5–3만 원",
+    minimum: 2.5,
+    grades: "초등 고학년(4~6)",
+    experience: "경력 무관",
+    lessonNote: "초등 영어 독해와 문법 수업",
+    teacherNote: "초등 영어 독해와 문법",
     scheduleNote: "화·목 수업 가능",
     comparison: [
       {
         label: "요일·시간",
-        job: "화·목 15:00–19:00",
-        teacher: "화·목 15:00–19:00",
+        job: "화 15:00–18:00 · 목 16:00–19:00",
+        teacher: "화 15:00–18:00 · 목 16:00–19:00",
         jobRule: "필수",
         teacherRule: "협의 가능",
         different: false,
       },
       {
         label: "급여",
-        job: "월 180–210만 원",
-        teacher: "최소 180만 원",
+        job: "시급 2.5–3만 원",
+        teacher: "시급 최소 2.5만 원",
         jobRule: "필수",
         teacherRule: "협의 가능",
         different: false,
@@ -191,6 +196,16 @@ export const matchFixtures: MatchFixture[] = [
         different: false,
       },
     ],
+  },
+  {
+    ...base,
+    number: "482203",
+    jobId: "job-104",
+    posting: "BT-1042",
+    round: "round-1042-a",
+    area: "구미시 형곡동",
+    owner: "owner-secondary",
+    initial: { owner: "want", instructor: "want" },
   },
   {
     ...base,
@@ -212,6 +227,7 @@ export const matchFixtures: MatchFixture[] = [
       selection: previousSlot.id,
       consents: {},
       resultRequested: true,
+      resultRequestedAt: "2026-12-08T10:00:00+09:00",
       results: [
         {
           scheduleVersion: 1,

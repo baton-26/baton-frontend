@@ -6,6 +6,8 @@ export type MatchRole = "owner" | "instructor";
 export type InterviewIntent = "want" | "decline";
 /** 서버가 현재 당사자에게 공개하는 네 가지 상태다. */
 export type MatchStatus = "required" | "waiting" | "matched" | "unmatched";
+export const recommendationGuide =
+  "자동 추천은 공고당 기본 5명이에요. 자리가 비면 다음 강사를 추천하며 운영자 직접 추천으로 5명을 넘을 수 있어요.";
 export const matchStatusLabels: Record<MatchStatus, string> = {
   required: "응답 필요",
   waiting: "응답 완료(결과 대기)",
@@ -20,6 +22,8 @@ export type Comparison = {
   jobRule: "필수" | "협의 가능";
   teacherRule: "필수" | "협의 가능";
   different: boolean;
+  /** 급여 범위를 넘었으나 협의할 수 있다고 서버가 판정한 경우다. */
+  near?: boolean;
 };
 /** 받은 추천 목록에 필요한 공개 필드만 포함한다. */
 export type Recommendation = {
@@ -28,11 +32,15 @@ export type Recommendation = {
   ownerJobId?: string;
   role: MatchRole;
   subject: string;
+  publicTitle?: string;
+  pay?: string;
   area: string;
   deadline: string;
   status: MatchStatus;
   resultStatus?: ResultStatus;
+  selectSchedule?: boolean;
   resultRequested?: boolean;
+  resultRequestedAt?: string;
   fit: "조건 일치" | "확인 필요 · 급여 근접" | "확인 필요";
   differences: Comparison[];
 };
@@ -41,6 +49,7 @@ export type RecommendationDetail = Recommendation & {
   round: string;
   change?: ConditionNotice;
   interviewEnded?: boolean;
+  cancellation?: "self" | "other";
   conditions: [string, string][];
   comparison: Comparison[];
   notes: [string, string][];

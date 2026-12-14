@@ -5,7 +5,7 @@ import { resolveWorkRegion } from "@/components/work-regions";
 import {
   emptyAcademy,
   pendingExampleId,
-  verificationFileError,
+  needsVerification,
   type Academy,
   type AcademyApplication,
   type AcademyDetails,
@@ -63,8 +63,18 @@ function basic(
     fields[key] = typeof input?.[key] === "string" ? input[key].trim() : "";
   }
   if (!fields.name) errors.name = "학원명을 입력해 주세요.";
-  if (!fields.registration)
-    errors.registration = "사업자등록번호를 입력해 주세요.";
+  if (!fields.label) errors.label = "구분 이름을 입력해 주세요.";
+  if (!fields.representative)
+    errors.representative = "대표자 이름을 입력해 주세요.";
+  if (!/^\d{3}-?\d{2}-?\d{5}$/.test(fields.registration))
+    errors.registration = "사업자등록번호 10자리를 입력해 주세요.";
+  const opened = new Date(fields.openedOn);
+  if (
+    !Number.isFinite(opened.getTime()) ||
+    opened.toISOString().slice(0, 10) !== fields.openedOn ||
+    opened.getTime() > Date.now()
+  )
+    errors.openedOn = "개업일자를 확인해 주세요.";
   const region = resolveWorkRegion(fields.region).full;
   if ((requireRegion || fields.region) && !region)
     errors.region = "학원 소재 읍·면·동을 선택해 주세요.";
@@ -76,23 +86,11 @@ function basic(
   return { ...fields, region: region || "" };
 }
 
-/** 신청서마다 서류 형식과 용량을 검사하고 서버 시각으로 제출 회차를 남긴다. */
-function submission(
-  application: Pick<AcademyApplication, "files" | "requestId">,
-): Submission {
-  if (!/^[a-f0-9]{32}$/.test(application.requestId))
+/** 검증한 입력만 신청 당시의 값으로 보존한다. */
+function submission(requestId: string, details: AcademyDetails): Submission {
+  if (!/^[a-f0-9]{32}$/.test(requestId))
     throw new AcademyValidation({ form: "다시 제출해 주세요." });
-  if (!Array.isArray(application.files) || !application.files.length)
-    throw new AcademyValidation({ documents: "인증 서류를 선택해 주세요." });
-  for (const file of application.files) {
-    const issue = verificationFileError(file);
-    if (issue) throw new AcademyValidation({ documents: issue });
-  }
-  return {
-    requestId: application.requestId,
-    submittedAt: new Date().toISOString(),
-    files: application.files.map(({ name, size }) => ({ name, size })),
-  };
+  return { requestId, submittedAt: new Date().toISOString(), details };
 }
 
 /** 기존 목록에서 한 학원만 갱신한다. */
@@ -122,7 +120,7 @@ export async function selectAcademy(id: string) {
 export async function applyForAcademy(application: AcademyApplication) {
   return commit((before) => {
     const details = basic(application.details, application.consent, true);
-    const round = submission(application);
+    const round = submission(application.requestId, details);
     if (
       before.academies.some((a) =>
         a.submissions.some((s) => s.requestId === round.requestId),
@@ -132,7 +130,6 @@ export async function applyForAcademy(application: AcademyApplication) {
     const academy: Academy = {
       ...details,
       id: randomUUID(),
-      label: details.name,
       version: 1,
       basicSaved: true,
       status: "pending",
@@ -146,36 +143,16 @@ export async function applyForAcademy(application: AcademyApplication) {
   });
 }
 
-/** 심사 중인 원본을 보존하고 편집한 학원의 기본 정보만 저장한다. */
+/** 동일 신청의 재시도를 구분하고 인증 정보가 달라지면 재검수 확인을 요구한다. */
 export async function saveAcademyDetails(
   id: string,
   version: number,
-  values: AcademyDetails,
-  consent: boolean,
-) {
-  return commit((before) => {
-    const academy = current(before, id, version);
-    if (academy.status === "pending")
-      throw new AcademyValidation({ form: "인증 심사가 진행 중이에요." });
-    const details = basic(values, consent, false);
-    return replace(before, {
-      ...academy,
-      ...details,
-      label: academy.label === academy.name ? details.name : academy.label,
-      basicSaved: true,
-      version: version + 1,
-    });
-  });
-}
-
-/** 변경·보완 서류를 다음 회차로 추가하고 해당 학원만 인증 대기로 변경한다. */
-export async function submitAcademyDocuments(
-  id: string,
-  version: number,
   application: AcademyApplication,
+  confirmed: boolean,
 ) {
   return commit((before) => {
-    const round = submission(application);
+    const details = basic(application.details, application.consent, true);
+    const round = submission(application.requestId, details);
     if (
       before.academies
         .find((a) => a.id === id)
@@ -183,21 +160,26 @@ export async function submitAcademyDocuments(
     )
       return before;
     const academy = current(before, id, version);
-    if (academy.status === "pending")
-      throw new AcademyValidation({ form: "이미 심사 중인 신청이에요." });
-    const details = basic(application.details, application.consent, false);
+    if (academy.status === "pending" || academy.status === "rejected")
+      throw new AcademyValidation({ form: "현재 신청은 변경할 수 없어요." });
+    const changed = needsVerification(academy, details);
+    if (changed && academy.status === "approved" && confirmed !== true)
+      throw new AcademyValidation({ form: "변경 후 재검수를 확인해 주세요." });
+    const review = changed || academy.status === "changes";
     return replace(before, {
       ...academy,
       ...details,
       basicSaved: true,
-      status: "pending",
       version: version + 1,
-      submissions: [...academy.submissions, round],
+      status: review ? "pending" : academy.status,
+      submissions: review
+        ? [...academy.submissions, round]
+        : academy.submissions,
     });
   });
 }
 
-/** 구버전의 개인 로컬 공고를 재개할 때도 현재 학원의 확정 인증 상태를 조회한다. */
+/** 인증된 소유 학원에서만 모집을 재개할 수 있다. */
 export async function mayResumeRecruitment(academyId: string) {
   const workspace = await ownerWorkspace();
   return (

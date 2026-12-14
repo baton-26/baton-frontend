@@ -15,7 +15,11 @@ import {
 } from "./preview-store";
 
 /** 서버가 알고 있는 예시 계정만 인증한다. 외부 이메일이나 비밀번호는 저장하지 않는다. */
-export async function signInBoardExample(email: string, password: string) {
+export async function signInBoardExample(
+  email: string,
+  password: string,
+  remember = false,
+) {
   const address = email.trim().toLowerCase();
   const role = demoAccountRole(address);
   if (!role || password !== boardDemoPassword) return null;
@@ -34,7 +38,7 @@ export async function signInBoardExample(email: string, password: string) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: sessionLifetime,
+    ...(remember === true ? { maxAge: sessionLifetime } : {}),
   });
   return role;
 }

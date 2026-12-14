@@ -16,6 +16,8 @@ import { interviewEnded, type StoredInterview } from "./interview-change";
 /** 조건이 확정된 회차에서 공개할 익명 값이다. 이후 편집으로 과거 응답의 조건을 바꾸지 않는다. */
 export type RoundConditions = {
   subject: string;
+  publicTitle: string;
+  pay: string;
   area: string;
   fit: Recommendation["fit"];
   comparison: Comparison[];
@@ -28,9 +30,17 @@ export type MatchRound = {
   interview?: StoredInterview;
   revision: number;
   intents: Partial<Record<MatchRole, InterviewIntent>>;
+  respondedAt?: Partial<Record<MatchRole, string>>;
   number?: number;
   deadline?: string;
   change?: Omit<ConditionNotice, "retained">;
+  /** 저장이 끝난 변경만 수신 일시와 종류를 남긴다. 안내에 개인정보나 응답 내역은 없다. */
+  conditionEvents?: {
+    actor: MatchRole;
+    sentAt: string;
+    interview: boolean;
+    ended: boolean;
+  }[];
   retained?: InterviewIntent;
   conditions?: RoundConditions;
 };
@@ -59,7 +69,7 @@ export function roundStatus(
   role: MatchRole,
   now: number,
 ): MatchStatus {
-  if (state.change?.ended || interviewEnded(state.interview, now))
+  if (state.change?.ended || interviewEnded(state.interview))
     return "unmatched";
   if (state.intents.owner === "want" && state.intents.instructor === "want")
     return "matched";

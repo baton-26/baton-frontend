@@ -1,0 +1,334 @@
+:root {
+  --muted-foreground: #58667e;
+  --baton-surface: #fff;
+  --baton-background: #f5f7fb;
+  --baton-border: #e0e6f0;
+  --baton-muted: #58667e;
+  --baton-ink: #182139;
+  --baton-stroke: #e0e6f0;
+}
+.baton-shell :is(h1, h2, h3, p, button, label, dt, dd) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.baton-shell :is(input, textarea, select, button, a):focus-visible {
+  outline: 3px solid #4564de;
+  outline-offset: 3px;
+}
+.baton-shell .svc-page-heading h1 {
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.43;
+  font-weight: 700;
+}
+.baton-shell .svc-page-heading p,
+.baton-shell .svc-panel p {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--muted-foreground);
+}
+.baton-shell
+  :is(
+    .svc-btn,
+    .auth-submit,
+    .auth-role-cards button,
+    .auth-mode-tabs a,
+    .svc2-account-nav button
+  ) {
+  min-height: 48px;
+  white-space: normal;
+}
+.baton-shell .svc-panel h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.025em;
+}
+.baton-shell
+  :is(
+    .svc-muted,
+    .svc-label,
+    .svc-field small,
+    .auth-notice,
+    .auth-error,
+    .guide-step-card small
+  ) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.baton-shell :is(.svc-field input, .auth-field input) {
+  height: 48px;
+  min-width: 0;
+}
+.auth-options,
+.auth-options label,
+.account-phone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-options {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.auth-options label,
+.auth-options a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  margin: 0;
+}
+.auth-options input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.auth-options a,
+.mail-card a:not(.auth-submit) {
+  color: #314fc0;
+  font-weight: 600;
+}
+.account-phone-row input {
+  flex: 1;
+}
+.account-phone-row button {
+  flex: none;
+}
+.svc-field input:read-only {
+  background: #f5f7fc;
+  color: #51607b;
+}
+.mail-stage {
+  max-width: 1120px;
+  margin: auto;
+  min-height: 620px;
+  padding: 70px 16px;
+}
+.mail-card {
+  max-width: 552px;
+  margin: auto;
+  padding: 36px;
+  background: white;
+  border: 1px solid var(--baton-stroke);
+  border-radius: 20px;
+  box-shadow: 0 10px 32px #263d7610;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mail-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #3858c1;
+  font-size: 14px;
+}
+.mail-card h1 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.035em;
+}
+.mail-card p {
+  font-size: 15px;
+  line-height: 24px;
+  color: #58667e;
+}
+.mail-card form,
+.mail-card .auth-field {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.mail-card .auth-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  background: #3e60da;
+  color: white;
+  border-radius: 10px;
+}
+.mail-card a {
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.mail-card aside {
+  border-top: 1px solid #e6eaf2;
+  padding-top: 16px;
+  color: #58667e;
+  font-size: 13px;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .mail-stage {
+    padding-block: 32px;
+    min-height: 490px;
+  }
+  .mail-card {
+    padding: 22px;
+    gap: 14px;
+  }
+  .mail-card h1 {
+    font-size: 22px;
+  }
+  .baton-shell .svc-panel h2 {
+    font-size: 18px;
+  }
+  .baton-shell input:not([type="checkbox"], [type="radio"]),
+  .baton-shell select,
+  .baton-shell textarea {
+    font-size: 16px;
+  }
+  .auth-options {
+    gap: 0 8px;
+  }
+  .baton-shell .consent-flow {
+    flex-wrap: wrap;
+  }
+}
+
+.business-review dl > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid #e5eaf4;
+  padding: 10px 0;
+  flex-wrap: wrap;
+}
+.business-review dt {
+  color: #58667e;
+  font-size: 14px;
+  min-width: 100px;
+}
+.business-review dd {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 100px;
+}
+.business-review h3 {
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+.business-review button,
+.review-bulk button {
+  background: #eff3ff;
+  color: #304fc0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.review-bulk {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.admin-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+.admin-compare > div {
+  padding: 16px;
+  background: #f5f7fa;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.admin-compare > div + div {
+  color: #304fc0;
+  background: #eef2ff;
+}
+.admin-compare b {
+  display: block;
+  font-size: 16px;
+  margin-top: 4px;
+}
+@media (max-width: 650px) {
+  .admin-verification-layout .svc-panel-head {
+    flex-wrap: wrap;
+  }
+  .review-bulk {
+    max-width: 100%;
+  }
+}
+
+/* 4단계 디자인의 통계와 버튼·선택 행은 화면별 좁은 레이아웃에서도 조작 높이를 유지한다. */
+.baton-shell .svc-stats article > b {
+  font-size: 28px;
+  line-height: 1.35;
+}
+.baton-shell .svc-stats article > b small {
+  font-size: 14px;
+}
+.baton-shell
+  :is(.cf-dialog-actions .cf-button, .member-dialog-actions .svc-btn) {
+  min-height: 48px;
+}
+.baton-shell
+  :is(
+    .auth-consents label,
+    .jr-board label,
+    .cf-check,
+    .cf-segments button,
+    .cf-choice-options label,
+    .svc2-setting-row,
+    .cf-bulk-actions button,
+    .rec-tabs a,
+    .svc2-tabs button
+  ) {
+  min-height: 44px;
+}
+.baton-shell .svc2-switch {
+  position: relative;
+  flex-shrink: 0;
+}
+.baton-shell .svc2-switch::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.baton-shell .svc2-setting-row small,
+.baton-shell .svc2-notice-row small,
+.baton-shell .svc2-seeking small,
+.baton-shell .svc-panel .rec-comparison small {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.baton-shell .svc2-setting-row span {
+  min-width: 0;
+}
+.baton-shell .rec-comparison :is(th, td) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .baton-shell .svc-stats article > b {
+    font-size: 24px;
+  }
+}
+
+.baton-shell .svc-app {
+  background: var(--baton-background);
+}
+.baton-shell .cf-choice-grid {
+  container-type: inline-size;
+}
+@container (max-width:345px) {
+  .cf-choice-grid .cf-choice-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:245px) {
+  .cf-choice-grid .cf-choice-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

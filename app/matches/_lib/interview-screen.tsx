@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 import { Disclosure } from "@/components/member/disclosure";
@@ -6,6 +7,7 @@ import { InterviewSync } from "@/components/member/interview-sync";
 import { Schedule } from "@/components/member/schedule";
 import { InterviewFrame } from "./interview-frame";
 import {
+  canEditInterview,
   disclosureView,
   interviewAccess,
   publicSchedule,
@@ -30,16 +32,18 @@ export async function InterviewScreen({
   if (!access) notFound();
   const { role, state, match, now } = access;
   const result = resultStatus(state, now);
-  if (isFinalResult(result)) redirect(match.path + "/result");
+  const editable = canEditInterview(state, now);
+  const closed =
+    isFinalResult(result) && result !== "hired" && !state.cancelledBy;
+  if (isFinalResult(result) && !state.cancelledBy && page === "schedule")
+    redirect(match.path + "/result");
   const slot = confirmedSlot(state);
   const ends = slot && interviewEndsAt(slot);
   const change = interviewChangeView(state, role);
   const hold = interviewOnHold(state);
   const disclosure = page === "disclosure";
   const title = hold
-    ? change?.status === "ended"
-      ? "면접 진행 종료"
-      : "면접 진행 확인"
+    ? "면접 진행 종료"
     : disclosure
       ? "정보 공개 동의"
       : "면접 일정 조율";
@@ -49,8 +53,7 @@ export async function InterviewScreen({
         area="matches"
         validUntil={access.validUntil}
         refreshAt={
-          change?.deadline ??
-          (ends && ends > now ? new Date(ends).toISOString() : undefined)
+          ends && ends > now ? new Date(ends).toISOString() : undefined
         }
       />
       <InterviewFrame
@@ -60,33 +63,58 @@ export async function InterviewScreen({
         now={now}
       >
         <InterviewSync number={number} role={role} revision={state.revision}>
-          {hold && change ? (
-            <>
-              <InterviewConditionScreen
-                change={change}
-                match={match}
-                role={role}
-                revision={state.revision}
-              />
-              {disclosure && state.consents[role] && (
-                <Disclosure
-                  match={match}
-                  role={role}
-                  view={disclosureView(state, role)}
-                  withdrawOnly
-                />
+          {state.cancelledBy || closed ? (
+            <section className="svc-panel rec-stack">
+              <p>
+                {role === "owner" ? "TC-" : "AC-"}
+                {number} · {match.posting}
+              </p>
+              <h1>
+                {closed
+                  ? "매칭 종료"
+                  : state.cancelledBy === role
+                    ? "면접을 취소했어요"
+                    : "상대가 면접을 취소했어요"}
+              </h1>
+              <p>면접이 종료되어 상대 정보를 더 볼 수 없어요.</p>
+              {closed && (
+                <p>
+                  {role === "owner"
+                    ? "강사 이름과 연락처는"
+                    : "학원명, 담당자 연락처와 면접 장소는"}{" "}
+                  더 이상 표시되지 않아요.
+                </p>
               )}
-            </>
-          ) : disclosure ? (
-            <Disclosure
+              <Link
+                className="svc-btn outline"
+                href={"/notifications?role=" + role}
+              >
+                알림함
+              </Link>
+              <Link className="svc-back" href={"/proposals?role=" + role}>
+                추천 목록으로
+              </Link>
+            </section>
+          ) : hold && change ? (
+            <InterviewConditionScreen
+              change={change}
               match={match}
               role={role}
-              view={disclosureView(state, role)}
+            />
+          ) : disclosure ? (
+            <Disclosure
+              editable={editable}
+              key={state.revision}
+              match={match}
+              role={role}
+              view={disclosureView(state, role, access.fixture.instructor)}
               change={change}
               showResult={!!result}
             />
           ) : (
             <Schedule
+              editable={editable}
+              key={state.revision}
               match={match}
               role={role}
               progress={publicSchedule(state, role)}

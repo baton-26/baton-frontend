@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Bell,
   ChevronDown,
   House,
   LogOut,
@@ -18,11 +17,18 @@ import { memberLinks, type MemberRole } from "./member-home";
 import { signOutBoardExample } from "@/app/jobs/_lib/actions";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { readPreviewRole, storePreviewRole } from "./member-preview";
+import { NotificationBell } from "./member/notification-bell";
 import { BatonBrand } from "./site-footer";
 
 /** Expose account destinations in a keyboard-accessible disclosure, including local preview logout. */
-function MemberHeaderActions({ role }: { role: MemberRole }) {
-  const member = memberLinks(role);
+function MemberHeaderActions({
+  role,
+  name,
+}: {
+  role: MemberRole;
+  name?: string;
+}) {
+  const member = memberLinks(role, name);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -62,14 +68,7 @@ function MemberHeaderActions({ role }: { role: MemberRole }) {
       <Link className="member-home-shortcut" href={member.home}>
         내 홈 <ArrowRight size={14} />
       </Link>
-      <Link
-        className="member-notification"
-        href={`/notifications?role=${role}`}
-        aria-label="알림 · 읽지 않은 알림 있음"
-      >
-        <Bell size={19} />
-        <span />
-      </Link>
+      <NotificationBell role={role} home />
       <div
         className="member-account"
         ref={root}
@@ -87,7 +86,7 @@ function MemberHeaderActions({ role }: { role: MemberRole }) {
           aria-controls="member-account-panel"
           onClick={() => setOpen(!open)}
         >
-          <span className="member-avatar">{member.owner ? "한" : "이"}</span>
+          <span className="member-avatar">{member.name[0]}</span>
           <span className="member-account-name">
             {member.name}
             <small>{member.roleName}</small>
@@ -120,7 +119,13 @@ function MemberHeaderActions({ role }: { role: MemberRole }) {
 }
 
 /** Keep public navigation available while showing role-specific account actions after login. */
-export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
+export function HomeNavigation({
+  memberRole,
+  name,
+}: {
+  memberRole?: MemberRole;
+  name?: string;
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -156,7 +161,7 @@ export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
           <Link href="/jobs" prefetch={false}>
             공고 둘러보기
           </Link>
-          <a href="#how">이용 방법</a>
+          <Link href={"/guide?role=" + (memberRole ?? "owner")}>이용 방법</Link>
           <a href="#academy">학원 원장님</a>
           <a href="#teacher">강사님</a>
           <a href="#trust">안전한 연결</a>
@@ -170,7 +175,7 @@ export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
           )}
         </nav>
         {memberRole ? (
-          <MemberHeaderActions role={memberRole} />
+          <MemberHeaderActions role={memberRole} name={name} />
         ) : (
           <div className="header-actions">
             <Link className="login-link" href="/auth">

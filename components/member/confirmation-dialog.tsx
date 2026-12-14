@@ -9,6 +9,7 @@ export function ConfirmationDialog({
   title,
   children,
   confirmLabel = "확인",
+  closeLabel = "취소",
   onConfirm,
   onClose,
   disabled = false,
@@ -16,6 +17,7 @@ export function ConfirmationDialog({
   title: string;
   children: ReactNode;
   confirmLabel?: string;
+  closeLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
   disabled?: boolean;
@@ -51,7 +53,7 @@ export function ConfirmationDialog({
           {confirmLabel}
         </Action>
         <Action variant="quiet" onClick={onClose}>
-          취소
+          {closeLabel}
         </Action>
       </div>
     </dialog>

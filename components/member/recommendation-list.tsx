@@ -16,8 +16,8 @@ import { Pill } from "./ui";
 export function Difference({ row }: { row: Comparison }) {
   return (
     <p className="rec-difference">
-      {row.label} · 공고 {row.job}({row.jobRule}) / 강사 {row.teacher}(
-      {row.teacherRule})
+      {row.label} {row.near ? "근접" : "차이"} · 공고 {row.job}({row.jobRule}) /
+      강사 {row.teacher}({row.teacherRule})
     </p>
   );
 }
@@ -70,10 +70,22 @@ export function RecommendationRows({ items }: { items: Recommendation[] }) {
               )}
             </span>
             <div className="rec-row-body">
-              <small>
-                {item.posting}　·　{item.subject}
-              </small>
-              <strong>{anonymousTitle(item)}</strong>
+              {item.role === "instructor" && item.publicTitle ? (
+                <>
+                  <strong>{item.publicTitle}</strong>
+                  <span>{anonymousTitle(item)}</span>
+                  <small>
+                    {[item.posting, item.pay].filter(Boolean).join(" · ")}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <strong>{anonymousTitle(item)}</strong>
+                  <small>
+                    {item.posting} · {item.subject}
+                  </small>
+                </>
+              )}
               <div className="rec-badges">
                 {!isPast(item) && !item.resultStatus && (
                   <FitBadge fit={item.fit} />
@@ -87,6 +99,10 @@ export function RecommendationRows({ items }: { items: Recommendation[] }) {
             <div className="rec-row-end">
               {item.resultStatus ? (
                 <b>면접 결과 확인</b>
+              ) : item.status === "matched" ? (
+                <b>
+                  {item.selectSchedule ? "면접 일정 선택" : "면접 일정 확인"}
+                </b>
               ) : (
                 !isPast(item) && (
                   <>

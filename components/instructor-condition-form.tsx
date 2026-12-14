@@ -43,7 +43,8 @@ function exampleState(
   profile: InstructorProfile,
   state?: string,
 ): InstructorProfile {
-  if (state === "profile-change") return { ...profile, payMin: "250" };
+  if (state === "profile-change" || state === "interview-changed")
+    return { ...profile, payMin: "250" };
   if (state === "contact") return { ...profile, scope: "연락처 010-0000-0000" };
   if (state === "short") return { ...profile, duration: "단기" };
   if (state === "exclude" && !profile.excluded.length)
@@ -486,16 +487,6 @@ export function InstructorConditionForm({
                 value={profile.startDate}
                 onChange={(event) => update("startDate", event.target.value)}
               />
-              <label className="cf-check">
-                <input
-                  type="checkbox"
-                  checked={profile.startFlexible}
-                  onChange={(event) =>
-                    update("startFlexible", event.target.checked)
-                  }
-                />{" "}
-                시작일 협의 가능
-              </label>
             </ConditionField>
             <ConditionField label="가능한 수업 외 업무" error={errors.duties}>
               <ChoicePopover
@@ -525,6 +516,16 @@ export function InstructorConditionForm({
                 ))}
               </div>
             </div>
+            <label className="cf-check">
+              <input
+                type="checkbox"
+                checked={profile.startFlexible}
+                onChange={(event) =>
+                  update("startFlexible", event.target.checked)
+                }
+              />{" "}
+              시작일 협의 가능
+            </label>
           </ConditionSection>
           <ExcludedSchools
             rows={profile.excluded}
@@ -570,6 +571,11 @@ export function InstructorConditionForm({
       </p>
       <ChangeDialog
         review={changeReview}
+        onRecheck={() =>
+          setChangeReview(
+            (current) => current && { ...current, outdated: false },
+          )
+        }
         role="instructor"
         busy={pending}
         onCancel={() => {

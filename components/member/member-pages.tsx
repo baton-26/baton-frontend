@@ -1,20 +1,107 @@
+import { redirect } from "next/navigation";
+import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
+import {
+  currentMember,
+  memberState,
+} from "@/app/notifications/_lib/member-state";
+import { noticeFeed } from "@/app/notifications/_lib/notice-feed";
+import { recruitmentAccess } from "@/app/owner/_lib/academy-store";
+import { ownerRecruitments } from "@/app/owner/_lib/owner-recruitments";
 import { Account } from "./account";
 import { Notifications } from "./notifications";
 import { InstructorFrame } from "./ui";
+import { AcademyProvider } from "../owner/academy-context";
+import { AppFrame } from "../owner/layout";
+import "../owner/academies.css";
+import "./member-notices.css";
 
-/** 계정과 알림의 기존 화면을 각 메뉴에 연결한다. 개인 매칭은 별도의 서버 라우트에서 조회한다. */
-export function MemberPages({
+const accountTabs = {
+  alerts: "알림 설정",
+  security: "로그인·보안",
+  safety: "차단·신고",
+} as const;
+
+/** 서버에서 확인한 회원에게 본인 계정·알림과 해당 역할의 메뉴를 제공한다. */
+export async function MemberPages({
   path,
   role,
+  state,
+  tab,
 }: {
   path: "/account" | "/notifications";
   role: "owner" | "instructor";
   state?: string;
+  tab?: string;
 }) {
+  const member = await currentMember();
   const account = path === "/account";
+  const accountTab =
+    state && Object.hasOwn(accountTabs, state)
+      ? accountTabs[state as keyof typeof accountTabs]
+      : "기본 정보";
+  const filter =
+    tab && ["unread", "recommendation", "interview", "account"].includes(tab)
+      ? tab
+      : state === "result-reminder"
+        ? "interview"
+        : "";
+  if (!member) {
+    const query =
+      account && accountTab !== "기본 정보"
+        ? "?state=" + state
+        : !account && filter
+          ? "?tab=" + filter
+          : "";
+    redirect(
+      "/auth?role=" + role + "&returnTo=" + encodeURIComponent(path + query),
+    );
+  }
+  const title = account
+    ? accountTab === "기본 정보"
+      ? "내 계정"
+      : accountTab
+    : "알림함";
+  const content = account ? (
+    <Account
+      key={member.profile.email}
+      role={member.role}
+      profile={member.profile}
+      preferences={(await memberState(member.accountId)).preferences}
+      tab={accountTab}
+    />
+  ) : (
+    <Notifications
+      key={member.profile.email}
+      items={await noticeFeed(member)}
+      initialFilter={filter}
+    />
+  );
+  let frame;
+  if (member.role === "owner") {
+    const access = await recruitmentAccess();
+    const { jobs, now } = await ownerRecruitments(access);
+    frame = (
+      <AcademyProvider workspace={access.workspace} jobs={jobs} now={now}>
+        <AppFrame path={path} screenTitle={title}>
+          {content}
+        </AppFrame>
+      </AcademyProvider>
+    );
+  } else {
+    frame = (
+      <InstructorFrame
+        current={account ? "내 계정" : "알림"}
+        screenTitle={title}
+        role={member.role}
+      >
+        {content}
+      </InstructorFrame>
+    );
+  }
   return (
-    <InstructorFrame current={account ? "내 계정" : "알림"} role={role}>
-      {account ? <Account role={role} /> : <Notifications role={role} />}
-    </InstructorFrame>
+    <div className="rec-private member-notice-pages">
+      <BoardSessionRefresh area="matches" validUntil={member.validUntil} />
+      {frame}
+    </div>
   );
 }

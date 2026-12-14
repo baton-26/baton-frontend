@@ -1,12 +1,12 @@
 "use client";
-import { usePreviewValue } from "../preview-storage";
+import { NotificationBell } from "./notification-bell";
+import type { MatchRole } from "./recommendations";
 
 import Image from "next/image";
 import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bell,
   CircleHelp,
   FileText,
   House,
@@ -82,7 +82,7 @@ export function InstructorFrame({
 }: {
   children: React.ReactNode;
   current: string;
-  role: string;
+  role: MatchRole;
   screenTitle?: string;
 }) {
   const owner = role === "owner";
@@ -94,10 +94,6 @@ export function InstructorFrame({
         { label: "내 계정", href: "/account?role=owner", icon: Settings },
       ]
     : navItems;
-  const read = (
-    usePreviewValue("baton:preview:notifications:" + role) ?? "n3,n4"
-  ).split(",");
-  const unread = ["n1", "n2", "n3", "n4"].some((id) => !read.includes(id));
   const accountName = owner ? "원장" : "강사";
   return (
     <div className="svc-app svc2-app">
@@ -150,15 +146,7 @@ export function InstructorFrame({
             <b>{screenTitle ?? accountName + (owner ? "" : "님")}</b>
           </div>
           <div>
-            <Link
-              href={`/notifications?role=${role}`}
-              className="svc-icon-btn"
-              aria-label="알림"
-              aria-current={current === "알림" ? "page" : undefined}
-            >
-              <Bell size={19} />
-              {unread && <i />}
-            </Link>
+            <NotificationBell role={role} current={current === "알림"} />
             <span className="svc-top-user">
               {accountName}
               {owner ? " 원장님" : "님"}

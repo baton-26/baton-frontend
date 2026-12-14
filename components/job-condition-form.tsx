@@ -115,7 +115,7 @@ export function JobConditionForm({
     initialChange ?? null,
   );
   const [edited, setJob] = useState<JobConditions | null>(() =>
-    state === "change" && record
+    (state === "change" || state === "interview-changed") && record
       ? { ...record.job, payMin: "240", payMax: "260" }
       : null,
   );
@@ -666,7 +666,7 @@ export function JobConditionForm({
                 </ConditionField>
               </div>
               <p>
-                급여 단위를 바꾸면 금액을 다시 입력해 주세요. 후보의 희망 급여와
+                급여 단위를 바꾸면 금액을 다시 입력해 주세요. 강사의 희망 급여와
                 함께 비교됩니다.
               </p>
             </div>
@@ -708,7 +708,10 @@ export function JobConditionForm({
             <div className="cf-flexibility cf-wide">
               <div>
                 <h3>조건별 협의 여부</h3>
-                <p>‘필수’ 조건은 후보를 확인할 때 우선 비교해요.</p>
+                <p>
+                  원장과 강사가 모두 필수로 정한 조건이 맞지 않으면 추천되지
+                  않아요.
+                </p>
               </div>
               <div className="cf-flexibility-grid">
                 {Object.entries(job.flexibility).map(([label, value]) => (
@@ -753,30 +756,6 @@ export function JobConditionForm({
             </label>
             <p>켜면 익명 공고 게시판에 올라가요. 꺼 두어도 추천은 진행돼요.</p>
           </section>
-          <div className="cf-save-bar">
-            <span>모집 시작 전 조건을 한 번 더 확인해요.</span>
-            <div>
-              <button
-                type="button"
-                className="cf-button quiet"
-                disabled={busy}
-                onClick={() => save(true)}
-              >
-                임시 저장
-              </button>
-              <button
-                type="button"
-                className="cf-button primary"
-                disabled={busy}
-                onClick={openReview}
-              >
-                입력 내용 검토 <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-          <p className="cf-save-message" role="status">
-            {message}
-          </p>
         </div>
         <ConditionPreview
           title={
@@ -791,9 +770,38 @@ export function JobConditionForm({
             <MapPin size={14} /> 상세 주소는 공개 동의 전 표시하지 않아요.
           </div>
         </ConditionPreview>
+        <div className="cf-save-bar">
+          <span>모집 시작 전 조건을 한 번 더 확인해요.</span>
+          <div>
+            <button
+              type="button"
+              className="cf-button quiet"
+              disabled={busy}
+              onClick={() => save(true)}
+            >
+              임시 저장
+            </button>
+            <button
+              type="button"
+              className="cf-button primary"
+              disabled={busy}
+              onClick={openReview}
+            >
+              입력 내용 검토 <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+        <p className="cf-save-message" role="status">
+          {message}
+        </p>
       </div>
       <ChangeDialog
         review={changeReview}
+        onRecheck={() =>
+          setChangeReview(
+            (current) => current && { ...current, outdated: false },
+          )
+        }
         role="owner"
         busy={busy}
         onCancel={() => {

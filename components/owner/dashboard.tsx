@@ -2,8 +2,8 @@ import { useOwnerAcademy } from "./academy-context";
 import { statusLabel } from "./academy-types";
 import { RecommendationRows, PrivacyNote } from "../member/recommendation-list";
 import {
+  recommendationGuide,
   isOngoingRecommendation,
-  isPast,
   type Recommendation,
 } from "../member/recommendations";
 import { InterviewResultRequests } from "./interview-result-requests";
@@ -79,11 +79,7 @@ export function HomeScreen({
         <article>
           <span>매칭 성사</span>
           <b>
-            {
-              recommendations.filter(
-                (row) => row.status === "matched" && !isPast(row),
-              ).length
-            }
+            {active.filter((row) => row.status === "matched").length}
             <small>건</small>
           </b>
         </article>
@@ -117,10 +113,7 @@ export function HomeScreen({
           <div className="svc-panel-head">
             <div>
               <h2>내 공고에 추천된 강사</h2>
-              <p>
-                한 공고에서 최대 5명이 동시에 진행돼요. 자리가 비면 다음 강사를
-                추천해요.
-              </p>
+              <p>{recommendationGuide}</p>
             </div>
             <ServiceLink href="/proposals?role=owner">
               전체 보기 <ArrowRight size={15} />

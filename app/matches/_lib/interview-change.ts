@@ -14,33 +14,23 @@ import type {
 import type { MatchFixture } from "./fixtures";
 import { currentResult, type ResultEntry } from "./interview-result";
 
-/** 한쪽이 바꾼 조건 중 상대가 아직 확인해야 할 조건과 기한이다. */
-type InterviewConfirmation = {
+/** 조건 변경 결과를 저장한다. 상대의 추가 응답이나 별도 기한은 없다. */
+type InterviewChange = {
   actor: MatchRole;
-  mode: "confirm";
+  mode: "notice" | "ended";
   rows: ConditionDelta[];
-  deadline: string;
-  requirements: string[];
-  validSince?: number;
 };
-
-/** 확인이 끝난 결정이나 추가 응답이 필요 없는 변경 안내다. */
-type InterviewChange =
-  | InterviewConfirmation
-  | {
-      actor: MatchRole;
-      mode: "notice" | "continued" | "ended";
-      rows: ConditionDelta[];
-    };
 
 /** 동의와 판단 근거를 포함한 서버 전용 면접 기록이다. */
 export type StoredInterview = InterviewSchedule & {
   scheduleVersion?: number;
+  cancelledBy?: MatchRole;
+  previousVenue?: string;
   results?: ResultEntry[];
   resultRequested?: boolean;
+  resultRequestedAt?: string;
   consents: Partial<Record<MatchRole, boolean>>;
   change?: InterviewChange;
-  otherConfirmation?: InterviewConfirmation;
   // 같은 당사자의 연속 동의 변경만 있었다면 상대가 보고 있던 일정은 여전히 유효하다.
   lastConsentChange?: { role: MatchRole; from: number; through: number };
 };
@@ -58,33 +48,17 @@ export function legacyInterview(match: MatchFixture) {
   );
 }
 
-/** 양쪽이 각각 조건을 고친 경우에도 먼저 요청한 확인을 보존한다. */
-function confirmations(state: StoredInterview): InterviewConfirmation[] {
-  if (state.change?.mode !== "confirm") return [];
-  return state.otherConfirmation
-    ? [state.change, state.otherConfirmation]
-    : [state.change];
+/** 직접 취소되거나 조건 변경으로 종료된 면접은 이후 어떤 경로에서도 공개하거나 수정하지 않는다. */
+export function interviewEnded(state?: StoredInterview) {
+  return !!state?.cancelledBy || state?.change?.mode === "ended";
 }
-
-/** 종료한 사람이나 무응답 여부를 공개하지 않고 동일한 종료 결과를 얻는다. */
-export function interviewEnded(state?: StoredInterview, now = Date.now()) {
-  return (
-    !!state &&
-    (state.change?.mode === "ended" ||
-      confirmations(state).some((entry) => now >= Date.parse(entry.deadline)))
-  );
-}
-
-/** 응답을 기다리거나 종료된 동안 일정 변경 및 새로운 공개를 막는다. */
-export function interviewOnHold(state: StoredInterview) {
-  return state.change?.mode === "confirm" || state.change?.mode === "ended";
-}
+export const interviewOnHold = interviewEnded;
 
 /** 서버가 허용한 상태에서 양측이 동의한 확정 일정만 공개한다. */
 export function hasDisclosure(state: StoredInterview) {
   const decision = currentResult(state)?.decision;
   return (
-    (!decision || (decision.held && decision.hiring === "undecided")) &&
+    (!decision || (decision.held && decision.hiring !== "not-hired")) &&
     !interviewOnHold(state) &&
     state.stage === "confirmed" &&
     state.slots.some((slot) => slot.id === state.selection && slot.enabled) &&
@@ -93,155 +67,41 @@ export function hasDisclosure(state: StoredInterview) {
   );
 }
 
-/** 상대가 필수로 지정했고 지금 조건에 맞지 않는 항목만 돌려준다. */
-function unmet(rows: Comparison[], role: MatchRole) {
-  return rows
-    .filter(
-      (row) =>
-        row.different &&
-        (role === "owner" ? row.jobRule : row.teacherRule) === "필수",
-    )
-    .map((row) => row.label);
-}
-
-/** 확인 중 추가 수정된 경우에도 아직 확인하지 않은 변경 전후를 보존한다. */
-function combinedRows(previous: ConditionDelta[], next: ConditionDelta[]) {
-  const rows = new Map(previous.map((row) => [row.label, row]));
-  for (const row of next) {
-    const before = rows.get(row.label)?.before ?? row.before;
-    if (row.after === before) rows.delete(row.label);
-    else rows.set(row.label, { ...row, before });
-  }
-  return [...rows.values()];
-}
-
-/** 공고 마감이 앞당겨지면 진행 중인 확인 기한을 각각 그 시각 이내로 맞춘다. */
-export function capInterviewDeadline(state: StoredInterview, close: number) {
-  const waiting = confirmations(state);
-  if (!waiting.some((entry) => close < Date.parse(entry.deadline)))
-    return state;
-  const [change, otherConfirmation] = waiting.map((entry) =>
-    close < Date.parse(entry.deadline)
-      ? {
-          ...entry,
-          deadline: new Date(close).toISOString(),
-          validSince: state.revision + 1,
-        }
-      : entry,
-  );
-  return { ...state, change, otherConfirmation, revision: state.revision + 1 };
-}
-
-/** 기존 일정은 보존하고, 새로 어긋난 상대의 필수 조건에만 계속 여부를 묻는다. */
+/** 바뀐 항목이 양쪽 모두 필수이고 충돌할 때만 종료한다. 기존 불일치나 안내 문구는 제외한다. */
 export function reviseInterview(
   state: StoredInterview,
   actor: MatchRole,
   rows: ConditionDelta[],
-  before: Comparison[],
-  after: Comparison[],
-  deadline: string,
+  comparison: Comparison[],
 ): StoredInterview {
-  const recipient = actor === "owner" ? "instructor" : "owner";
-  const previous = unmet(before, recipient);
-  const newlyUnmet = unmet(after, recipient).filter(
-    (label) => !previous.includes(label),
+  const edited = new Set(
+    rows.map(({ label }) => (label === "수강 대상" ? "담당 대상" : label)),
   );
-  const waiting: InterviewConfirmation[] = [];
-  if (!hasDisclosure(state)) {
-    for (const pending of confirmations(state)) {
-      const waitingRole = pending.actor === "owner" ? "instructor" : "owner";
-      const remaining = unmet(after, waitingRole).filter((label) =>
-        pending.requirements.includes(label),
-      );
-      const sameActor = pending.actor === actor;
-      const requirements = sameActor
-        ? [...new Set([...remaining, ...newlyUnmet])]
-        : remaining;
-      if (requirements.length)
-        waiting.push({
-          ...pending,
-          validSince: state.revision + 1,
-          rows: sameActor ? combinedRows(pending.rows, rows) : pending.rows,
-          requirements,
-          deadline: new Date(
-            Math.min(Date.parse(pending.deadline), Date.parse(deadline)),
-          ).toISOString(),
-        });
-    }
-    if (newlyUnmet.length && !waiting.some((entry) => entry.actor === actor)) {
-      waiting.push({
-        actor,
-        mode: "confirm",
-        rows,
-        deadline,
-        requirements: newlyUnmet,
-        validSince: state.revision + 1,
-      });
-    }
-  }
-  const [change, otherConfirmation] = waiting;
+  const cancel = comparison.some(
+    (row) =>
+      edited.has(row.label) &&
+      row.different &&
+      row.jobRule === "필수" &&
+      row.teacherRule === "필수",
+  );
   return {
     ...state,
-    change: change ?? { actor, mode: "notice", rows },
-    otherConfirmation,
+    change: { actor, mode: cancel ? "ended" : "notice", rows },
+    consents: cancel ? {} : state.consents,
     revision: state.revision + 1,
   };
 }
 
-/** 계속을 선택해도 다른 쪽의 확인이 남아 있으면 기존 일정을 보관하고 기다린다. */
-export function resolveInterviewChange(
-  state: StoredInterview,
-  role: MatchRole,
-  revision: number,
-  keep: boolean,
-): StoredInterview | null {
-  const waiting = confirmations(state);
-  const decision = waiting.find((entry) => entry.actor !== role);
-  if (!decision || interviewEnded(state)) return null;
-  // 상대가 먼저 확인해도 내가 본 조건과 기한이 같다면 내 선택을 함께 반영한다.
-  if (
-    !Number.isInteger(revision) ||
-    revision < (decision.validSince ?? state.revision) ||
-    revision > state.revision
-  )
-    return null;
-  const remaining = keep
-    ? waiting.find((entry) => entry.actor === role)
-    : undefined;
-  return {
-    ...state,
-    change: remaining ?? {
-      mode: keep ? "continued" : "ended",
-      actor: decision.actor,
-      rows: decision.rows,
-    },
-    otherConfirmation: undefined,
-  };
-}
-
-/** 같은 기록도 변경자에게는 대기, 상대에게는 선택 가능한 화면으로 전달한다. */
+/** 종료 사유는 양쪽에, 유지된 면접의 변경 안내는 상대에게만 전달한다. */
 export function interviewChangeView(
   state: StoredInterview,
   role: MatchRole,
 ): InterviewChangeView | undefined {
-  const ended = interviewEnded(state);
-  const change =
-    (!ended && confirmations(state).find((entry) => entry.actor !== role)) ||
-    state.change;
-  if (!change) return;
-  const status = ended
-    ? "ended"
-    : change.mode === "confirm"
-      ? change.actor === role
-        ? "wait"
-        : "decide"
-      : change.mode;
+  const change = state.change;
+  if (!change || (change.mode !== "ended" && change.actor === role)) return;
   return {
-    status,
+    status: change.mode === "ended" ? "ended" : "notice",
     subject: change.actor === "owner" ? "공고 조건" : "강사 희망 조건",
     rows: change.rows,
-    ...(change.mode === "confirm" && !ended
-      ? { deadline: change.deadline }
-      : {}),
   };
 }
