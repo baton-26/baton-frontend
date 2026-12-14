@@ -24,8 +24,12 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
         {owner ? "추천 강사 목록" : "추천 공고함"}
       </Link>
       <Heading
-        eyebrow={"매칭 상세 / " + item.posting}
-        title={anonymousTitle(item)}
+        eyebrow={
+          owner
+            ? [item.posting, item.publicTitle].filter(Boolean).join(" · ")
+            : anonymousTitle(item) + " · " + item.posting
+        }
+        title={owner ? anonymousTitle(item) : (item.publicTitle ?? "익명 공고")}
         description={
           owner
             ? "익명 강사 프로필과 구인 조건을 비교해 보세요."
@@ -128,7 +132,12 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
                       key={row.label}
                       className={row.different ? "rec-diff-row" : undefined}
                     >
-                      <th scope="row">{row.label}</th>
+                      <th scope="row">
+                        {row.label}
+                        <small className="rec-verdict">
+                          {row.different ? "차이" : "일치"}
+                        </small>
+                      </th>
                       <td>
                         {row.job}
                         <small>{row.jobRule}</small>

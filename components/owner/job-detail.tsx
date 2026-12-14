@@ -211,7 +211,8 @@ export function JobDetail({
           </section>
           <section className="svc-panel">
             <h2>진행 중인 추천</h2>
-            <p>{held} / 5명</p>
+            <p>{held}명 · 자동 추천 기본 5명</p>
+            <p>운영자 직접 추천으로 5명을 넘을 수 있어요.</p>
             {!draft && (
               <ActionButton href={"/owner/jobs/" + id + "/candidates"}>
                 추천 강사 보기
