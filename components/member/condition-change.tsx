@@ -12,31 +12,52 @@ import {
 } from "./recommendations";
 import "./condition-change.css";
 
-/** 변경 항목마다 두 열을 유지해 좁은 화면에서도 같은 위치의 값을 비교할 수 있게 한다. */
+/** 항목마다 변경 전과 후를 나란히 놓아 긴 목록을 스크롤해도 기준을 알 수 있게 한다. */
 export function ChangesTable({ rows }: { rows: ConditionDelta[] }) {
   return (
-    <table className="change-table">
-      <caption className="sr-only">조건 변경 전후 비교</caption>
-      <thead>
-        <tr>
-          <th scope="col">변경 전</th>
-          <th scope="col">변경 후</th>
-        </tr>
-      </thead>
+    <div className="change-pairs">
       {rows.map((row) => (
-        <tbody key={row.label}>
-          <tr>
-            <th colSpan={2} scope="rowgroup">
-              {row.label}
-            </th>
-          </tr>
-          <tr>
-            <td>{row.before}</td>
-            <td>{row.after}</td>
-          </tr>
-        </tbody>
+        <section key={row.label}>
+          <h3>{row.label}</h3>
+          <dl>
+            <div>
+              <dt>변경 전</dt>
+              <dd>{row.before}</dd>
+            </div>
+            <div>
+              <dt>변경 후</dt>
+              <dd>{row.after}</dd>
+            </div>
+          </dl>
+        </section>
       ))}
-    </table>
+    </div>
+  );
+}
+
+/** 이름이나 연락처를 포함하지 않는 서버의 미리보기 대상만 표시한다. */
+function InterviewImpact({ review }: { review: ChangeReview }) {
+  const { cancelled, maintained } = review;
+  if (!cancelled.length && !maintained.length) return null;
+  return (
+    <section className="change-impact">
+      <h3>조율 중이거나 확정된 면접</h3>
+      <p>
+        양쪽 모두 필수로 정한 조건이 서로 맞지 않는 경우에만 면접이 취소돼요.
+      </p>
+      {cancelled.length > 0 && (
+        <div className="impact-cancel">
+          <strong>면접 {cancelled.length}건이 취소돼요.</strong>
+          {cancelled.join(" · ")}
+        </div>
+      )}
+      {maintained.length > 0 && (
+        <div className="impact-keep">
+          <strong>면접 {maintained.length}건은 그대로 진행돼요.</strong>
+          {maintained.join(" · ")} · 상대에게 변경 내용을 알려요.
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -57,24 +78,58 @@ export function ChangeDialog({
   busy,
   onCancel,
   onConfirm,
+  onRecheck,
 }: {
   review: ChangeReview | null;
   role: MatchRole;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  onRecheck: () => void;
 }) {
+  if (review?.outdated)
+    return (
+      <ConditionDialog open onClose={onCancel} title="면접 현황이 달라졌어요">
+        <div className="change-dialog-content" role="alert">
+          <p>방금 면접 상황이 바뀌었어요. 다시 확인해 주세요.</p>
+          <div className="impact-recheck">
+            아직 변경 내용이 저장되지 않았어요. 취소되거나 유지되는 면접 목록을
+            다시 확인해 주세요.
+          </div>
+          <div className="cf-dialog-actions">
+            <button
+              type="button"
+              className="cf-button outline"
+              disabled={busy}
+              onClick={onCancel}
+            >
+              돌아가기
+            </button>
+            <button
+              type="button"
+              className="cf-button primary"
+              disabled={busy}
+              onClick={onRecheck}
+            >
+              다시 확인
+            </button>
+          </div>
+        </div>
+      </ConditionDialog>
+    );
   return (
     <ConditionDialog
       open={!!review}
       onClose={onCancel}
       title={
-        role === "owner" ? "공고 조건을 변경할까요?" : "희망 조건을 변경할까요?"
+        role === "owner" ? "구인 조건을 변경할까요?" : "희망 조건을 변경할까요?"
       }
     >
       {review && (
         <div className="change-dialog-content">
-          <p>중요한 조건을 변경해요. 내가 이미 선택한 응답은 유지돼요.</p>
+          <p>
+            내가 이미 선택한 응답은 유지돼요. 변경한 조건은 상대에게 안내돼요.
+          </p>
           <ChangesTable rows={review.rows} />
           {review.ask > 0 && (
             <p>
@@ -89,22 +144,10 @@ export function ChangeDialog({
               종료돼요.
             </p>
           )}
-          {review.interviewAsk > 0 && (
-            <p>
-              진행 중인 면접 <strong>{review.interviewAsk}건</strong>은 변경된
-              조건을 확인할 때까지 기존 일정을 보관해요.
-            </p>
-          )}
-          {review.interviewNotice > 0 && (
-            <p>
-              진행 중인 면접 <strong>{review.interviewNotice}건</strong>은 변경
-              내용을 알리고 일정을 유지해요.
-            </p>
-          )}
-          {review.ask === 0 &&
-            review.end === 0 &&
-            !review.interviewAsk &&
-            !review.interviewNotice && <p>현재 변경할 추천이 없어요.</p>}
+          {!review.ask &&
+            !review.end &&
+            !review.cancelled.length &&
+            !review.maintained.length && <p>현재 변경할 추천이 없어요.</p>}
           {review.deadlines.map((due) => (
             <Deadline
               key={due}
@@ -116,6 +159,7 @@ export function ChangeDialog({
               }
             />
           ))}
+          <InterviewImpact review={review} />
           <div className="cf-dialog-actions">
             <button
               type="button"

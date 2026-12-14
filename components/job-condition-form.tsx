@@ -115,7 +115,7 @@ export function JobConditionForm({
     initialChange ?? null,
   );
   const [edited, setJob] = useState<JobConditions | null>(() =>
-    state === "change" && record
+    (state === "change" || state === "interview-changed") && record
       ? { ...record.job, payMin: "240", payMax: "260" }
       : null,
   );
@@ -794,6 +794,11 @@ export function JobConditionForm({
       </div>
       <ChangeDialog
         review={changeReview}
+        onRecheck={() =>
+          setChangeReview(
+            (current) => current && { ...current, outdated: false },
+          )
+        }
         role="owner"
         busy={busy}
         onCancel={() => {

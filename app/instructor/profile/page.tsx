@@ -21,7 +21,7 @@ async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
   if (!workspace) return <p>강사 계정에서 프로필을 확인해 주세요.</p>;
   const { profile, revision, context } = workspace;
   let initialChange = null;
-  if (state === "profile-change") {
+  if (state === "profile-change" || state === "interview-changed") {
     const session = await currentBoardSession();
     const sources = await changeSources("instructor", session.accountId);
     initialChange = planChanges(await readCatalog(), sources, {
@@ -29,6 +29,8 @@ async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
       before: profile,
       after: { ...profile, payMin: "250" },
     }).review;
+    if (initialChange && state === "interview-changed")
+      initialChange.outdated = true;
   }
   const initialErrors =
     state === "contact"

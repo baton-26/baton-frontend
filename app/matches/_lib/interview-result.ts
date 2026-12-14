@@ -124,7 +124,6 @@ export function recordResult(
       consents: {},
       lastConsentChange: undefined,
       change: undefined,
-      otherConfirmation: undefined,
     };
   if (!decision.held || decision.hiring !== "undecided")
     return { ...next, consents: {}, lastConsentChange: undefined };

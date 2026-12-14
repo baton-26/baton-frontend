@@ -35,6 +35,7 @@ export function conditionPair(
   const english = match.jobId === "job-103";
   const job = structuredClone(OWNER_EXAMPLES["job-101"].job);
   const teacher = structuredClone(SAMPLE_PROFILE);
+  if (match.jobId === "job-104") job.region = "경상북도 " + match.area;
   if (english) {
     Object.assign(job, {
       subjects: ["영어"],

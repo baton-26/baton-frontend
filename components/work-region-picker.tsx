@@ -295,6 +295,19 @@ export function WorkRegionPicker(props: RegionPickerProps) {
           )}
           {open && (
             <div ref={menu} className="wr-menu cf-popover-panel">
+              {props.multiple && scopeLabel && (
+                <>
+                  <strong>희망 근무 지역 · {scopeLabel}</strong>
+                  <div className="wr-bulk-row">
+                    <span>{scopeLabel} 전체</span>
+                    <BulkActions
+                      label={scopeLabel + " 목록"}
+                      onSelect={() => selectArea(true)}
+                      onClear={() => selectArea(false)}
+                    />
+                  </div>
+                </>
+              )}
               <label className="cf-search">
                 <Search size={16} aria-hidden="true" />
                 <input

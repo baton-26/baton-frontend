@@ -14,7 +14,10 @@ async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
   const { state } = await previewOptions(searchParams);
   const { jobId } = await searchParams;
   let initialChange = null;
-  if (state === "change" && (await currentBoardSession()).role === "owner") {
+  if (
+    (state === "change" || state === "interview-changed") &&
+    (await currentBoardSession()).role === "owner"
+  ) {
     const { jobs } = await ownerRecruitments(await recruitmentAccess());
     const row = jobs.find((job) => job.id === (jobId ?? "job-101"));
     if (row)
@@ -23,6 +26,8 @@ async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
         payMin: "240",
         payMax: "260",
       });
+    if (initialChange && state === "interview-changed")
+      initialChange.outdated = true;
   }
   return (
     <OwnerPages

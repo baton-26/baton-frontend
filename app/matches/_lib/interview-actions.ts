@@ -4,7 +4,6 @@ import {
   changeConsent,
   changeInterview,
   changeResult,
-  decideInterview,
 } from "./interview-access";
 import type { ScheduleChange } from "@/components/member/interview-types";
 import type { MatchRole } from "@/components/member/recommendations";
@@ -40,18 +39,6 @@ export async function saveConsent(
   consent: boolean,
 ) {
   const ok = await changeConsent(number, role, revision, consent);
-  refresh();
-  return ok;
-}
-
-/** 계속 또는 그만두기를 눌렀을 때만 최신 조건에 관한 면접 결정을 저장한다. */
-export async function saveInterviewDecision(
-  number: string,
-  role: MatchRole,
-  revision: number,
-  keep: boolean,
-) {
-  const ok = await decideInterview(number, role, revision, keep);
   refresh();
   return ok;
 }

@@ -8,10 +8,8 @@ import type { JobConditions } from "@/components/job-conditions";
 import type { ChangeReview } from "@/components/member/condition-revision";
 import { matchFixtures, type MatchFixture } from "./fixtures";
 import { legacyRound, roundStatus, type MatchRound } from "./condition-round";
-import { currentResult } from "./interview-result";
+import { currentResult, confirmedSlot } from "./interview-result";
 import {
-  capInterviewDeadline,
-  interviewChangeView,
   legacyInterview,
   reviseInterview,
   type StoredInterview,
@@ -25,7 +23,7 @@ import {
 } from "./condition-comparison";
 
 /** API 연동 전 Figma의 변경 회차에 서버가 부여한 절대 시각을 재현한다. */
-const revisedDeadline = Date.parse("2026-12-10T15:00:00+09:00");
+const revisedDeadline = Date.parse("2026-12-19T15:00:00+09:00");
 /** 본인의 저장 요청으로 검증된 조건을 교체한다. */
 type Edit =
   | { role: "owner"; before: JobConditions; after: JobConditions }
@@ -106,8 +104,8 @@ export function planChanges(
       edit.before.deadlineTime !== edit.after.deadlineTime);
   const rounds = { ...catalog.rounds };
   const interviewRows = [...rows, ...wordingChanges(edit)];
-  let interviewAsk = 0;
-  let interviewNotice = 0;
+  const cancelled: string[] = [];
+  const maintained: string[] = [];
   let ask = 0,
     end = 0;
   const deadlines = new Set<string>();
@@ -118,10 +116,6 @@ export function planChanges(
     const status = roundStatus(match, current, edit.role, now);
     if (status === "unmatched") continue;
     const pair = conditionPair(match, catalog);
-    const original =
-      edit.role === "owner"
-        ? { ...pair, job: edit.before }
-        : { ...pair, teacher: edit.before };
     if (edit.role === "owner") pair.job = edit.after;
     else pair.teacher = edit.after;
     const close = closingTime(pair.job.deadline, pair.job.deadlineTime);
@@ -133,39 +127,31 @@ export function planChanges(
     if (status === "matched") {
       const state = current.interview ?? interview;
       // 이미 진행한 면접의 채용 결정이나 종료 이력은 이후 조건 편집으로 되돌리지 않는다.
-      if (currentResult(state)) continue;
-      if (!interviewRows.length) {
-        if (changedClosing) {
-          const capped = capInterviewDeadline(state, close);
-          if (capped !== state)
-            rounds[match.number] = { ...current, interview: capped };
-        }
+      const slot = confirmedSlot(state);
+      if (
+        !interviewRows.length ||
+        currentResult(state) ||
+        (slot && Date.parse(slot.date + "T" + slot.time + ":00+09:00") <= now)
+      )
         continue;
-      }
       const { conditions } = comparePair(pair);
       const next = reviseInterview(
         state,
         edit.role,
         interviewRows,
-        comparePair(original).conditions.comparison,
         conditions.comparison,
-        deadline,
       );
       rounds[match.number] = { ...current, conditions, interview: next };
-      const recipient = edit.role === "owner" ? "instructor" : "owner";
-      const decision = interviewChangeView(next, recipient);
+      // 이름, 연락처, 주소 대신 상대방의 익명 번호와 공개 가능한 동네만 담는다.
+      const label =
+        edit.role === "owner"
+          ? "TC-" + match.number
+          : "AC-" + match.number + " · " + conditions.area;
+      const list = next.change?.mode === "ended" ? cancelled : maintained;
+      list.push(label);
       affected.push(
-        JSON.stringify([
-          match.number,
-          state.revision,
-          decision?.status,
-          decision?.deadline,
-        ]),
+        JSON.stringify([match.number, state.revision, next.change?.mode]),
       );
-      if (decision?.status === "decide" && decision.deadline) {
-        interviewAsk++;
-        deadlines.add(decision.deadline);
-      } else interviewNotice++;
       continue;
     }
     const previousDeadline = Date.parse(current.deadline ?? match.deadline);
@@ -215,11 +201,11 @@ export function planChanges(
     }
   }
   const content = {
-    rows: interviewAsk || interviewNotice ? interviewRows : rows,
+    rows: cancelled.length || maintained.length ? interviewRows : rows,
     ask,
     end,
-    interviewAsk,
-    interviewNotice,
+    cancelled,
+    maintained,
     deadlines: [...deadlines].sort(),
   };
   const token = createHash("sha256")
@@ -248,6 +234,9 @@ export function confirmedRounds(
   if (!sources.length) return catalog.rounds;
   const plan = planChanges(catalog, sources, edit);
   if (plan.review && plan.review.token !== token)
-    throw new ChangeReviewRequired(plan.review);
+    throw new ChangeReviewRequired({
+      ...plan.review,
+      outdated: Boolean(token),
+    });
   return plan.rounds;
 }

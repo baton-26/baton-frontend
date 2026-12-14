@@ -82,3 +82,87 @@
     min-height: 40px;
   }
 }
+
+.ip-editor {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  --cf-muted: #58667e;
+}
+.ip-editor .svc-page-heading h1 {
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.42;
+}
+.ip-editor .svc-page-heading p,
+.ip-editor .cf-button,
+.ip-editor .cf-label {
+  font-size: 15px !important;
+  line-height: 1.6;
+}
+.ip-editor .cf-section-head h2,
+.ip-editor .cf-preview-title h2,
+.ip-excluded h2 {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.ip-editor .cf-field input:not([type="checkbox"]),
+.ip-editor .cf-field select,
+.ip-editor .cf-popover-trigger,
+.ip-editor .cf-button,
+.ip-editor .cf-check {
+  min-height: 44px;
+}
+.ip-editor .cf-save-bar .cf-button {
+  min-height: 48px;
+}
+.ip-editor .cf-preview dl > div {
+  font-size: 14px;
+  line-height: 1.6;
+  padding-block: 14px;
+}
+.ip-editor .cf-preview dd {
+  white-space: pre-line;
+}
+.ip-editor .cf-flexibility + label {
+  grid-column: 1 / -1;
+}
+.ip-editor .ip-row {
+  align-items: end;
+}
+.ip-editor .wr-option {
+  min-height: 44px;
+}
+.ip-editor .wr-menu {
+  z-index: 8;
+}
+@media (max-width: 700px) {
+  .ip-editor .ip-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ip-editor .ip-teaching {
+    padding: 14px;
+  }
+  .ip-editor .cf-card {
+    padding: 22px 20px;
+  }
+  .ip-editor .cf-save-bar {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .ip-editor .cf-save-bar > span {
+    display: block;
+    font-size: 13px;
+    max-width: 100%;
+  }
+  .ip-editor .cf-save-bar button {
+    width: 100%;
+  }
+  .ip-editor .cf-section-head h2,
+  .ip-editor .cf-preview-title h2 {
+    font-size: 18px;
+  }
+  .ip-editor .cf-field .cf-label {
+    white-space: normal;
+  }
+}
