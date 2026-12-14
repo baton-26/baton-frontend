@@ -249,7 +249,7 @@ function HowItWorks() {
           <Check size={14} />
         </div>
         <div className="flow-track">
-          <span>서로 공개 동의</span>
+          <span>양측 정보 공개 동의</span>
         </div>
         <div className="flow-person">
           <span className="flow-icon teacher-icon">
@@ -258,7 +258,7 @@ function HowItWorks() {
           <span>강사</span>
           <Check size={14} />
         </div>
-        <span className="flow-result">연락처 확인</span>
+        <span className="flow-result">연락처·면접 장소 확인</span>
       </div>
     </section>
   );

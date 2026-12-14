@@ -77,7 +77,10 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
                     </tr>
                     <tr>
                       <td>학원</td>
-                      <td>학원명, 주소, 담당자 연락처, 인증 서류</td>
+                      <td>
+                        학원명, 주소, 담당자 연락처, 사업자등록번호, 대표자
+                        이름, 개업일자
+                      </td>
                       <td>학원 운영 권한 검수 및 구인 등록</td>
                       <td>인증 및 분쟁 처리 기간</td>
                     </tr>

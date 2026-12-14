@@ -11,7 +11,7 @@ import type { MatchRole } from "./recommendations";
 import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronRight, LogOut } from "lucide-react";
+import { ArrowRight, ChevronRight, LogOut } from "lucide-react";
 import { Action, Heading, Pill } from "./ui";
 
 /** 회원 정보와 보안 및 알림 설정을 관리하는 시안을 표시한다. */
@@ -38,8 +38,7 @@ export function Account({
   const [blocked, setBlocked] = useState(true);
   const [report, setReport] = useState("");
   const [reports, setReports] = useState<string[]>([]);
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
+  const [editingPhone, setEditingPhone] = useState(false);
   /** 새 탭을 열면 이전 탭의 저장 메시지를 닫는다. */
   function changeTab(next: string) {
     const state =
@@ -54,12 +53,10 @@ export function Account({
     setSaved(false);
     setFeedback("");
   }
-  /** 취소 시 비밀번호와 신고 입력을 메모리에서 지운다. */
+  /** 취소 시 신고 입력을 메모리에서 지운다. */
   function closeModal() {
     setModal("");
     setReport("");
-    setPassword("");
-    setRepeat("");
   }
   /** 계정 시안에서 확인한 동작에 맞춰 현재 화면 상태를 갱신한다. */
   async function confirmAction() {
@@ -67,7 +64,7 @@ export function Account({
       await signOutBoardExample();
       announceBoardSessionChange();
       storePreviewRole(null);
-      window.location.replace("/");
+      window.location.replace("/auth?mode=login");
       return;
     }
     if (modal === "차단 해제") setBlocked(false);
@@ -124,6 +121,7 @@ export function Account({
                 onChange={() => setSaved(false)}
                 onSubmit={(event) => {
                   event.preventDefault();
+                  setEditingPhone(false);
                   setSaved(true);
                 }}
               >
@@ -147,41 +145,49 @@ export function Account({
                     />
                   </label>
                   <label className="svc-field">
-                    <span>이메일</span>
-                    <input
-                      required
-                      type="email"
-                      value={account.email}
-                      onChange={(event) =>
-                        setAccount({ ...account, email: event.target.value })
-                      }
-                      autoComplete="off"
-                    />
+                    이메일
+                    <input type="email" readOnly value={account.email} />
                   </label>
-                  <label className="svc-field">
-                    <span>연락처</span>
-                    <input
-                      required
-                      type="tel"
-                      value={account.phone}
-                      onChange={(event) =>
-                        setAccount({ ...account, phone: event.target.value })
-                      }
-                      autoComplete="off"
-                    />
-                  </label>
-                  <label className="svc-field">
-                    <span>연락처 인증</span>
-                    <div className="svc2-verified">
-                      <Check size={15} /> 인증 완료{" "}
-                      <button
-                        type="button"
-                        onClick={() => setModal("연락처 재인증")}
-                      >
-                        변경·재인증
-                      </button>
+                  <div className="svc-field">
+                    <label htmlFor="account-phone">연락처</label>
+                    <div className="account-phone-row">
+                      <input
+                        id="account-phone"
+                        type="tel"
+                        required
+                        readOnly={!editingPhone}
+                        value={account.phone}
+                        autoComplete="off"
+                        pattern={
+                          editingPhone
+                            ? "[0-9]{2,3}-?[0-9]{3,4}-?[0-9]{4}"
+                            : undefined
+                        }
+                        onChange={(event) =>
+                          setAccount({ ...account, phone: event.target.value })
+                        }
+                      />
+                      {!editingPhone && (
+                        <button
+                          className="svc-btn outline"
+                          type="button"
+                          onClick={() => {
+                            setAccount({ ...account, phone: "" });
+                            setEditingPhone(true);
+                            setSaved(false);
+                            document.getElementById("account-phone")?.focus();
+                          }}
+                        >
+                          변경
+                        </button>
+                      )}
                     </div>
-                  </label>
+                    {editingPhone && (
+                      <small>
+                        새 연락처를 입력하고 변경 내용을 저장해 주세요.
+                      </small>
+                    )}
+                  </div>
                 </div>
                 <div className="svc2-account-actions">
                   <Action type="submit">
@@ -232,39 +238,23 @@ export function Account({
             <>
               <div className="svc-panel">
                 <h2>로그인·보안</h2>
-                <p className="svc-muted">계정 접근을 안전하게 관리합니다.</p>
+                <p className="svc-muted">가입할 때 사용한 로그인 수단이에요.</p>
                 <div className="svc2-setting-row">
-                  <span>
-                    <b>비밀번호 변경</b>
-                    <small>정기적으로 비밀번호를 변경해 주세요.</small>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setModal("비밀번호 변경")}
+                  <b>로그인 수단</b>
+                  <strong>{profile.provider}</strong>
+                </div>
+                {profile.provider === "이메일" ? (
+                  <Link
+                    className="svc-btn primary"
+                    href={"/auth?mode=sent&role=" + role}
                   >
-                    변경
-                  </button>
-                </div>
-                <div className="svc2-setting-row">
-                  <span>
-                    <b>최근 로그인</b>
-                    <small>2026.12.01 09:12 · Chrome · 대한민국</small>
-                  </span>
-                  <Pill tone="green">본인 접속</Pill>
-                </div>
-              </div>
-              <div className="svc-panel">
-                <h2>개인정보 보호</h2>
-                <p>
-                  매칭별 공개 동의 현황은 각 매칭 상세에서 관리합니다. 양쪽 모두
-                  공개에 동의하면 신원 정보를 확인할 수 있습니다.
-                </p>
-                <Link
-                  href={`/proposals?role=${role}`}
-                  className="svc2-text-link"
-                >
-                  내 매칭 보기 <ArrowRight size={15} />
-                </Link>
+                    비밀번호 재설정 메일 보내기
+                  </Link>
+                ) : (
+                  <p className="svc-muted">
+                    비밀번호는 {profile.provider} 계정에서 관리해 주세요.
+                  </p>
+                )}
               </div>
             </>
           )}
@@ -344,11 +334,7 @@ export function Account({
           title={modal + " 확인"}
           onClose={closeModal}
           onConfirm={confirmAction}
-          disabled={
-            (modal === "신고하기" && !report.trim()) ||
-            (modal === "비밀번호 변경" &&
-              (password.length < 8 || password !== repeat))
-          }
+          disabled={modal === "신고하기" && !report.trim()}
         >
           {modal === "신고하기" ? (
             <label className="svc-field">
@@ -359,35 +345,11 @@ export function Account({
                 maxLength={500}
               />
             </label>
-          ) : modal === "비밀번호 변경" ? (
-            <>
-              <p>미리보기용 값을 입력해 주세요. 입력값은 저장하지 않습니다.</p>
-              <label className="svc-field">
-                새 비밀번호 (8자 이상)
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
-              <label className="svc-field">
-                새 비밀번호 확인
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={repeat}
-                  onChange={(event) => setRepeat(event.target.value)}
-                />
-              </label>
-            </>
           ) : (
             <p>
               {modal === "회원 탈퇴"
                 ? "탈퇴 전 진행 중인 면접과 추천을 확인해야 해요. 현재 화면에서는 탈퇴 절차만 확인할 수 있습니다."
-                : modal === "연락처 재인증"
-                  ? "연락처 인증 화면 시안입니다. 실제 인증 문자는 발송되지 않습니다."
-                  : modal + "을 진행할까요?"}
+                : modal + "을 진행할까요?"}
             </p>
           )}
         </ConfirmationDialog>
