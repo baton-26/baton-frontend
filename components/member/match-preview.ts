@@ -26,12 +26,6 @@ type MatchProgress = {
 type PreviewMap = Record<string, MatchProgress>;
 const progressKey = "baton:preview:matches:v1";
 
-export const defaultSlots: Slot[] = [
-  { id: "slot-1", date: "2026-12-10", time: "16:00", enabled: true },
-  { id: "slot-2", date: "2026-12-12", time: "15:00", enabled: true },
-  { id: "slot-3", date: "2026-12-14", time: "17:00", enabled: true },
-];
-
 /** 기존 매칭 저장 형식을 읽고, 손상된 값은 저장 이력이 없는 경우와 구분한다. */
 function parseProgress(raw: string | null): PreviewMap | undefined {
   try {

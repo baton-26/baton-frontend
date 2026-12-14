@@ -61,6 +61,9 @@ const scheduleTitles = {
   selected: "선택한 면접 시간을 확인해 주세요",
   requested: "다른 면접 시간을 제안해 주세요",
   confirmed: "면접 일정이 확정됐어요",
+  venue: "면접 장소가 변경됐어요",
+  cancelled: "상대가 면접을 취소했어요",
+  disclosed: "양측 동의가 완료됐어요",
 };
 
 /** 발송 시점의 수신 설정을 적용한다. 설정 저장이 지난 알림을 삭제하거나 다시 만들어서는 안 된다. */
@@ -114,6 +117,7 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
       : delivery.reminder;
     // 회차에 보존된 내 응답과 변경된 실제 기한을 함께 확인한다.
     if (
+      item.status !== "required" ||
       round?.change?.ended ||
       (round?.intents[member.role] &&
         (!answered || Date.parse(answered) <= Date.parse(reminder))) ||
@@ -149,12 +153,38 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
         href:
           "/matches/" +
           item.number +
-          (event.stage === "confirmed" ? "/disclosure" : "/schedule"),
+          (["confirmed", "venue", "disclosed"].includes(event.stage)
+            ? "/disclosure"
+            : "/schedule"),
       },
       event.id === "confirmed-482510",
     );
   }
   for (const item of items) {
+    for (const change of catalog.rounds?.[item.number]?.conditionEvents ?? []) {
+      if (
+        change.actor === member.role ||
+        !enabledAt(
+          state,
+          change.interview ? "interviews" : "recommendations",
+          change.sentAt,
+        )
+      )
+        continue;
+      add({
+        id: "conditions-" + item.number + "-" + change.sentAt,
+        kind: change.interview ? "면접" : "추천",
+        icon: change.interview ? "calendar" : "file",
+        title: change.ended
+          ? "조건 변경으로 " +
+            (change.interview ? "면접" : "추천") +
+            "이 종료됐어요"
+          : (owner ? "강사 희망 조건" : "공고 조건") + "이 변경됐어요",
+        summary: anonymousTitle(item) + " · " + item.posting,
+        sentAt: change.sentAt,
+        href: "/matches/" + item.number + (change.interview ? "/schedule" : ""),
+      });
+    }
     if (!owner || !item.resultRequested || !item.resultRequestedAt) continue;
     add({
       id: "result-" + item.number + "-" + item.resultRequestedAt,
