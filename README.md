@@ -1,3 +1,29 @@
 # 바톤 프론트엔드
 
 바톤은 학원과 강사가 근무 조건을 먼저 확인하고, 양측이 동의하면 면접을 위해 연락처를 주고받는 서비스입니다.
+
+## Docker로 실행하기
+
+평소에는 `npm ci`로 설치하고 `npm run dev`로 실행합니다. 배포용 이미지는 이 저장소의 루트에서 만듭니다.
+
+```sh
+docker build -t baton-front:stage3 .
+docker run --rm -p 127.0.0.1:13000:3000 baton-front:stage3
+```
+
+[로컬 홈](http://127.0.0.1:13000/)을 열어 확인합니다. 위 포트는 단독 확인용입니다. 다섯 컨테이너를 함께 실행할 때는 이미지만 만들고 백엔드 저장소의 `infra/docker/README.md`를 따릅니다. Nginx에서만 요청을 받으며 Next.js의 3000번 포트는 호스트에 직접 열지 않습니다.
+
+- [Dockerfile](Dockerfile)의 빌드 단계에서만 `BATON_DOCKER=1`로 [독립 실행 출력](next.config.ts)을 켭니다. 일반 빌드와 Vercel에서는 이 변수를 설정하지 않습니다.
+- 실행 이미지는 Node.js 26의 일반 사용자로 `server.js`를 실행합니다. 홈에 대한 HEAD 요청으로 상태를 확인합니다. `public`과 `.next/static`을 함께 복사합니다.
+- 현재 예시 계정의 [미리보기 세션](app/jobs/_lib/preview-store.ts)은 서버의 임시 파일에 저장되어 컨테이너 교체 시 사라집니다. 실제 회원을 받기 전에 Spring Boot 인증과 연동해야 합니다.
+
+## AWS 자동 배포
+
+[Release CD](.github/workflows/cd.yml)는 원본의 보호된 `release` 브랜치가 갱신될 때 실행합니다. 포크와 개발 PR은 배포 대상에서 제외합니다. AWS 전환 전에는 Vercel의 운영 브랜치와 배포 영향을 별도로 확인합니다.
+
+1. [백엔드 배포 절차](https://github.com/baton-26/baton-backend/blob/develop/infra/scripts/README.md)에 따라 서버를 준비하고 백엔드 첫 배포를 확인합니다.
+2. 이 원본 저장소의 Actions Variables에 프론트엔드 전용 `BATON_DEPLOY_ROLE_ARN`과 대상 `BATON_INSTANCE_ID`를 등록합니다. GitHub OIDC로 인증하며 AWS 키나 DB 비밀번호는 등록하지 않습니다.
+3. `develop`에서 `release`로 PR을 열어 CI 통과 후 **Create a merge commit**으로 병합합니다. 커밋 SHA 태그의 `linux/amd64` 이미지를 `baton-frontend` ECR에 게시하고 `BatonDeploy-frontend` 문서로 Next.js만 교체합니다. 재시도 시 동일한 태그를 재사용합니다.
+4. Docker 상태와 Nginx를 거친 홈·정적 파일 응답을 검증합니다. Actions 성공과 SSM 최종 결과를 모두 확인합니다. 실패하면 마지막 정상 이미지로 복귀하지만 해당 CD는 실패로 남습니다. 첫 배포에 실패하면 해당 앱을 중지합니다. 시간 초과나 취소 시 기존 명령 ID로 상태를 확인합니다.
+
+이 워크플로는 Vercel 연결, 도메인과 인증서를 변경하지 않습니다. 실제 사용자 세션을 연동하기 전까지 미리보기 세션은 앱 교체 시 사라집니다.
