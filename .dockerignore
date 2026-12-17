@@ -1,0 +1,14 @@
+# 빌드에 필요한 파일만 허용한다. 로컬 캐시와 Git, 인증 정보는 보내지 않는다.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!proxy.ts
+!app/
+!components/
+!public/
+**/.env*
+**/.npmrc
+**/*.pem
+**/*.key
