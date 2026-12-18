@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { brandIcon, publicPages, siteOrigin } from "@/app/_lib/seo";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 import "@/components/baton-prototype.css";
@@ -11,10 +12,12 @@ import "@/components/member/recommendations.css";
 import "@/components/design-system.css";
 
 export const metadata: Metadata = {
-  title: "바톤 | 학원과 강사를 잇는 비공개 매칭",
-  description:
-    "학원과 강사가 근무 조건을 먼저 확인하고 면접까지 이어가는 비공개 매칭 서비스입니다.",
-  icons: { icon: "/brand/baton-approved-icon.jpeg" },
+  metadataBase: new URL(siteOrigin),
+  title: publicPages.home.title,
+  description: publicPages.home.description,
+  icons: { icon: brandIcon },
+  // 새 회원 화면에 별도 설정이 없어도 기본적으로 검색에서 제외한다.
+  robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {
   colorScheme: "light",

@@ -1,8 +1,20 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { currentMember } from "@/app/notifications/_lib/member-state";
 import { GuidePrototype } from "@/components/guide-prototype";
+import { isPrivateView, publicMetadata } from "@/app/_lib/seo";
 import { previewOptions } from "@/app/_preview";
+
+/** 역할이 없거나 잘못된 링크는 공통 검색 제외 규칙을 유지한다. */
+export async function generateMetadata({
+  searchParams,
+}: PageProps<"/guide">): Promise<Metadata> {
+  const query = await searchParams;
+  const { role } = query;
+  if (role !== "owner" && role !== "instructor") return {};
+  return (await isPrivateView(query)) ? {} : publicMetadata(role);
+}
 
 /** 역할별 이용 안내 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/guide">) {
