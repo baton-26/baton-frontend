@@ -2,10 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const origin = "https://www.baton26.kr";
+const defaultTitle = "바톤 | 학원과 강사를 잇는 비공개 매칭";
+const defaultDescription =
+  "바톤은 학원과 강사가 근무 조건을 먼저 확인하고 면접까지 이어가는 비공개 매칭 서비스입니다.";
 const pages = [
-  ["/", "바톤 | 학원과 강사를 잇는 비공개 매칭", origin],
-  ["/guide?role=owner", "학원 원장 이용 안내 | 바톤", origin + "/guide?role=owner"],
-  ["/guide?role=instructor", "강사 이용 안내 | 바톤", origin + "/guide?role=instructor"],
+  {
+    path: "/",
+    url: origin,
+    title: "바톤 | 학원 강사 구인구직·비공개 매칭",
+    description:
+      "바톤은 근무 조건에 맞춰 학원에는 강사를, 강사에게는 채용 공고를 추천합니다. 서로의 조건을 익명으로 확인하고 양쪽 모두 면접을 원하면 일정을 조율합니다.",
+  },
+  {
+    path: "/guide?role=owner",
+    url: origin + "/guide?role=owner",
+    title: "학원 강사 채용 안내 – 구인 등록부터 면접 조율까지 | 바톤",
+    description:
+      "학원 인증과 구인 조건 등록 방법을 확인하세요. 추천받은 강사의 경력과 희망 조건을 익명으로 살펴보고 면접 일정을 조율하는 과정을 안내합니다.",
+  },
+  {
+    path: "/guide?role=instructor",
+    url: origin + "/guide?role=instructor",
+    title: "학원 강사 구직 안내 – 내 조건에 맞는 공고 추천받기 | 바톤",
+    description:
+      "담당 과목과 희망 급여, 근무 지역을 등록하고 조건에 맞는 학원 채용 공고를 추천받는 방법을 알아보세요. 이름과 연락처는 면접 일정 확정 후 양쪽이 동의해야 공개됩니다.",
+  },
 ];
 
 /** 운영 주소로 요청을 보내거나 리다이렉트를 따라가지 않고 로컬 빌드만 읽는다. */
@@ -24,16 +45,19 @@ async function request(path, headers = {}, status = 200) {
 for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
   test(agent + " 요청의 첫 head에 공개 화면별 검색 정보와 공유 주소가 있다", async () => {
     const descriptions = new Set();
-    for (const [path, title, url] of pages) {
+    for (const { path, title, description, url } of pages) {
       const { body, head, headers } = await request(path, { "User-Agent": agent });
       assert.ok(head.includes(`<title>${title}</title>`), path);
+      const actualDescription = head.match(/name="description" content="([^"]+)"/)?.[1];
+      assert.equal(actualDescription, description, path);
+      descriptions.add(actualDescription);
       assert.ok(head.includes(`rel="canonical" href="${url}"`), path);
       assert.ok(head.includes(`property="og:url" content="${url}"`), path);
+      assert.ok(head.includes(`property="og:title" content="${title}"`), path);
+      assert.ok(head.includes(`property="og:description" content="${description}"`), path);
       assert.ok(head.includes(`name="twitter:title" content="${title}"`), path);
+      assert.ok(head.includes(`name="twitter:description" content="${description}"`), path);
       assert.ok(head.includes(`property="og:image" content="${origin}/brand/baton-approved-icon.jpeg"`));
-      const description = head.match(/name="description" content="([^"]+)"/)?.[1];
-      assert.ok(description, path);
-      descriptions.add(description);
       assert.equal(body.match(/rel="canonical"/g)?.length, 1, path);
       assert.ok(!body.includes('name="robots" content="noindex'), path);
       assert.doesNotMatch(headers.get("x-robots-tag") ?? "", /noindex/);
@@ -71,7 +95,7 @@ test("robots.txt가 공개 주소 세 개만 포함한 사이트맵을 가리킨
   const sitemap = await request("/sitemap.xml");
   assert.match(sitemap.headers.get("content-type"), /xml/);
   const urls = Array.from(sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g), (match) => match[1]);
-  assert.deepEqual(urls.sort(), pages.map(([, , url]) => url).sort());
+  assert.deepEqual(urls.sort(), pages.map(({ url }) => url).sort());
 });
 
 test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 검색에서 제외한다", async () => {
@@ -84,15 +108,23 @@ test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 
     const { head } = await request(path);
     assert.ok(head.includes('name="robots" content="noindex, nofollow"'), path);
     assert.ok(!head.includes('rel="canonical"') && !head.includes("-site-verification"), path);
+    assert.ok(head.includes(`name="description" content="${defaultDescription}"`), path);
+    if (path === "/account" || path === "/guide?role=owner&mode=preview") {
+      assert.ok(head.includes(`<title>${defaultTitle}</title>`), path);
+    }
   }
 });
 
 test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원 요청에 남지 않는다", async () => {
-  for (const [path] of pages) {
+  for (const { path, title, description } of pages) {
     const member = await request(path, { Cookie: "baton-board-preview=local-test" });
     assert.ok(member.head.includes('name="robots" content="noindex, nofollow"'), path);
+    assert.ok(member.head.includes(`<title>${defaultTitle}</title>`), path);
+    assert.ok(member.head.includes(`name="description" content="${defaultDescription}"`), path);
     assert.ok(!member.head.includes("-site-verification"), path);
     const guest = await request(path);
+    assert.ok(guest.head.includes(`<title>${title}</title>`), path);
+    assert.ok(guest.head.includes(`name="description" content="${description}"`), path);
     assert.ok(guest.head.includes('rel="canonical"'), path);
   }
 });
