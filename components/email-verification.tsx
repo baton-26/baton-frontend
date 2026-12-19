@@ -1,104 +1,19 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleAlert, Mail } from "lucide-react";
+import { confirmEmail } from "@/app/_lib/api/signup";
+import { parseMailLink, type MailChallenge } from "@/app/_lib/api/auth-input";
+import { confirmPasswordReset } from "@/app/_lib/api/password-reset";
+import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import {
-  confirmEmail,
-  parseVerificationHash,
-  resendVerification,
-  type EmailChallenge,
-} from "@/app/_lib/api/signup";
+  EmailRequestForm,
+  PasswordResetLink,
+  type ResetStep,
+} from "./mail-flow";
 import { ApiError } from "@/app/_lib/api/problem";
 import { sessionMessage } from "./session-message";
 import { BatonBrand } from "./site-footer";
-
-/** 이메일 형식 오류만 입력란에 연결하고 서버 장애는 다시 요청할 수 있게 안내한다. */
-type ResendStatus =
-  | { state: "idle" | "pending" | "accepted" }
-  | { state: "error"; message: string; emailInvalid: boolean };
-
-/** 링크가 없거나 유효하지 않을 때에도 이메일을 직접 입력해 다시 요청할 수 있다. */
-function ResendForm({ initialEmail = "" }: { initialEmail?: string }) {
-  const [email, setEmail] = useState(initialEmail);
-  const [status, setStatus] = useState<ResendStatus>({ state: "idle" });
-  const pending = status.state === "pending";
-  const invalid = status.state === "error" && status.emailInvalid;
-  const submitting = useRef(false);
-
-  /** 요청 접수와 실제 메일 도착을 구분한다. 가입 여부와 발송 제한은 안내에 노출하지 않는다. */
-  async function resend(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting.current) return;
-    if (!email.trim()) {
-      setStatus({
-        state: "error",
-        message: "이메일을 입력해 주세요.",
-        emailInvalid: true,
-      });
-      return;
-    }
-    submitting.current = true;
-    setStatus({ state: "pending" });
-    try {
-      await resendVerification(email);
-      setStatus({ state: "accepted" });
-    } catch (failure) {
-      const field =
-        failure instanceof ApiError
-          ? failure.errors.find((item) => item.field === "email")
-          : undefined;
-      setStatus({
-        state: "error",
-        message: field?.message ?? sessionMessage(failure),
-        emailInvalid: !!field,
-      });
-    } finally {
-      submitting.current = false;
-    }
-  }
-
-  return (
-    <form onSubmit={resend} aria-busy={pending} noValidate>
-      <label className="auth-field">
-        이메일
-        <input
-          value={email}
-          type="email"
-          autoComplete="email"
-          placeholder="name@example.com"
-          required
-          readOnly={pending}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? "resend-error" : undefined}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setStatus({ state: "idle" });
-          }}
-        />
-      </label>
-      {status.state === "error" && (
-        <small id="resend-error" className="auth-error" role="alert">
-          {status.message}
-        </small>
-      )}
-      {status.state === "accepted" && (
-        <p role="status">
-          요청을 접수했어요. 인증이 필요한 계정이면 메일을 받을 수 있어요.
-          스팸함도 확인해 주세요.
-        </p>
-      )}
-      <button type="submit" className="auth-submit" disabled={pending}>
-        {pending ? "요청 중…" : "인증 메일 다시 보내기"}
-      </button>
-    </form>
-  );
-}
 
 const pendingTitles = {
   registered: "인증 메일을 확인해 주세요.",
@@ -131,7 +46,7 @@ export function VerificationPending({
           가입한 이메일로 받은 링크를 열고 인증을 완료하면 로그인할 수 있어요.
           일정 시간이 지나면 링크가 만료돼요.
         </p>
-        <ResendForm initialEmail={email} />
+        <EmailRequestForm purpose="verify-email" initialEmail={email} />
         <button className="auth-text-button" type="button" onClick={onLogin}>
           로그인 화면으로
         </button>
@@ -141,14 +56,15 @@ export function VerificationPending({
 }
 
 /** 서버가 성공을 반환한 경우에만 완료 상태를 표시한다. */
-type LinkState = "auth" | "confirm" | "invalid" | "verified" | "reset";
+type LinkState = "auth" | "confirm" | "invalid" | "verified" | ResetStep;
 
 /** 로그인 여부와 무관하게 메일 링크를 먼저 처리한다. 비밀값은 DOM, URL 쿼리, 저장소에 복사하지 않는다. */
 export function VerificationEntry({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LinkState>("auth");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const challenge = useRef<EmailChallenge | null>(null);
+  const challenge = useRef<MailChallenge | null>(null);
+  const [linkVersion, setLinkVersion] = useState(0);
   const submitting = useRef(false);
 
   useEffect(() => {
@@ -168,17 +84,17 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
         "",
         window.location.pathname + window.location.search,
       );
-      challenge.current = parseVerificationHash(hash);
+      challenge.current = parseMailLink(hash);
+      // 같은 탭에서 다른 링크를 열면 이전 폼에 작성한 비밀번호까지 폐기한다.
+      setLinkVersion((previous) => previous + 1);
       submitting.current = false;
       setPending(false);
       setError("");
-      setState(
-        params.get("action") === "reset-password"
-          ? "reset"
-          : challenge.current
-            ? "confirm"
-            : "invalid",
-      );
+      if (params.get("action") === "reset-password") {
+        setState(challenge.current ? "reset" : "reset-invalid");
+      } else {
+        setState(challenge.current ? "confirm" : "invalid");
+      }
     }
     /** 뒤로 가기 캐시에서 이전 인증 요청을 다시 사용할 수 없게 한다. */
     function discard() {
@@ -197,7 +113,7 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
   /** 명시적 확인 한 번에 한 요청만 전송한다. 일시 장애일 때만 사용자가 다시 시도할 수 있다. */
   async function verify() {
     const active = challenge.current;
-    if (!active || submitting.current) return;
+    if (active?.action !== "verify-email" || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError("");
@@ -224,7 +140,42 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
     }
   }
 
+  /** 새 비밀번호를 제출했을 때만 링크를 소비한다. 다른 링크로 바뀌면 이전 응답을 무시한다. */
+  async function resetPassword(password: string) {
+    const active = challenge.current;
+    if (active?.action !== "reset-password") return;
+    try {
+      await confirmPasswordReset(active, password);
+    } catch (failure) {
+      if (challenge.current !== active) return;
+      if (
+        failure instanceof ApiError &&
+        (failure.code === "AUTH_RESET_INVALID" ||
+          (failure.code === "REQUEST_INVALID" &&
+            !failure.errors.some(({ field }) => field === "password")))
+      ) {
+        challenge.current = null;
+        setState("reset-invalid");
+        return;
+      }
+      throw failure;
+    }
+    // 백엔드가 기존 세션을 무효화했다. 다른 탭은 현재 로그인 정보를 다시 확인한다.
+    announceBoardSessionChange();
+    if (challenge.current !== active) return;
+    challenge.current = null;
+    setState("changed");
+  }
+
   if (state === "auth") return children;
+  if (state === "reset" || state === "reset-invalid" || state === "changed")
+    return (
+      <PasswordResetLink
+        key={linkVersion}
+        step={state}
+        onConfirm={resetPassword}
+      />
+    );
   const Icon =
     state === "verified"
       ? CheckCircle2
@@ -240,7 +191,7 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
         <section className="mail-card" aria-labelledby="link-title">
           <div className="mail-label">
             <Icon size={21} aria-hidden="true" />
-            {state === "reset" ? "비밀번호 재설정" : "이메일 인증"}
+            이메일 인증
           </div>
           {state === "confirm" && (
             <>
@@ -267,7 +218,7 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
                 링크가 만료됐거나 이미 사용되었을 수 있어요. 가입한 이메일로 새
                 링크를 요청해 주세요.
               </p>
-              <ResendForm />
+              <EmailRequestForm purpose="verify-email" />
             </>
           )}
           {state === "verified" && (
@@ -275,9 +226,6 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
               <h1 id="link-title">이메일 인증이 완료됐어요.</h1>
               <p>가입한 계정으로 로그인해 주세요.</p>
             </>
-          )}
-          {state === "reset" && (
-            <h1 id="link-title">비밀번호 재설정은 준비 중이에요</h1>
           )}
           <a
             href="/auth?mode=login"

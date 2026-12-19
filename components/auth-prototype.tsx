@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { MailFlow, isMailStep } from "./mail-flow";
+import { passwordHint } from "@/app/_lib/api/auth-input";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { signUp, passwordHint, termsVersion } from "@/app/_lib/api/signup";
+import { signUp, termsVersion } from "@/app/_lib/api/signup";
 import {
   VerificationPending,
   type VerificationReason,
@@ -261,22 +261,6 @@ function AuthForm({
             }
           }}
         />
-      ) : isMailStep(initialMode) ? (
-        process.env.NODE_ENV === "development" ? (
-          <MailFlow step={initialMode} query={"&role=" + role + returnQuery} />
-        ) : (
-          <main className="mail-stage">
-            <section className="mail-card">
-              <h1>비밀번호 재설정은 준비 중이에요</h1>
-              <Link
-                className="auth-submit"
-                href={"/auth?mode=login" + returnQuery}
-              >
-                로그인으로 돌아가기
-              </Link>
-            </section>
-          </main>
-        )
       ) : (
         <main className="auth-layout">
           <aside className="auth-aside">
