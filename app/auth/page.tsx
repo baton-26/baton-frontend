@@ -1,4 +1,8 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { sessionCookie } from "@/app/jobs/_lib/preview-store";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
+import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
 import { AuthPrototype } from "@/components/auth-prototype";
 import { boardReturnPath } from "@/app/jobs/_lib/board-types";
@@ -19,7 +23,20 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
       ? requested
       : boardReturnPath(requested);
   return (
-    <AuthPrototype initialMode={mode} initialRole={role} returnTo={returnTo} />
+    <WebSession
+      restore={await hasWebSessionCookie()}
+      guest={
+        <AuthPrototype
+          initialMode={mode}
+          initialRole={role}
+          previewActive={
+            process.env.NODE_ENV === "development" &&
+            (await cookies()).has(sessionCookie)
+          }
+          returnTo={returnTo}
+        />
+      }
+    />
   );
 }
 
