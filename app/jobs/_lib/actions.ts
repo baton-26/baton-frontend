@@ -2,6 +2,7 @@
 
 import { standaloneProfileCookie } from "@/app/instructor/_lib/profile-store";
 import { cookies } from "next/headers";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import {
   boardDemoPassword,
   conditionDemoAccounts,
@@ -20,6 +21,8 @@ export async function signInBoardExample(
   password: string,
   remember = false,
 ) {
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return null;
   const address = email.trim().toLowerCase();
   const role = demoAccountRole(address);
   if (!role || password !== boardDemoPassword) return null;
@@ -36,7 +39,6 @@ export async function signInBoardExample(
   jar.set(sessionCookie, key, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
     path: "/",
     ...(remember === true ? { maxAge: sessionLifetime } : {}),
   });

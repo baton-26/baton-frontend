@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PublicHeader } from "./public-header";
+import { SessionView } from "./web-session";
 import type { MemberRole } from "./member-home";
 import {
   ArrowRight,
@@ -218,32 +219,38 @@ export function GuidePrototype({
             ))}
           </div>
         </section>
-        <section className="guide-cta">
-          <div>
-            <BadgeCheck size={20} />
-            <span>
-              <b>
-                {memberRole ? "내 조건 확인하기" : roleLabel + "으로 시작하기"}
-              </b>
-              <small>
-                먼저 역할과 조건을 설정하고, 필요한 정보만 공유하세요.
-              </small>
-            </span>
-          </div>
-          <Link
-            className="svc-btn primary"
-            href={
-              memberRole
-                ? memberRole === "owner"
-                  ? "/owner"
-                  : "/instructor/profile"
-                : `/auth?mode=signup&role=${role}`
-            }
-          >
-            {memberRole ? "내 조건 확인하기" : "가입하고 시작하기"}{" "}
-            <ArrowRight size={16} />
-          </Link>
-        </section>
+        <SessionView
+          guest={
+            <section className="guide-cta">
+              <div>
+                <BadgeCheck size={20} />
+                <span>
+                  <b>
+                    {memberRole
+                      ? "내 조건 확인하기"
+                      : roleLabel + "으로 시작하기"}
+                  </b>
+                  <small>
+                    먼저 역할과 조건을 설정하고, 필요한 정보만 공유하세요.
+                  </small>
+                </span>
+              </div>
+              <Link
+                className="svc-btn primary"
+                href={
+                  memberRole
+                    ? memberRole === "owner"
+                      ? "/owner"
+                      : "/instructor/profile"
+                    : `/auth?mode=signup&role=${role}`
+                }
+              >
+                {memberRole ? "내 조건 확인하기" : "가입하고 시작하기"}{" "}
+                <ArrowRight size={16} />
+              </Link>
+            </section>
+          }
+        />
       </main>
     </div>
   );

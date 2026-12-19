@@ -1,4 +1,5 @@
 import "server-only";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { createHash, randomBytes } from "node:crypto";
 import {
   link,
@@ -57,6 +58,8 @@ export async function readSession(
   key?: string,
 ): Promise<{ role: BoardRole; validUntil?: number; accountId?: string }> {
   if (!key || !/^[a-f0-9]{64}$/.test(key)) return { role: "guest" };
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return { role: "guest" };
   try {
     const record = JSON.parse(
       await readFile(join(boardPreviewRoot, "sessions", key), "utf8"),

@@ -1,0 +1,214 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import Loading from "@/app/loading";
+import { currentSession, logout, type WebMember } from "@/app/_lib/api/session";
+import { ApiError } from "@/app/_lib/api/problem";
+import {
+  announceBoardSessionChange,
+  changeKey,
+} from "@/app/jobs/_lib/session-refresh";
+import { sessionMessage } from "./session-message";
+import { storePreviewRole } from "./member-preview";
+import { BatonBrand } from "./site-footer";
+
+const labels = { OWNER: "학원 원장", INSTRUCTOR: "강사", OPERATOR: "운영자" };
+const SessionContext = createContext<WebMember | null>(null);
+
+/** 로그인한 역할에 맞게 메뉴를 연결한다. 서버가 검증한 세션이 없는 동안은 비회원으로 본다. */
+export function useWebMember() {
+  return useContext(SessionContext);
+}
+
+/** 회원이 확인되기 전에는 계정용 콘텐츠를 렌더링하지 않는다. */
+type SessionState =
+  | { status: "checking" | "guest" }
+  | { status: "failed"; message: string; suspended: boolean }
+  | { status: "signed-in"; user: WebMember };
+
+/** 로그인과 로그아웃 탭의 변경을 반영하고, 새로고침 때만 받은 쿠키 힌트로 조회를 시작한다. */
+export function WebSession({
+  restore = true,
+  guest,
+  children,
+}: {
+  restore?: boolean;
+  guest?: ReactNode;
+  children?: ReactNode;
+}) {
+  const [state, setState] = useState<SessionState>({
+    status: restore ? "checking" : "guest",
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let version = 0;
+    /** 늦게 온 이전 조회 결과가 현재 계정 상태를 덮어쓰지 않게 한다. */
+    async function verify() {
+      const request = ++version;
+      try {
+        const user = await currentSession();
+        if (request === version) setState({ status: "signed-in", user });
+      } catch (error) {
+        if (request !== version) return;
+        if (error instanceof ApiError && error.code === "AUTH_LOGIN_REQUIRED") {
+          setState({ status: "guest" });
+        } else {
+          setState({
+            status: "failed",
+            message: sessionMessage(error),
+            suspended:
+              error instanceof ApiError && error.code === "ACCOUNT_SUSPENDED",
+          });
+        }
+      }
+    }
+    /** 다른 탭의 인증 변경이나 뒤로 가기 복원 시 이전 문서와 라우터 캐시를 함께 비운다. */
+    function replaceDocument(event: StorageEvent | PageTransitionEvent) {
+      if ("key" in event ? event.key !== changeKey : !event.persisted) return;
+      version++;
+      storePreviewRole(null);
+      setState({ status: "checking" });
+      window.location.reload();
+    }
+    /** 비활성 탭이 돌아오면 서버에서 해제된 세션과 정지 상태도 반영한다. */
+    function resume() {
+      if (!document.hidden && restore) void verify();
+    }
+    if (restore) void verify();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("storage", replaceDocument);
+    window.addEventListener("pageshow", replaceDocument);
+    return () => {
+      version++;
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("storage", replaceDocument);
+      window.removeEventListener("pageshow", replaceDocument);
+    };
+  }, [attempt, restore]);
+
+  if (state.status === "checking") return <Loading />;
+  if (state.status === "guest" && guest) return guest;
+  if (state.status === "signed-in" && children)
+    return (
+      <SessionContext.Provider value={state.user}>
+        {children}
+      </SessionContext.Provider>
+    );
+
+  return (
+    <div className="auth-prototype">
+      <header className="auth-topbar">
+        <BatonBrand href="/" service />
+      </header>
+      <main className="mail-stage">
+        <section className="mail-card">
+          <h1>내 계정</h1>
+          {state.status === "signed-in" ? (
+            <>
+              <p>{labels[state.user.role]} 계정으로 로그인했어요.</p>
+              <LogoutButton />
+            </>
+          ) : state.status === "failed" && state.suspended ? (
+            <>
+              <p role="alert">{state.message}</p>
+              <LogoutButton />
+            </>
+          ) : state.status === "failed" ? (
+            <>
+              <p role="alert">{state.message}</p>
+              <button
+                type="button"
+                className="auth-submit"
+                onClick={() => {
+                  setState({ status: "checking" });
+                  setAttempt(attempt + 1);
+                }}
+              >
+                다시 시도
+              </button>
+            </>
+          ) : (
+            <>
+              <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
+              <Link href="/auth" className="auth-submit">
+                로그인
+              </Link>
+            </>
+          )}
+          <Link href="/">홈으로 이동</Link>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** 공개 페이지는 동일하게 유지하고 확인된 회원의 로그인 링크만 계정 메뉴로 바꾼다. */
+export function SessionView({
+  children,
+  guest,
+}: {
+  children?: ReactNode;
+  guest: ReactNode;
+}) {
+  return useWebMember() ? (children ?? null) : guest;
+}
+
+/** 실제 회원에게는 서버에서 받은 역할만 제공하고 예시 이름이나 활동 내역을 표시하지 않는다. */
+export function WebMemberCard() {
+  const user = useWebMember();
+  if (!user) return null;
+  return (
+    <section className="mail-card" aria-label="현재 계정">
+      <span className="mail-label">바톤 계정</span>
+      <h2>{labels[user.role]} 계정으로 로그인했어요.</h2>
+      <LogoutButton />
+    </section>
+  );
+}
+
+/** 서버의 기기 세션 종료가 확인될 때까지 같은 요청을 막고, 일시 장애 시 재시도를 제공한다. */
+function LogoutButton() {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+
+  /** 현재 탭의 개인 화면과 다른 탭의 세션 상태를 함께 무효화한다. */
+  async function signOut() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setPending(true);
+    setError("");
+    try {
+      await logout();
+      storePreviewRole(null);
+      announceBoardSessionChange();
+      window.location.replace("/");
+    } catch (error) {
+      setError(sessionMessage(error));
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      <button
+        type="button"
+        className="auth-submit"
+        onClick={signOut}
+        disabled={pending}
+      >
+        {pending ? "로그아웃 중…" : error ? "로그아웃 다시 시도" : "로그아웃"}
+      </button>
+    </>
+  );
+}

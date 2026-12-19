@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ownerWorkspaceChangeKey } from "@/components/preview-storage";
-const changeKey = "baton:board-session-change";
+export const changeKey = "baton:board-session-change";
 
 /** 다른 탭도 인증 변경을 알 수 있게 역할이나 토큰을 포함하지 않는 이벤트를 보낸다. */
 export function announceBoardSessionChange(key = changeKey) {

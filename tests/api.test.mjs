@@ -21,6 +21,8 @@ const hooks = registerHooks({
   },
 });
 const { apiRequest } = await import("../app/_lib/api/client.ts");
+const { login, logout, currentSession, memberRequest } =
+  await import("../app/_lib/api/session.ts");
 hooks.deregister();
 
 beforeEach(() => {
@@ -264,5 +266,276 @@ test("서버 렌더링, 외부 경로, 앱 인증에는 요청을 보내지 않�
   }
   delete globalThis.window;
   await assert.rejects(apiRequest("/auth/me"), /브라우저/);
+  assert.equal(requests.length, 0);
+});
+
+const owner = { id: "ea17cf2a-d61e-4e11-97e7-f61ff80deb53", role: "OWNER" };
+
+/** 재발급이 허용된 유일한 오류다. */
+function expired() {
+  return problem(401, "AUTH_ACCESS_EXPIRED");
+}
+
+/** 요청 메서드, 순서와 횟수를 한꺼번에 확인한다. */
+function calls(requests) {
+  return requests.map(
+    ({ method, url }) => method + " " + url.slice("/api/v1".length),
+  );
+}
+
+test("로그인 유지 선택을 전달하고 현재 회원 조회로 확인한 필드만 반환한다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json(owner),
+    Response.json({ ...owner, other: "ignored" }),
+  );
+  const input = {
+    email: "  sample@example.com ",
+    password: " fixture ",
+    rememberMe: true,
+  };
+  assert.deepEqual(await login({ ...input, role: "INSTRUCTOR" }), owner);
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /auth/login",
+    "GET /auth/me",
+  ]);
+  assert.deepEqual(JSON.parse(requests[1].body), {
+    ...input,
+    email: input.email.trim(),
+  });
+  assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
+});
+
+test("잘못된 자격 증명, 미인증, 정지, 시도 제한, 장애는 로그인 재요청 없이 전달한다", async (t) => {
+  const cases = [
+    [401, "AUTH_INVALID_CREDENTIALS"],
+    [403, "AUTH_EMAIL_UNVERIFIED"],
+    [403, "ACCOUNT_SUSPENDED"],
+    [429, "AUTH_LOGIN_LIMITED"],
+    [503, "SERVICE_UNAVAILABLE"],
+  ];
+  const requests = mockApi(
+    t,
+    ...cases.flatMap(([status, code]) => [csrf(), problem(status, code)]),
+  );
+  for (const [status, code] of cases) {
+    await assert.rejects(
+      login({
+        email: "sample@example.com",
+        password: "fixture",
+        rememberMe: false,
+      }),
+      { status, code },
+    );
+  }
+  assert.deepEqual(
+    calls(requests),
+    cases.flatMap(() => ["GET /auth/csrf", "POST /auth/login"]),
+  );
+});
+
+test("현재 회원의 번호, 역할 또는 로그인한 계정이 다르면 거절한다", async (t) => {
+  mockApi(
+    t,
+    Response.json({ ...owner, id: "invalid" }),
+    Response.json({ ...owner, role: "UNKNOWN" }),
+    csrf(),
+    Response.json(owner),
+    Response.json({ ...owner, role: "OPERATOR" }),
+  );
+  await assert.rejects(currentSession(), { code: "INVALID_RESPONSE" });
+  await assert.rejects(currentSession(), { code: "INVALID_RESPONSE" });
+  await assert.rejects(
+    login({
+      email: "sample@example.com",
+      password: "fixture",
+      rememberMe: false,
+    }),
+    { code: "AUTH_LOGIN_REQUIRED" },
+  );
+});
+
+test("동시 조회와 업무 요청의 만료는 한 번만 갱신하고 원래 요청을 각각 한 번만 재시도한다", async (t) => {
+  const requests = mockApi(
+    t,
+    expired(),
+    expired(),
+    expired(),
+    csrf(),
+    Response.json(owner),
+    Response.json(owner),
+    Response.json({ ok: 1 }),
+    Response.json({ ok: 2 }),
+  );
+  const result = await Promise.all([
+    memberRequest(owner, "/first"),
+    memberRequest(owner, "/second"),
+  ]);
+  assert.deepEqual(result, [{ ok: 1 }, { ok: 2 }]);
+  assert.deepEqual(calls(requests), [
+    "GET /first",
+    "GET /second",
+    "GET /auth/me",
+    "GET /auth/csrf",
+    "POST /auth/refresh",
+    "GET /auth/me",
+    "GET /first",
+    "GET /second",
+  ]);
+});
+
+test("이미 다른 탭에서 갱신했다면 변경 요청에 새 CSRF만 받아 한 번 다시 보낸다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    expired(),
+    Response.json(owner),
+    csrf("next"),
+    Response.json({ ok: true }),
+  );
+  await memberRequest(owner, "/academies", {
+    method: "POST",
+    body: { version: 2 },
+  });
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /academies",
+    "GET /auth/me",
+    "GET /auth/csrf",
+    "POST /academies",
+  ]);
+  assert.equal(requests[4].body, requests[1].body);
+  assert.equal(requests[4].headers.get("X-Test-CSRF"), "next");
+});
+
+test("갱신을 기다리던 요청 하나가 취소돼도 다른 요청은 같은 세션으로 복구된다", async (t) => {
+  const controller = new AbortController();
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(url);
+    if (url.endsWith("/auth/csrf")) return csrf();
+    if (url.endsWith("/auth/refresh")) {
+      controller.abort();
+      return Response.json(owner);
+    }
+    if (urls.length <= 3) return expired();
+    if (url.endsWith("/auth/me")) return Response.json(owner);
+    return Response.json({ ok: true });
+  });
+  const stopped = memberRequest(owner, "/stopped", {
+    signal: controller.signal,
+  });
+  const active = memberRequest(owner, "/active");
+  await assert.rejects(stopped, { name: "AbortError" });
+  assert.deepEqual(await active, { ok: true });
+  assert.equal(urls.filter((url) => url.endsWith("/auth/refresh")).length, 1);
+  assert.equal(urls.filter((url) => url.endsWith("/stopped")).length, 1);
+  assert.equal(urls.filter((url) => url.endsWith("/active")).length, 2);
+});
+
+test("계정이 바뀌면 이전 회원의 요청을 다시 보내지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    expired(),
+    Response.json({ ...owner, id: "ea17cf2a-d61e-4e11-97e7-f61ff80deb54" }),
+  );
+  await assert.rejects(memberRequest(owner, "/academies"), {
+    code: "AUTH_LOGIN_REQUIRED",
+  });
+  assert.deepEqual(calls(requests), ["GET /academies", "GET /auth/me"]);
+});
+
+test("로그인 필요, 권한 없음, 503과 네트워크 오류는 갱신이나 로그아웃을 유발하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    problem(401, "AUTH_LOGIN_REQUIRED"),
+    problem(403, "AUTH_FORBIDDEN"),
+    problem(503, "SERVICE_UNAVAILABLE"),
+    new TypeError("offline"),
+  );
+  for (const code of [
+    "AUTH_LOGIN_REQUIRED",
+    "AUTH_FORBIDDEN",
+    "SERVICE_UNAVAILABLE",
+    "NETWORK_ERROR",
+  ])
+    await assert.rejects(currentSession(), { code });
+  assert.deepEqual(calls(requests), Array(4).fill("GET /auth/me"));
+});
+
+test("재발급 503은 현재 요청들만 실패하고 사용자가 다시 조회하면 복구된다", async (t) => {
+  const requests = mockApi(
+    t,
+    expired(),
+    csrf(),
+    problem(503, "SERVICE_UNAVAILABLE"),
+    expired(),
+    csrf(),
+    Response.json(owner),
+    Response.json(owner),
+  );
+  await Promise.all(
+    [currentSession(), currentSession()].map((request) =>
+      assert.rejects(request, { status: 503 }),
+    ),
+  );
+  assert.equal(requests.length, 3);
+  assert.deepEqual(await currentSession(), owner);
+  assert.equal(requests.length, 7);
+});
+
+test("재발급과 재시도가 다시 만료돼도 반복하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    expired(),
+    csrf(),
+    expired(),
+    expired(),
+    csrf(),
+    Response.json(owner),
+    expired(),
+    expired(),
+    Response.json(owner),
+    expired(),
+  );
+  await assert.rejects(currentSession(), { code: "AUTH_ACCESS_EXPIRED" });
+  assert.equal(requests.length, 3);
+  await assert.rejects(currentSession(), { code: "AUTH_ACCESS_EXPIRED" });
+  assert.equal(requests.length, 7);
+  await assert.rejects(memberRequest(owner, "/one"), {
+    code: "AUTH_ACCESS_EXPIRED",
+  });
+  assert.equal(requests.length, 10);
+});
+
+test("로그아웃 장애는 자동 재전송하지 않고 직접 재시도한 204만 성공으로 처리한다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    problem(503, "SERVICE_UNAVAILABLE"),
+    csrf(),
+    new Response(null, { status: 204 }),
+  );
+  await assert.rejects(logout(), { status: 503 });
+  assert.equal(requests.length, 2);
+  await logout();
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /auth/logout",
+    "GET /auth/csrf",
+    "POST /auth/logout",
+  ]);
+});
+
+test("인증 요청은 업무 API의 재시도 경로에 들어가지 않으며 SSR에서 세션을 갱신하지 않는다", async (t) => {
+  const requests = mockApi(t);
+  await assert.rejects(
+    memberRequest(owner, "/auth/refresh", { method: "POST" }),
+    TypeError,
+  );
+  delete globalThis.window;
+  await assert.rejects(currentSession(), /브라우저/);
   assert.equal(requests.length, 0);
 });

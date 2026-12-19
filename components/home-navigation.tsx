@@ -19,6 +19,7 @@ import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { readPreviewRole, storePreviewRole } from "./member-preview";
 import { NotificationBell } from "./member/notification-bell";
 import { BatonBrand } from "./site-footer";
+import { useWebMember } from "./web-session";
 
 /** Expose account destinations in a keyboard-accessible disclosure, including local preview logout. */
 function MemberHeaderActions({
@@ -126,10 +127,14 @@ export function HomeNavigation({
   memberRole?: MemberRole;
   name?: string;
 }) {
+  const webMember = useWebMember();
+  const guideRole =
+    webMember?.role === "INSTRUCTOR" ? "instructor" : (memberRole ?? "owner");
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    if (webMember || process.env.NODE_ENV !== "development") return;
     if (memberRole) {
       storePreviewRole(memberRole);
       return;
@@ -137,7 +142,7 @@ export function HomeNavigation({
     const savedRole = readPreviewRole();
     if (savedRole)
       router.replace(`/?state=logged-in&role=${savedRole}`, { scroll: false });
-  }, [memberRole, router]);
+  }, [memberRole, router, webMember]);
   return (
     <header
       className="site-header"
@@ -161,10 +166,15 @@ export function HomeNavigation({
           <Link href="/jobs" prefetch={false}>
             공고 둘러보기
           </Link>
-          <Link href={"/guide?role=" + (memberRole ?? "owner")}>이용 방법</Link>
+          <Link href={"/guide?role=" + guideRole}>이용 방법</Link>
           <a href="#academy">학원 원장님</a>
           <a href="#teacher">강사님</a>
           <a href="#trust">안전한 연결</a>
+          {!memberRole && !webMember && (
+            <Link className="member-mobile-links" href="/auth" prefetch={false}>
+              로그인 <ArrowRight size={15} />
+            </Link>
+          )}
           {memberRole && (
             <Link
               className="member-mobile-links"
@@ -174,7 +184,17 @@ export function HomeNavigation({
             </Link>
           )}
         </nav>
-        {memberRole ? (
+        {webMember ? (
+          <div className="header-actions">
+            <Link
+              className="button button-small button-primary"
+              href="/account"
+              prefetch={false}
+            >
+              내 계정
+            </Link>
+          </div>
+        ) : memberRole ? (
           <MemberHeaderActions role={memberRole} name={name} />
         ) : (
           <div className="header-actions">

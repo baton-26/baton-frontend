@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HomeNavigation } from "./home-navigation";
+import { WebMemberCard } from "./web-session";
 import {
   MemberHeroActions,
   MemberOverview,
@@ -132,10 +133,12 @@ function Hero({
   memberRole,
   name,
   activity,
+  webMember,
 }: {
   memberRole?: MemberRole;
   name?: string;
   activity?: HomeActivity;
+  webMember?: boolean;
 }) {
   return (
     <section className="hero" id="top">
@@ -155,7 +158,24 @@ function Hero({
             <br className="desktop-break" /> 서로 동의하기 전까지 정보는
             안전하게 비공개예요.
           </p>
-          {memberRole ? (
+          {webMember ? (
+            <div className="hero-ctas">
+              <Link
+                className="button button-primary"
+                href="/account"
+                prefetch={false}
+              >
+                내 계정 <ArrowRight size={17} />
+              </Link>
+              <Link
+                className="button button-secondary"
+                href="/jobs"
+                prefetch={false}
+              >
+                공고 둘러보기 <ArrowRight size={17} />
+              </Link>
+            </div>
+          ) : memberRole ? (
             <MemberHeroActions role={memberRole} />
           ) : (
             <div className="hero-ctas">
@@ -183,7 +203,9 @@ function Hero({
           </div>
         </div>
         <div className="hero-visual">
-          {memberRole ? (
+          {webMember ? (
+            <WebMemberCard />
+          ) : memberRole ? (
             <MemberOverview role={memberRole} name={name} activity={activity} />
           ) : (
             <SampleProfile />
@@ -194,22 +216,24 @@ function Hero({
           </div>
         </div>
       </div>
-      <div className="hero-bottom">
-        <span>
-          {memberRole ? (
-            <span className="member-home-chip">
-              <span />
-              {memberLinks(memberRole, name).greeting}으로 이용 중
-            </span>
-          ) : (
-            "학원도, 강사도 먼저 둘러볼 수 있어요"
-          )}
-        </span>
-        <Link href={memberRole ? memberLinks(memberRole).home : "#start"}>
-          {memberRole ? "내 활동 이어가기" : "내게 맞는 시작 방법 찾기"}{" "}
-          {memberRole ? <ArrowRight size={14} /> : <ArrowDown size={14} />}
-        </Link>
-      </div>
+      {!webMember && (
+        <div className="hero-bottom">
+          <span>
+            {memberRole ? (
+              <span className="member-home-chip">
+                <span />
+                {memberLinks(memberRole, name).greeting}으로 이용 중
+              </span>
+            ) : (
+              "학원도, 강사도 먼저 둘러볼 수 있어요"
+            )}
+          </span>
+          <Link href={memberRole ? memberLinks(memberRole).home : "#start"}>
+            {memberRole ? "내 활동 이어가기" : "내게 맞는 시작 방법 찾기"}{" "}
+            {memberRole ? <ArrowRight size={14} /> : <ArrowDown size={14} />}
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
@@ -445,26 +469,33 @@ function StartSection({ memberRole }: { memberRole?: MemberRole }) {
   );
 }
 
-/** Show an explicit signed-in preview and retain that preview state when returning from member pages. */
+/** 실제 회원, 개발용 미리보기와 방문자의 홈을 구분한다. */
 export function BatonHome({
   initialMemberRole,
   name,
   activity,
+  webMember = false,
 }: {
   initialMemberRole?: MemberRole;
   name?: string;
   activity?: HomeActivity;
+  webMember?: boolean;
 }) {
   const memberRole = initialMemberRole;
   return (
     <div className={`baton-home${memberRole ? " is-member" : ""}`}>
       <HomeNavigation memberRole={memberRole} name={name} />
       <main>
-        <Hero memberRole={memberRole} name={name} activity={activity} />
+        <Hero
+          memberRole={memberRole}
+          name={name}
+          activity={activity}
+          webMember={webMember}
+        />
         <HowItWorks />
-        <AudienceSection signedIn={Boolean(memberRole)} />
+        <AudienceSection signedIn={webMember || Boolean(memberRole)} />
         <TrustSection />
-        <StartSection memberRole={memberRole} />
+        {!webMember && <StartSection memberRole={memberRole} />}
       </main>
     </div>
   );
