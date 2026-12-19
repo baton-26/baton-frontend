@@ -4,31 +4,6 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Mail, CircleAlert, KeyRound } from "lucide-react";
 
 const steps = {
-  verify: [
-    "회원가입 · 이메일 인증",
-    "인증 메일을 보냈어요.",
-    "메일의 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  resent: [
-    "회원가입 · 이메일 인증",
-    "인증 메일을 다시 보냈어요.",
-    "가장 최근에 받은 메일의 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  inbox: [
-    "받은 메일 예시",
-    "이메일을 인증해 주세요",
-    "아래 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  verified: [
-    "이메일 인증",
-    "이메일 인증이 완료됐어요.",
-    "가입한 계정으로 로그인해 주세요.",
-  ],
-  expired: [
-    "이메일 인증",
-    "이메일을 인증할 수 없어요",
-    "링크가 만료됐거나 이미 사용한 링크예요. 새 인증 메일을 요청한 뒤 가장 최근에 받은 링크를 눌러 주세요.",
-  ],
   reset: [
     "비밀번호 재설정",
     "비밀번호를 잊으셨나요?",
@@ -66,14 +41,13 @@ export function isMailStep(value: string): value is Step {
   return Object.hasOwn(steps, value);
 }
 
-/** 메일 발송부터 만료·재요청까지 체험한다. 이메일과 비밀번호는 브라우저 밖으로 전송하지 않는다. */
+/** 개발 서버에서 비밀번호 재설정 화면만 체험한다. 이메일과 비밀번호는 브라우저 밖으로 전송하지 않는다. */
 export function MailFlow({ step, query }: { step: Step; query: string }) {
   const router = useRouter();
   const [label, title, description] = steps[step];
-  const expired = step === "expired" || step === "invalid";
-  const complete = step === "verified" || step === "changed";
-  const verify = step === "verify" || step === "resent";
-  const inbox = step === "inbox" || step === "recovery";
+  const expired = step === "invalid";
+  const complete = step === "changed";
+  const inbox = step === "recovery";
   const password = step === "password";
   const Icon = expired
     ? CircleAlert
@@ -83,7 +57,7 @@ export function MailFlow({ step, query }: { step: Step; query: string }) {
         ? KeyRound
         : Mail;
   /** 실제 입력 정보 없이 역할과 허용된 복귀 주소만 유지한다. */
-  function to(target: Step | "login" | "unverified") {
+  function to(target: Step | "login") {
     return "/auth?mode=" + target + query;
   }
   return (
@@ -96,7 +70,7 @@ export function MailFlow({ step, query }: { step: Step; query: string }) {
         </div>
         <h1 id="mail-title">{title}</h1>
         <p>{description}</p>
-        {(verify || step === "sent" || inbox) && (
+        {(step === "sent" || inbox) && (
           <p>일정 시간이 지나면 링크가 만료돼요.</p>
         )}
         {(step === "reset" || password) && (
@@ -125,48 +99,26 @@ export function MailFlow({ step, query }: { step: Step; query: string }) {
         )}
         {inbox && (
           <>
-            <Link
-              className="auth-submit"
-              href={to(step === "inbox" ? "verified" : "password")}
-            >
-              {step === "inbox" ? "이메일 인증하기" : "새 비밀번호 입력"}
+            <Link className="auth-submit" href={to("password")}>
+              새 비밀번호 입력
             </Link>
-            <Link href={to(step === "inbox" ? "expired" : "invalid")}>
-              만료되거나 사용한 링크 예시 보기
-            </Link>
+            <Link href={to("invalid")}>만료되거나 사용한 링크 예시 보기</Link>
           </>
-        )}
-        {(verify || step === "expired") && (
-          <Link
-            className="auth-submit"
-            href={to(step === "resent" ? "verify" : "resent")}
-          >
-            인증 메일 다시 보내기
-          </Link>
         )}
         {(step === "sent" || step === "invalid") && (
           <Link className="auth-submit" href={to("reset")}>
             재설정 다시 요청하기
           </Link>
         )}
-        {(complete || verify || step === "sent" || step === "reset") && (
-          <Link
-            className={complete ? "auth-submit" : ""}
-            href={to(verify ? "unverified" : "login")}
-          >
-            {complete
-              ? "로그인하러 가기"
-              : step === "verify"
-                ? "로그인 화면으로"
-                : "로그인으로 돌아가기"}
+        {(complete || step === "sent" || step === "reset") && (
+          <Link className={complete ? "auth-submit" : ""} href={to("login")}>
+            {complete ? "로그인하러 가기" : "로그인으로 돌아가기"}
           </Link>
         )}
         <aside>
           프로토타입 전용 · 실제 메일 발송과 계정 변경은 이루어지지 않아요.
-          {(verify || step === "sent") && (
-            <Link href={to(verify ? "inbox" : "recovery")}>
-              받은 메일 예시 보기
-            </Link>
+          {step === "sent" && (
+            <Link href={to("recovery")}>받은 메일 예시 보기</Link>
           )}
         </aside>
       </section>

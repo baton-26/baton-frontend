@@ -2884,7 +2884,8 @@ body {
 }
 .auth-role-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* 아이콘과 선택 표시를 제외하고도 역할 설명을 읽을 수 있는 너비를 확보한다. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 10px;
   margin-bottom: 20px;
 }
