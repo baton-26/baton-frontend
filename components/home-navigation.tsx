@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ChevronDown,
@@ -16,7 +15,6 @@ import {
 import { memberLinks, type MemberRole } from "./member-home";
 import { signOutBoardExample } from "@/app/jobs/_lib/actions";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
-import { readPreviewRole, storePreviewRole } from "./member-preview";
 import { NotificationBell } from "./member/notification-bell";
 import { BatonBrand } from "./site-footer";
 import { useWebMember } from "./web-session";
@@ -59,7 +57,6 @@ function MemberHeaderActions({
   async function logout() {
     await signOutBoardExample();
     announceBoardSessionChange();
-    storePreviewRole(null);
     setOpen(false);
     window.location.replace("/");
   }
@@ -131,18 +128,6 @@ export function HomeNavigation({
   const guideRole =
     webMember?.role === "INSTRUCTOR" ? "instructor" : (memberRole ?? "owner");
   const [open, setOpen] = useState(false);
-  const router = useRouter();
-
-  useEffect(() => {
-    if (webMember || process.env.NODE_ENV !== "development") return;
-    if (memberRole) {
-      storePreviewRole(memberRole);
-      return;
-    }
-    const savedRole = readPreviewRole();
-    if (savedRole)
-      router.replace(`/?state=logged-in&role=${savedRole}`, { scroll: false });
-  }, [memberRole, router, webMember]);
   return (
     <header
       className="site-header"

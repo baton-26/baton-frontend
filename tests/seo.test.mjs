@@ -131,6 +131,41 @@ test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원
   }
 });
 
+// 공용 푸터의 문의 주소는 허용하고, 회원용 예시 데이터만 검사한다.
+const privateFixtures = /한길학원|김하늘|익명 프로필 A|(?:owner|instructor|time|duties)@baton\.example|내 구인 현황|내 추천 현황|인증 검수 대기/;
+
+test("운영 빌드에서는 주소나 예시 쿠키만으로 회원 페이지와 가상 계정을 열 수 없다", async () => {
+  const headers = { Cookie: "baton-board-preview=" + "a".repeat(64) };
+  for (const path of [
+    "/owner?role=owner", "/owner/jobs/job-101", "/owner/jobs/new",
+    "/instructor/profile?role=instructor", "/account", "/proposals", "/notifications",
+    "/admin", "/admin/verifications/verification-101", "/admin/matches/match-101",
+  ]) {
+    const { body } = await request(path, headers);
+    assert.match(body, /\/auth\?returnTo=/, path);
+    assert.doesNotMatch(body, privateFixtures, path);
+  }
+  const login = await request("/auth?role=operator", headers);
+  assert.doesNotMatch(login.body, /개발용 미리보기|원장 예시 계정|강사 예시 계정/);
+  const mail = await request("/auth?mode=verified", headers);
+  assert.doesNotMatch(mail.body, /이메일 인증이 완료됐어요/);
+});
+
+test("실제 쿠키의 존재만으로 개인 데이터가 HTML이나 서버 컴포넌트 응답에 포함되지 않는다", async () => {
+  const Cookie = "__Host-baton-access=invalid; baton-board-preview=" + "b".repeat(64);
+  for (const path of ["/owner", "/instructor/profile", "/admin/verifications/verification-101", "/admin/matches/match-101"]) {
+    for (const headers of [{ Cookie }, { Cookie, RSC: "1" }]) {
+      // Next.js가 RSC 요청에 붙이는 캐시 구분자를 명시해 외부 리다이렉트를 따라가지 않는다.
+      const response = await request(headers.RSC ? path + "?_rsc" : path, headers);
+      if (headers.RSC) assert.match(response.headers.get("content-type"), /text\/x-component/, path);
+      assert.match(response.headers.get("cache-control"), /no-store/, path);
+      assert.doesNotMatch(response.body, privateFixtures, path);
+    }
+  }
+  for (const path of ["/matches/482131", "/matches/999999", "/owner/jobs/job-101/candidates/teacher-482131"])
+    await request(path, { Cookie }, 404);
+});
+
 test("회원용 응답은 검색에서 제외하고 비회원의 매칭 조회는 계속 404를 반환한다", async () => {
   const unread = await request("/notifications/unread");
   assert.match(unread.headers.get("x-robots-tag"), /noindex/);

@@ -1,6 +1,5 @@
+import { PrivatePage } from "@/app/_lib/private-page";
 import { ownerRecommendations } from "@/app/matches/_lib/screens";
-import { Suspense } from "react";
-import Loading from "@/app/loading";
 import { previewOptions } from "@/app/_preview";
 import { OwnerPages } from "@/components/owner-pages";
 
@@ -19,8 +18,8 @@ async function OwnerHome({ searchParams }: PageProps<"/owner">) {
 /** 선택한 학원의 구인 현황을 표시한다. */
 export default function Page(props: PageProps<"/owner">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <PrivatePage path="/owner">
       <OwnerHome {...props} />
-    </Suspense>
+    </PrivatePage>
   );
 }

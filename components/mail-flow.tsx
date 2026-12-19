@@ -89,6 +89,7 @@ export function MailFlow({ step, query }: { step: Step; query: string }) {
   return (
     <main className="mail-stage">
       <section aria-labelledby="mail-title" className="mail-card">
+        <p>개발용 미리보기예요. 이메일 발송과 계정 변경은 진행되지 않아요.</p>
         <div className="mail-label">
           <Icon size={21} aria-hidden="true" />
           {label}
