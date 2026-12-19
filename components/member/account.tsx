@@ -2,7 +2,6 @@
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { signOutBoardExample } from "@/app/jobs/_lib/actions";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
-import { storePreviewRole } from "../member-preview";
 import { useRouter } from "next/navigation";
 import { NotificationSettings } from "./notification-settings";
 import type { AccountSummary, NoticePreferences } from "./notification-types";
@@ -63,7 +62,6 @@ export function Account({
     if (modal === "로그아웃") {
       await signOutBoardExample();
       announceBoardSessionChange();
-      storePreviewRole(null);
       window.location.replace("/auth?mode=login");
       return;
     }

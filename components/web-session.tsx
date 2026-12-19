@@ -17,7 +17,7 @@ import {
   changeKey,
 } from "@/app/jobs/_lib/session-refresh";
 import { sessionMessage } from "./session-message";
-import { storePreviewRole } from "./member-preview";
+import { pageLabel, roleHome } from "@/app/_lib/access";
 import { BatonBrand } from "./site-footer";
 
 const labels = { OWNER: "학원 원장", INSTRUCTOR: "강사", OPERATOR: "운영자" };
@@ -37,10 +37,12 @@ type SessionState =
 /** 로그인과 로그아웃 탭의 변경을 반영하고, 새로고침 때만 받은 쿠키 힌트로 조회를 시작한다. */
 export function WebSession({
   restore = true,
+  returnTo,
   guest,
   children,
 }: {
   restore?: boolean;
+  returnTo?: string;
   guest?: ReactNode;
   children?: ReactNode;
 }) {
@@ -75,7 +77,6 @@ export function WebSession({
     function replaceDocument(event: StorageEvent | PageTransitionEvent) {
       if ("key" in event ? event.key !== changeKey : !event.persisted) return;
       version++;
-      storePreviewRole(null);
       setState({ status: "checking" });
       window.location.reload();
     }
@@ -99,7 +100,7 @@ export function WebSession({
   if (state.status === "guest" && guest) return guest;
   if (state.status === "signed-in" && children)
     return (
-      <SessionContext.Provider value={state.user}>
+      <SessionContext.Provider key={state.user.id} value={state.user}>
         {children}
       </SessionContext.Provider>
     );
@@ -115,6 +116,9 @@ export function WebSession({
           {state.status === "signed-in" ? (
             <>
               <p>{labels[state.user.role]} 계정으로 로그인했어요.</p>
+              <Link href={roleHome[state.user.role]}>
+                {pageLabel(state.user.role, roleHome[state.user.role])}으로 이동
+              </Link>
               <LogoutButton />
             </>
           ) : state.status === "failed" && state.suspended ? (
@@ -139,7 +143,14 @@ export function WebSession({
           ) : (
             <>
               <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
-              <Link href="/auth" className="auth-submit">
+              <Link
+                href={
+                  returnTo
+                    ? "/auth?returnTo=" + encodeURIComponent(returnTo)
+                    : "/auth"
+                }
+                className="auth-submit"
+              >
                 로그인
               </Link>
             </>
@@ -170,6 +181,9 @@ export function WebMemberCard() {
     <section className="mail-card" aria-label="현재 계정">
       <span className="mail-label">바톤 계정</span>
       <h2>{labels[user.role]} 계정으로 로그인했어요.</h2>
+      <Link href={roleHome[user.role]} prefetch={false}>
+        {pageLabel(user.role, roleHome[user.role])}으로 이동
+      </Link>
       <LogoutButton />
     </section>
   );
@@ -189,7 +203,6 @@ function LogoutButton() {
     setError("");
     try {
       await logout();
-      storePreviewRole(null);
       announceBoardSessionChange();
       window.location.replace("/");
     } catch (error) {

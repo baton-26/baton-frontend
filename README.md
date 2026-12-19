@@ -2,6 +2,13 @@
 
 바톤은 학원과 강사가 근무 조건을 먼저 확인하고, 양측이 동의하면 면접을 위해 연락처를 주고받는 서비스입니다.
 
+## 로그인과 개발용 미리보기
+
+- `npm run dev`에서 실제 로그인은 로컬 Spring Boot 서버(`127.0.0.1:8080`)를 사용합니다. `/api/v1/auth/me`에서 확인한 역할에 따라 원장은 `/owner`, 강사는 `/instructor`, 운영자는 `/admin`을 사용합니다. 아직 연결하지 않은 업무 화면에는 준비 중 안내가 표시됩니다.
+- 기존 디자인과 가상 데이터를 확인하려면 개발 서버의 `/auth`에서 **개발용 미리보기** 역할을 선택하세요. 실제 계정으로 로그인한 동안에는 먼저 로그아웃해야 합니다. 상단의 **미리보기 종료**를 누르면 로그인 화면으로 돌아갑니다.
+- 운영 빌드와 Vercel 미리보기 배포에서는 개발용 세션을 발급하거나 읽지 않습니다. 실제 로그인에는 같은 출처의 `/api/v1` 경로를 Spring Boot로 연결하는 환경이 필요합니다.
+- Node.js 26에서 `node --test tests/api.test.mjs tests/access.test.mjs`로 API와 역할별 접근 규칙을 확인합니다.
+
 ## 검색 노출과 로컬 검증
 
 [공개 페이지 목록](app/_lib/seo.ts)에 등록한 홈, 원장 이용 안내, 강사 이용 안내만 [사이트맵](app/sitemap.ts)에 포함합니다. 대표 주소는 `https://www.baton26.kr`로 고정합니다. [robots.txt](app/robots.ts)는 검색로봇이 각 화면의 `noindex`를 읽을 수 있게 합니다. 회원의 접근 권한은 기존 세션과 권한 검사로 확인합니다.
@@ -32,7 +39,7 @@ docker run --rm -p 127.0.0.1:13000:3000 baton-front:stage3
 
 - [Dockerfile](Dockerfile)의 빌드 단계에서만 `BATON_DOCKER=1`로 [독립 실행 출력](next.config.ts)을 켭니다. 일반 빌드와 Vercel에서는 이 변수를 설정하지 않습니다.
 - 실행 이미지는 Node.js 26의 일반 사용자로 `server.js`를 실행합니다. 홈에 대한 HEAD 요청으로 상태를 확인합니다. `public`과 `.next/static`을 함께 복사합니다.
-- 현재 예시 계정의 [미리보기 세션](app/jobs/_lib/preview-store.ts)은 서버의 임시 파일에 저장되어 컨테이너 교체 시 사라집니다. 실제 회원을 받기 전에 Spring Boot 인증과 연동해야 합니다.
+- [개발용 미리보기 세션](app/jobs/_lib/preview-store.ts)은 로컬 임시 파일을 사용합니다. 실제 회원의 로그인 상태는 Spring Boot에서 확인합니다.
 
 ## AWS 자동 배포
 
@@ -43,4 +50,4 @@ docker run --rm -p 127.0.0.1:13000:3000 baton-front:stage3
 3. `develop`에서 `release`로 PR을 열어 CI 통과 후 **Create a merge commit**으로 병합합니다. 커밋 SHA 태그의 `linux/amd64` 이미지를 `baton-frontend` ECR에 게시하고 `BatonDeploy-frontend` 문서로 Next.js만 교체합니다. 재시도 시 동일한 태그를 재사용합니다.
 4. Docker 상태와 Nginx를 거친 홈·정적 파일 응답을 검증합니다. Actions 성공과 SSM 최종 결과를 모두 확인합니다. 실패하면 마지막 정상 이미지로 복귀하지만 해당 CD는 실패로 남습니다. 첫 배포에 실패하면 해당 앱을 중지합니다. 시간 초과나 취소 시 기존 명령 ID로 상태를 확인합니다.
 
-이 워크플로는 Vercel 연결, 도메인과 인증서를 변경하지 않습니다. 실제 사용자 세션을 연동하기 전까지 미리보기 세션은 앱 교체 시 사라집니다.
+이 워크플로는 Vercel 연결, 도메인과 인증서를 변경하지 않습니다.

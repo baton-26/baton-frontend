@@ -4,7 +4,6 @@ import Loading from "@/app/loading";
 import { BatonHome } from "@/components/baton-home";
 import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { WebSession } from "@/components/web-session";
-import { previewOptions } from "@/app/_preview";
 import { currentMember } from "@/app/notifications/_lib/member-state";
 import { isPrivateView, publicMetadata, publicPages } from "@/app/_lib/seo";
 import { homeActivity } from "@/app/_lib/home-activity";
@@ -37,7 +36,7 @@ const website = {
 };
 
 /** 실제 회원은 브라우저에서 세션을 확인하고, 개발 전용 홈에서만 예시 활동 정보를 읽는다. */
-async function Screen({ searchParams }: PageProps<"/">) {
+async function Screen() {
   if (await hasWebSessionCookie()) {
     return (
       <WebSession guest={<BatonHome />}>
@@ -45,20 +44,12 @@ async function Screen({ searchParams }: PageProps<"/">) {
       </WebSession>
     );
   }
-  const [{ role, state }, member] = await Promise.all([
-    previewOptions(searchParams, "owner"),
-    currentMember(),
-  ]);
-  const memberRole =
-    member?.role ??
-    (process.env.NODE_ENV === "development" && state === "logged-in"
-      ? role
-      : undefined);
+  const member = await currentMember();
   return (
     <div className="rec-private">
       <BoardSessionRefresh area="matches" validUntil={member?.validUntil} />
       <BatonHome
-        initialMemberRole={memberRole}
+        initialMemberRole={member?.role}
         name={member?.profile.name}
         activity={member ? await homeActivity(member) : undefined}
       />
@@ -67,7 +58,7 @@ async function Screen({ searchParams }: PageProps<"/">) {
 }
 
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
-export default function Page(props: PageProps<"/">) {
+export default function Page() {
   return (
     <>
       <script
@@ -77,7 +68,7 @@ export default function Page(props: PageProps<"/">) {
         }}
       />
       <Suspense fallback={<Loading />}>
-        <Screen {...props} />
+        <Screen />
       </Suspense>
     </>
   );

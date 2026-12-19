@@ -1,5 +1,6 @@
 "use server";
 
+import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { revalidatePath } from "next/cache";
 import type {
   InstructorProfile,
@@ -17,6 +18,8 @@ export async function saveInstructorProfile(
   confirmation?: string,
 ) {
   try {
+    if ((await currentBoardSession()).role !== "instructor")
+      return { kind: "denied" } as const;
     const { value, errors } = checkProfile(raw);
     if (Object.keys(errors).length) return { kind: "invalid", errors } as const;
     const result = await storeProfile(value, revision, context, confirmation);

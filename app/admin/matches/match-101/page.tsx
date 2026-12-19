@@ -1,6 +1,5 @@
-import { Suspense } from "react";
+import { PrivatePage } from "@/app/_lib/private-page";
 import { MatchManagement, type DirectOpening } from "@/components/admin/match";
-import Loading from "@/app/loading";
 export const metadata = { title: "구인·매칭 조율 | 바톤 운영" };
 
 /** 두 급여 규칙과 차이 제시는 운영용 서버 응답 예시로 고정한다. 화면에서 금액으로 판정하지 않는다. */
@@ -73,8 +72,8 @@ const openings: DirectOpening[] = [
 /** 공개 범위와 추천 가능 여부를 확정한 예시 데이터만 운영 화면에 제공한다. */
 export default function Page() {
   return (
-    <Suspense fallback={<Loading />}>
+    <PrivatePage path="/admin/matches/match-101">
       <MatchManagement openings={openings} />
-    </Suspense>
+    </PrivatePage>
   );
 }

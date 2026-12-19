@@ -1,4 +1,5 @@
 import "server-only";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import type { NoticeState } from "@/app/notifications/_lib/member-state";
 import type { ScheduleDelivery } from "@/app/notifications/_lib/schedule-delivery";
 import type { MatchRound } from "@/app/matches/_lib/condition-round";
@@ -12,7 +13,11 @@ import { OWNER_EXAMPLES } from "@/components/job-conditions";
 import { publicNumber } from "@/components/job-identifiers";
 import { postingAcademyId } from "@/components/owner/academy-types";
 import type { OwnerRecruitment } from "@/components/recruitment";
-import { boardPreviewRoot, pausedNumbers } from "./preview-store";
+import {
+  boardPreviewRoot,
+  pausedNumbers,
+  currentPreview,
+} from "./preview-store";
 
 /** 소유 범위와 마지막 명시적인 저장 요청은 서버에만 남긴다. */
 export type StoredRecruitment = OwnerRecruitment & {
@@ -32,7 +37,10 @@ const directory = join(boardPreviewRoot, "recruitment");
 const initial: RecruitmentCatalog = { revision: 0, records: {} };
 
 /** 회원의 비공개 자료와 추천 회차를 같은 버전에서 읽어 부분 반영을 피한다. */
-export function readCatalog() {
+export async function readCatalog() {
+  // 개발 서버의 익명 게시판에서는 공개 설정된 공고를 시연하되, 실제 계정과 운영 빌드로는 전달하지 않는다.
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return initial;
   return latestRevision(directory, initial);
 }
 
@@ -67,8 +75,11 @@ export function ownerView(stored: StoredRecruitment): OwnerRecruitment {
 }
 
 /** 요청과 버전 검사를 파일 반영과 함께 수행한다. */
-export function saveCatalog(
+export async function saveCatalog(
   update: (catalog: RecruitmentCatalog) => RecruitmentCatalog,
 ) {
+  const { role } = await currentPreview();
+  if (role !== "owner" && role !== "instructor")
+    throw new Error("미리보기 세션을 확인해 주세요.");
   return updateRevision(directory, initial, update);
 }

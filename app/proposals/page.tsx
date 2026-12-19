@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PrivatePage } from "@/app/_lib/private-page";
 import { Inbox } from "@/app/matches/_lib/screens";
 /** 기존 추천함 주소를 유지하고 실제 회원 역할에 맞는 목록을 연다. */
 async function Screen({ searchParams }: PageProps<"/proposals">) {
@@ -15,8 +14,8 @@ async function Screen({ searchParams }: PageProps<"/proposals">) {
 /** 추천 조회가 끝나기 전에는 개인 정보를 전달하지 않는다. */
 export default function Page(props: PageProps<"/proposals">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <PrivatePage path="/proposals" searchParams={props.searchParams}>
       <Screen {...props} />
-    </Suspense>
+    </PrivatePage>
   );
 }

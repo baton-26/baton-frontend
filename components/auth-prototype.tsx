@@ -11,13 +11,9 @@ import {
   signInBoardExample,
   signOutBoardExample,
 } from "@/app/jobs/_lib/actions";
-import {
-  boardDemoAccounts,
-  boardDemoPassword,
-  demoAccountRole,
-} from "@/app/jobs/_lib/demo-accounts";
+import type { PreviewAccount } from "@/app/jobs/_lib/demo-accounts";
+import { previewRoles, roleHome, returnPath } from "@/app/_lib/access";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
-import { storePreviewRole } from "./member-preview";
 import { BatonBrand } from "./site-footer";
 import { useRef, useState, type FormEvent } from "react";
 import {
@@ -28,6 +24,14 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
+
+const previewChoices = [
+  { account: "owner", label: "원장" },
+  { account: "instructor", label: "강사" },
+  { account: "operator", label: "운영자" },
+  { account: "time", label: "강사 · 시간 변경" },
+  { account: "duties", label: "강사 · 업무 변경" },
+] as const;
 
 const socialProviders = [
   { name: "Google", src: "/brand/google.svg" },
@@ -80,9 +84,8 @@ function AuthForm({
   const [requiredConsent, setRequiredConsent] = useState(false);
   const [updatesConsent, setUpdatesConsent] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [unverified, setUnverified] = useState(
-    process.env.NODE_ENV === "development" && initialMode === "unverified",
-  );
+  const unverified =
+    process.env.NODE_ENV === "development" && initialMode === "unverified";
   const [resend, setResend] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [notice, setNotice] = useState("");
@@ -114,6 +117,7 @@ function AuthForm({
     setErrors([]);
     if (!isValid) return;
     if (mode === "signup") {
+      if (process.env.NODE_ENV !== "development") return;
       setPassword("");
       router.push("/auth?mode=verify&role=" + role + returnQuery);
       return;
@@ -127,31 +131,15 @@ function AuthForm({
     submitting.current = true;
     setSigningIn(true);
     try {
-      if (process.env.NODE_ENV === "development" && demoAccountRole(email)) {
-        const verified = await signInBoardExample(email, password, remember);
-        if (!verified) {
-          setNotice("예시 계정의 비밀번호를 확인해 주세요.");
-          submitting.current = false;
-          setSigningIn(false);
-          return;
-        }
-        storePreviewRole(verified);
+      if (previewActive) {
+        await signOutBoardExample();
         announceBoardSessionChange();
-        window.location.replace(
-          returnTo ?? "/?state=logged-in&role=" + verified,
-        );
-      } else {
-        if (previewActive) await signOutBoardExample();
-        await login({ email, password, rememberMe: remember });
-        storePreviewRole(null);
-        announceBoardSessionChange();
-        // 예시 회원 전용 알림함과 추천함으로 되돌아가면 로그인 화면으로 다시 보내진다.
-        const destination =
-          returnTo?.startsWith("/jobs") || returnTo?.startsWith("/account")
-            ? returnTo
-            : "/";
-        window.location.replace(destination);
       }
+      const user = await login({ email, password, rememberMe: remember });
+      announceBoardSessionChange();
+      window.location.replace(
+        returnPath(returnTo, user.role) ?? roleHome[user.role],
+      );
     } catch (error) {
       const fields = error instanceof ApiError ? error.errors : [];
       setErrors(fields);
@@ -164,15 +152,23 @@ function AuthForm({
     }
   }
 
-  /** 테스트 전용 계정을 채우고 명시적인 로그인 버튼 입력을 기다린다. */
-  function fillExample(value: "owner" | "instructor") {
-    if (submitting.current) return;
-    setErrors([]);
-    setUnverified(false);
-    setResend(false);
-    setEmail(boardDemoAccounts[value]);
-    setPassword(boardDemoPassword);
+  /** 실제 로그인 폼과 독립된 개발용 계정으로만 미리보기를 연다. */
+  async function openPreview(account: PreviewAccount) {
+    if (process.env.NODE_ENV !== "development" || submitting.current) return;
+    submitting.current = true;
+    setSigningIn(true);
     setNotice("");
+    try {
+      const preview = await signInBoardExample(account);
+      if (!preview) throw new Error();
+      const role = previewRoles[preview];
+      announceBoardSessionChange();
+      window.location.replace(returnPath(returnTo, role) ?? roleHome[role]);
+    } catch {
+      submitting.current = false;
+      setSigningIn(false);
+      setNotice("미리보기를 열지 못했어요. 로그인 상태를 확인해 주세요.");
+    }
   }
 
   return (
@@ -188,7 +184,21 @@ function AuthForm({
         </a>
       </header>
       {isMailStep(initialMode) ? (
-        <MailFlow step={initialMode} query={"&role=" + role + returnQuery} />
+        process.env.NODE_ENV === "development" ? (
+          <MailFlow step={initialMode} query={"&role=" + role + returnQuery} />
+        ) : (
+          <main className="mail-stage">
+            <section className="mail-card">
+              <h1>이메일 인증과 비밀번호 재설정은 준비 중이에요</h1>
+              <Link
+                className="auth-submit"
+                href={"/auth?mode=login" + returnQuery}
+              >
+                로그인으로 돌아가기
+              </Link>
+            </section>
+          </main>
+        )
       ) : (
         <main className="auth-layout">
           <aside className="auth-aside">
@@ -246,16 +256,27 @@ function AuthForm({
               <div
                 className="board-demo-logins"
                 role="group"
-                aria-label="공고 미리보기 계정"
+                aria-label="개발용 미리보기"
               >
-                <span>공고 미리보기</span>
-                <button type="button" onClick={() => fillExample("instructor")}>
-                  강사 예시 계정
-                </button>
-                <button type="button" onClick={() => fillExample("owner")}>
-                  원장 예시 계정
-                </button>
+                <span>개발용 미리보기</span>
+                {previewChoices.map(({ account, label }) => (
+                  <button
+                    key={account}
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => openPreview(account)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+            )}
+            {mode === "signup" && (
+              <p className="auth-notice">
+                {process.env.NODE_ENV === "development"
+                  ? "개발용 미리보기예요. 실제 계정을 만들거나 이메일을 보내지 않아요."
+                  : "회원가입은 준비 중이에요. 기존 계정으로 로그인해 주세요."}
+              </p>
             )}
             {mode === "signup" && (
               <div
@@ -463,7 +484,10 @@ function AuthForm({
               <button
                 className="auth-submit"
                 type="submit"
-                disabled={signingIn}
+                disabled={
+                  signingIn ||
+                  (mode === "signup" && process.env.NODE_ENV !== "development")
+                }
               >
                 {mode === "signup"
                   ? "이메일로 가입하기"
