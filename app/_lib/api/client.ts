@@ -2,7 +2,7 @@ import { csrfHeader } from "./csrf";
 import { ApiError, invalidResponse, readProblem } from "./problem";
 
 /** 조회에는 본문을 허용하지 않고, 초안 삭제 등에는 버전을 JSON으로 보낼 수 있다. */
-export type ApiRequest = { signal?: AbortSignal } & (
+export type ApiRequest = { signal?: AbortSignal; expectedStatus?: number } & (
   | { method?: "GET"; body?: never }
   | { method: "POST" | "PUT" | "DELETE"; body?: unknown }
 );
@@ -41,7 +41,7 @@ async function readResponse(response: Response): Promise<unknown> {
 /** 브라우저에서 같은 출처의 웹 API를 한 번 호출한다. 성공 본문의 필드는 각 기능에서 검증한다. */
 export async function apiRequest(
   path: string,
-  { method = "GET", body, signal }: ApiRequest = {},
+  { method = "GET", body, signal, expectedStatus }: ApiRequest = {},
 ): Promise<unknown> {
   if (typeof window === "undefined") {
     throw new Error("웹 API는 브라우저에서만 호출할 수 있습니다.");
@@ -76,6 +76,12 @@ export async function apiRequest(
       cache: "no-store",
       redirect: "error",
     });
+    if (
+      response.ok &&
+      expectedStatus !== undefined &&
+      response.status !== expectedStatus
+    )
+      throw invalidResponse(response.status);
     return await readResponse(response);
   } catch (error) {
     signal?.throwIfAborted();

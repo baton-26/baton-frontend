@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { sessionCookie } from "@/app/jobs/_lib/preview-store";
 import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
+import { VerificationEntry } from "@/components/email-verification";
 import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
 import { AuthPrototype } from "@/components/auth-prototype";
@@ -14,20 +15,26 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
   const requested = (await searchParams).returnTo;
   const returnTo = returnPath(requested);
   return (
-    <WebSession
-      restore={await hasWebSessionCookie()}
-      guest={
-        <AuthPrototype
-          initialMode={mode}
-          initialRole={role}
-          previewActive={
-            process.env.NODE_ENV === "development" &&
-            (await cookies()).has(sessionCookie)
-          }
-          returnTo={returnTo}
-        />
-      }
-    />
+    <VerificationEntry>
+      <WebSession
+        restore={await hasWebSessionCookie()}
+        guest={
+          <AuthPrototype
+            initialMode={mode}
+            signupEnabled={
+              process.env.NODE_ENV === "development" ||
+              process.env.BATON_SIGNUP_ENABLED === "true"
+            }
+            initialRole={role}
+            previewActive={
+              process.env.NODE_ENV === "development" &&
+              (await cookies()).has(sessionCookie)
+            }
+            returnTo={returnTo}
+          />
+        }
+      />
+    </VerificationEntry>
   );
 }
 

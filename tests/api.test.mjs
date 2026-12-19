@@ -23,6 +23,13 @@ const hooks = registerHooks({
 const { apiRequest } = await import("../app/_lib/api/client.ts");
 const { login, logout, currentSession, memberRequest } =
   await import("../app/_lib/api/session.ts");
+const {
+  signUp,
+  passwordHint,
+  parseVerificationHash,
+  resendVerification,
+  confirmEmail,
+} = await import("../app/_lib/api/signup.ts");
 hooks.deregister();
 
 beforeEach(() => {
@@ -538,4 +545,180 @@ test("인증 요청은 업무 API의 재시도 경로에 들어가지 않으며 
   delete globalThis.window;
   await assert.rejects(currentSession(), /브라우저/);
   assert.equal(requests.length, 0);
+});
+
+const registration = {
+  role: "owner",
+  email: " owner@example.com ",
+  password: " 12345678 ",
+  requiredConsent: true,
+  updatesConsent: false,
+};
+
+test("원장과 강사 가입은 항목별 약관과 버전만 보내고, 가입 직후 로그인하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json({ id: owner.id }, { status: 201 }),
+    csrf(),
+    Response.json({ id: owner.id }, { status: 201 }),
+  );
+  assert.equal(await signUp(registration), undefined);
+  await signUp({ ...registration, role: "instructor", updatesConsent: true });
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /accounts",
+    "GET /auth/csrf",
+    "POST /accounts",
+  ]);
+  const terms = [
+    { type: "SERVICE_TERMS", version: "0.1" },
+    { type: "PRIVACY_POLICY", version: "0.1" },
+  ];
+  const input = {
+    role: "OWNER",
+    email: "owner@example.com",
+    password: registration.password,
+    agreedTerms: terms,
+  };
+  assert.deepEqual(JSON.parse(requests[1].body), input);
+  assert.deepEqual(JSON.parse(requests[3].body), {
+    ...input,
+    role: "INSTRUCTOR",
+    agreedTerms: [...terms, { type: "MARKETING_EMAIL", version: "0.1" }],
+  });
+});
+
+test("운영자 가입과 필수 동의 없는 가입은 전송하지 않는다", async (t) => {
+  const requests = mockApi(t);
+  await assert.rejects(
+    signUp({ ...registration, role: "operator" }),
+    TypeError,
+  );
+  await assert.rejects(
+    signUp({ ...registration, requiredConsent: false, updatesConsent: true }),
+    TypeError,
+  );
+  assert.equal(requests.length, 0);
+});
+
+test("가입 비밀번호는 UTF-16 기준 8자 이상이고 UTF-8 기준 72바이트 이하다", () => {
+  assert.match(passwordHint("a".repeat(7)), /8자/);
+  assert.equal(passwordHint("a".repeat(8)), undefined);
+  assert.equal(passwordHint("가".repeat(24)), undefined);
+  assert.match(passwordHint("가".repeat(24) + "a"), /72바이트/);
+  assert.equal(passwordHint("🍎".repeat(4)), undefined);
+  assert.match(passwordHint("🍎".repeat(19)), /72바이트/);
+});
+
+test("가입은 회원 번호가 포함된 201만 성공이며 중복과 약관 검증 오류는 유지한다", async (t) => {
+  const errors = [
+    { field: "agreedTerms", code: "INVALID", message: "약관을 확인해 주세요." },
+  ];
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json({ id: owner.id }),
+    csrf(),
+    Response.json({ id: 3 }, { status: 201 }),
+    csrf(),
+    problem(409, "ACCOUNT_EMAIL_ALREADY_REGISTERED"),
+    csrf(),
+    problem(400, "REQUEST_INVALID", errors),
+  );
+  await assert.rejects(signUp(registration), {
+    code: "INVALID_RESPONSE",
+    status: 200,
+  });
+  await assert.rejects(signUp(registration), {
+    code: "INVALID_RESPONSE",
+    status: 201,
+  });
+  await assert.rejects(signUp(registration), {
+    code: "ACCOUNT_EMAIL_ALREADY_REGISTERED",
+    status: 409,
+  });
+  await assert.rejects(signUp(registration), {
+    code: "REQUEST_INVALID",
+    errors,
+  });
+  assert.equal(requests.length, 8);
+});
+
+const challenge = { challengeId: owner.id, token: "a".repeat(41) + "-_" };
+const fragment =
+  "#action=verify-email&challengeId=" +
+  challenge.challengeId +
+  "&token=" +
+  challenge.token;
+
+test("메일을 열 때 인증 링크만 읽고 재설정 링크와 중복·손상 값은 거절하며 서버에 보내지 않는다", (t) => {
+  const requests = mockApi(t);
+  assert.deepEqual(parseVerificationHash(fragment), challenge);
+  for (const bad of [
+    "",
+    fragment.slice(1),
+    fragment.replace("#", "?"),
+    fragment.replace("verify-email", "reset-password"),
+    fragment.replace(owner.id, "bad"),
+    fragment.slice(0, -1),
+    fragment + "_",
+    fragment.replace("-_", "+/"),
+    fragment + "&token=other",
+    fragment + "&action=verify-email",
+    fragment + "&challengeId=" + owner.id,
+  ])
+    assert.equal(parseVerificationHash(bad), null);
+  assert.equal(requests.length, 0);
+});
+
+test("재발송과 명시적 인증은 각각 정해진 값만 본문에 보내고 204에서 종료한다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    new Response(null, { status: 204 }),
+    csrf(),
+    new Response(null, { status: 204 }),
+  );
+  assert.equal(await resendVerification(registration.email), undefined);
+  assert.equal(await confirmEmail(challenge), undefined);
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /email-verifications/resend",
+    "GET /auth/csrf",
+    "POST /email-verifications/confirm",
+  ]);
+  assert.deepEqual(JSON.parse(requests[1].body), {
+    email: "owner@example.com",
+  });
+  assert.deepEqual(JSON.parse(requests[3].body), challenge);
+  assert.equal(requests[3].headers.get("X-Test-CSRF"), "first");
+});
+
+test("비정상 성공과 만료·일시 장애는 자동 재전송하거나 성공으로 처리하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    new Response(null, { status: 202 }),
+    csrf(),
+    Response.json({}),
+    csrf(),
+    problem(400, "ACCOUNT_EMAIL_VERIFICATION_INVALID"),
+    csrf(),
+    problem(503, "SERVICE_UNAVAILABLE"),
+  );
+  await assert.rejects(resendVerification(registration.email), {
+    code: "INVALID_RESPONSE",
+    status: 202,
+  });
+  await assert.rejects(confirmEmail(challenge), {
+    code: "INVALID_RESPONSE",
+    status: 200,
+  });
+  await assert.rejects(confirmEmail(challenge), {
+    code: "ACCOUNT_EMAIL_VERIFICATION_INVALID",
+    status: 400,
+  });
+  await assert.rejects(confirmEmail(challenge), { status: 503 });
+  assert.equal(requests.length, 8);
 });

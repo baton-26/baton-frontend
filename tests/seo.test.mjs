@@ -151,6 +151,16 @@ test("운영 빌드에서는 주소나 예시 쿠키만으로 회원 페이지�
   assert.doesNotMatch(mail.body, /이메일 인증이 완료됐어요/);
 });
 
+test("운영 가입 화면은 서버에서 허용할 때만 제출할 수 있고 미리보기 옵션으로 열 수 없다", async () => {
+  const { body } = await request("/auth?mode=signup&role=operator&signupEnabled=true");
+  const submit = body.match(/<button[^>]*type="submit"[^>]*>이메일로 가입하기/);
+  assert.ok(submit);
+  const enabled = process.env.BATON_SIGNUP_ENABLED === "true";
+  assert.equal(submit[0].includes("disabled"), !enabled);
+  assert.equal(body.includes("회원가입은 준비 중이에요"), !enabled);
+  assert.doesNotMatch(body, /개발용 미리보기|인증 메일을 보냈어요|이메일 인증이 완료됐어요/);
+});
+
 test("실제 쿠키의 존재만으로 개인 데이터가 HTML이나 서버 컴포넌트 응답에 포함되지 않는다", async () => {
   const Cookie = "__Host-baton-access=invalid; baton-board-preview=" + "b".repeat(64);
   for (const path of ["/owner", "/instructor/profile", "/admin/verifications/verification-101", "/admin/matches/match-101"]) {
