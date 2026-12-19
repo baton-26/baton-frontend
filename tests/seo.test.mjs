@@ -66,11 +66,18 @@ for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
   });
 }
 
+/** 실제 HTML에 출력한 JSON-LD를 읽고 중복 선언을 검사한다. */
+function websiteFrom(body) {
+  const scripts = [...body.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)];
+  assert.equal(scripts.length, 1);
+  return JSON.parse(scripts[0][1]);
+}
+
 test("홈의 사이트 이름과 소유 확인 태그는 공개 설정과 일치한다", async () => {
   const { body, head } = await request("/?utm_source=local");
-  const data = body.match(/<script type="application\/ld\+json">([^<]+)<\/script>/);
-  assert.ok(data);
-  assert.deepEqual(JSON.parse(data[1]), {
+  const { publisher, ...website } = websiteFrom(body);
+  assert.equal(publisher["@type"], "Organization");
+  assert.deepEqual(website, {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "바톤",
@@ -85,6 +92,70 @@ test("홈의 사이트 이름과 소유 확인 태그는 공개 설정과 일치
     const tag = `name="${name}"`;
     assert.ok(value ? head.includes(`${tag} content="${value}"`) : !head.includes(tag), name);
   }
+});
+
+test("홈 WebSite의 발행자는 공개된 사업장과 한국어 고객센터만 포함한다", async () => {
+  const { body } = await request("/", { "User-Agent": "Googlebot/2.1" });
+  const { publisher } = websiteFrom(body);
+  const { email, telephone, address } = publisher;
+  assert.match(email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+  assert.match(telephone, /^\+82-10-\d{4}-\d{4}$/);
+  assert.ok(address.streetAddress.trim());
+  assert.deepEqual(publisher, {
+    "@type": "Organization",
+    "@id": origin + "/#organization",
+    name: "바톤",
+    alternateName: "Baton",
+    legalName: "바톤",
+    url: origin,
+    logo: origin + "/brand/baton-approved-icon.jpeg",
+    description: pages[0].description,
+    email,
+    telephone,
+    address: {
+      "@type": "PostalAddress",
+      addressCountry: "KR",
+      addressRegion: "경상북도",
+      addressLocality: "구미시",
+      streetAddress: address.streetAddress,
+    },
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer service",
+      availableLanguage: "ko",
+      email,
+      telephone,
+    },
+  });
+  for (const { path } of pages.slice(1)) {
+    assert.doesNotMatch((await request(path)).body, /type="application\/ld\+json"/);
+  }
+});
+
+test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행자 정보와 일치한다", async () => {
+  const { body } = await request("/");
+  const { address, email, telephone, legalName } = websiteFrom(body).publisher;
+  const phone = telephone.replace(/^\+82-/, "0");
+  const mail = 'href="mailto:' + email + '"';
+  const footer = body.match(/<footer\b[^>]*class="site-footer business-footer"[^>]*>.*?<\/footer>/s)?.[0];
+  assert.ok(footer);
+  assert.match(footer, />사업자 정보<\/h2>/);
+  assert.ok(footer.includes("<dt>상호명</dt><dd>" + legalName + "</dd>"));
+  assert.match(footer, /<dt>대표자<\/dt><dd>[^<]+<\/dd>/);
+  assert.match(footer, /<dt>사업자등록번호<\/dt><dd>\d{3}-\d{2}-\d{5}<\/dd>/);
+  assert.match(footer, /<dt>유료직업소개사업 등록번호<\/dt><dd>제[\d-]+호<\/dd>/);
+  assert.ok(footer.includes([address.addressRegion, address.addressLocality, address.streetAddress].join(" ")));
+  assert.ok(footer.includes('href="tel:' + phone.replaceAll("-", "") + '"'));
+  assert.ok(footer.includes(">" + phone + "</a>"));
+  assert.ok(footer.includes(mail + ">" + email + "</a>"));
+  assert.doesNotMatch(footer, /예시|입력 예정|통신판매업|직업정보제공사업|홍길동|000-00-00000|@baton\.example/);
+
+  const auth = await request("/auth");
+  assert.ok(auth.body.includes('class="auth-help-link" ' + mail));
+  const privacy = await request("/legal/privacy?tab=privacy");
+  const article = privacy.body.match(/<article\b.*?<\/article>/s)?.[0];
+  assert.ok(article?.includes(mail + ">" + email + "</a>"));
+  assert.doesNotMatch(article, /예시 주소|@baton\.example/);
 });
 
 test("robots.txt가 공개 주소 세 개만 포함한 사이트맵을 가리킨다", async () => {

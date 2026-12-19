@@ -113,9 +113,6 @@
 }
 
 .bf-business h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
   margin: 0 0 10px;
   color: #303d53;
   font-size: 14px;
@@ -124,14 +121,9 @@
   line-height: 20px;
 }
 
-.bf-business h2 small {
-  color: #66748a;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
 .bf-columns {
+  /* 좁은 열에서는 항목명을 먼저 줄바꿈해 긴 등록번호 자리를 확보한다. */
+  --bf-label-width: clamp(7.5em, 100% - 15em, 152px);
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   gap: 24px;
@@ -153,11 +145,13 @@
 }
 
 .bf-fields + .bf-fields .bf-field {
-  grid-template-columns: 152px minmax(0, 1fr);
+  grid-template-columns: var(--bf-label-width) minmax(0, 1fr);
 }
 
 .bf-field dt {
   color: #5a6880;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .bf-field dd {
@@ -171,6 +165,7 @@
 }
 
 .bf-bottom {
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   min-height: 48px;
@@ -188,9 +183,15 @@
 }
 
 .bf-contact {
-  flex: none;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
+
+.bf-contact a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .bf-contact > span {
   color: #8491a6;
 }
@@ -254,12 +255,18 @@
     gap: 5px;
   }
 
-  .bf-fields .bf-field,
-  .bf-fields + .bf-fields .bf-field {
-    grid-template-columns: 152px minmax(0, 1fr);
+  .bf-fields .bf-field {
+    grid-template-columns: var(--bf-label-width) minmax(0, 1fr);
+  }
+
+  .bf-bottom {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 0;
+    padding-bottom: 14px;
   }
 
   .bf-contact {
-    gap: 7px;
+    column-gap: 7px;
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { support } from "@/app/_lib/business";
 import { PublicHeader } from "../public-header";
 import { Status, PageHeading } from "./layout";
 
@@ -114,8 +115,7 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
               <h3 id="legal-4">문의처</h3>
               <p>
                 개인정보 관련 문의는{" "}
-                <a href="mailto:help@baton.example">help@baton.example</a>로
-                보내 주세요. (예시 주소)
+                <a href={support.emailHref}>{support.email}</a>로 보내 주세요.
               </p>
             </article>
           </div>
@@ -126,7 +126,9 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
               <p>서비스 이용약관은 준비 중입니다.</p>
             ) : (
               <p>
-                <a href="mailto:help@baton.example">이메일로 문의하기</a>
+                고객센터 전화 <a href={support.phoneHref}>{support.phone}</a>
+                <br />
+                이메일 <a href={support.emailHref}>{support.email}</a>
               </p>
             )}
           </section>

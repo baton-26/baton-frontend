@@ -5,7 +5,13 @@ import { BatonHome } from "@/components/baton-home";
 import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { WebSession } from "@/components/web-session";
 import { currentMember } from "@/app/notifications/_lib/member-state";
-import { isPrivateView, publicMetadata, publicPages } from "@/app/_lib/seo";
+import { business, support } from "@/app/_lib/business";
+import {
+  brandIcon,
+  isPrivateView,
+  publicMetadata,
+  publicPages,
+} from "@/app/_lib/seo";
 import { homeActivity } from "@/app/_lib/home-activity";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 
@@ -27,12 +33,33 @@ export async function generateMetadata({
   };
 }
 
+// 사이트의 발행자로 운영사를 한 번만 선언하고 공개 항목만 명시한다.
 const website = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "바톤",
-  alternateName: "Baton",
+  name: business.name,
+  alternateName: business.alternateName,
   url: publicPages.home.url,
+  publisher: {
+    "@type": "Organization",
+    "@id": `${publicPages.home.url}/#organization`,
+    name: business.name,
+    alternateName: business.alternateName,
+    legalName: business.name,
+    url: publicPages.home.url,
+    logo: new URL(brandIcon, publicPages.home.url).href,
+    description: publicPages.home.description,
+    email: support.email,
+    telephone: support.internationalPhone,
+    address: { "@type": "PostalAddress", ...business.address },
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer service",
+      availableLanguage: "ko",
+      email: support.email,
+      telephone: support.internationalPhone,
+    },
+  },
 };
 
 /** 실제 회원은 브라우저에서 세션을 확인하고, 개발 전용 홈에서만 예시 활동 정보를 읽는다. */
