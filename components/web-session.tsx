@@ -173,8 +173,12 @@ export function SessionView({
   return useWebMember() ? (children ?? null) : guest;
 }
 
-/** 실제 회원에게는 서버에서 받은 역할만 제공하고 예시 이름이나 활동 내역을 표시하지 않는다. */
-export function WebMemberCard() {
+/** 서버에서 확인한 역할을 표시하고 내 계정 화면에서만 재설정 경로를 제공한다. */
+export function WebMemberCard({
+  showPasswordReset = false,
+}: {
+  showPasswordReset?: boolean;
+}) {
   const user = useWebMember();
   if (!user) return null;
   return (
@@ -184,6 +188,12 @@ export function WebMemberCard() {
       <Link href={roleHome[user.role]} prefetch={false}>
         {pageLabel(user.role, roleHome[user.role])}으로 이동
       </Link>
+      {/* 현재 회원 응답에는 이메일이 없어 공개 요청 폼에서 주소를 직접 받는다. */}
+      {showPasswordReset && (
+        <Link href="/auth?mode=reset" prefetch={false}>
+          이메일 계정 비밀번호 재설정
+        </Link>
+      )}
       <LogoutButton />
     </section>
   );

@@ -244,9 +244,9 @@ export function Account({
                 {profile.provider === "이메일" ? (
                   <Link
                     className="svc-btn primary"
-                    href={"/auth?mode=sent&role=" + role}
+                    href={"/auth?mode=reset&role=" + role}
                   >
-                    비밀번호 재설정 메일 보내기
+                    이메일 계정 비밀번호 재설정
                   </Link>
                 ) : (
                   <p className="svc-muted">

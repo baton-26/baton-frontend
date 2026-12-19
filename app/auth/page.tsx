@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { sessionCookie } from "@/app/jobs/_lib/preview-store";
 import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
+import { PasswordResetRequest } from "@/components/mail-flow";
 import { VerificationEntry } from "@/components/email-verification";
 import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
@@ -14,6 +15,18 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
   const requested = (await searchParams).returnTo;
   const returnTo = returnPath(requested);
+  // 재설정 메일은 로그인 중인 사용자도 직접 요청할 수 있다.
+  if (mode === "reset") {
+    const loginHref =
+      "/auth?mode=login&role=" +
+      role +
+      (returnTo ? "&returnTo=" + encodeURIComponent(returnTo) : "");
+    return (
+      <VerificationEntry>
+        <PasswordResetRequest loginHref={loginHref} />
+      </VerificationEntry>
+    );
+  }
   return (
     <VerificationEntry>
       <WebSession

@@ -1,3 +1,4 @@
+import { uuid, type MailChallenge } from "./auth-input";
 import { apiRequest } from "./client";
 import { invalidResponse } from "./problem";
 
@@ -10,19 +11,8 @@ export type SignUpInput = {
   updatesConsent: boolean;
 };
 
-/** 브라우저에서 사용자가 확인할 때까지만 보유하는 인증 요청 정보다. */
-export type EmailChallenge = { challengeId: string; token: string };
-
 /** 가입 화면에서 보여 준 약관의 버전이다. 서버의 TermsType과 함께 관리한다. */
 export const termsVersion = "0.1";
-const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-
-/** 서버의 PasswordPolicy와 동일하게 문자열 길이와 UTF-8 바이트 수를 구분한다. */
-export function passwordHint(value: string) {
-  if (value.length < 8) return "비밀번호는 8자 이상 입력해 주세요.";
-  if (new TextEncoder().encode(value).length > 72)
-    return "비밀번호는 72바이트 이내로 입력해 주세요. 한글은 한 글자에 보통 3바이트예요.";
-}
 
 /** 필수 약관 동의가 있을 때만 가입하며 선택하지 않은 마케팅 동의를 전송하지 않는다. */
 export async function signUp(input: SignUpInput) {
@@ -64,28 +54,16 @@ export async function resendVerification(email: string) {
 }
 
 /** 사용자가 확인을 누른 경우에만 일회성 링크를 소비한다. */
-export async function confirmEmail({ challengeId, token }: EmailChallenge) {
+export async function confirmEmail({
+  action,
+  challengeId,
+  token,
+}: MailChallenge) {
+  if (action !== "verify-email")
+    throw new TypeError("이메일 인증 링크를 확인해 주세요.");
   await apiRequest("/email-verifications/confirm", {
     method: "POST",
     expectedStatus: 204,
     body: { challengeId, token },
   });
-}
-
-/** VerificationMailAdapter가 생성한 이메일 인증용 조각만 해석한다. 중복 매개변수는 거절한다. */
-export function parseVerificationHash(hash: string): EmailChallenge | null {
-  if (!hash.startsWith("#")) return null;
-  const values = new URLSearchParams(hash.slice(1));
-  const challengeId = values.get("challengeId");
-  const token = values.get("token");
-  if (
-    values.size !== 3 ||
-    values.get("action") !== "verify-email" ||
-    !challengeId ||
-    !uuid.test(challengeId) ||
-    !token ||
-    !/^[A-Za-z0-9_-]{43}$/.test(token)
-  )
-    return null;
-  return { challengeId, token };
 }

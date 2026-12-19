@@ -51,7 +51,7 @@ export function RoleArea({ path }: { path: PrivatePath }) {
       </header>
       <main className="mail-stage">
         {path === "/account" ? (
-          <WebMemberCard />
+          <WebMemberCard showPasswordReset />
         ) : (
           <section className="mail-card">
             <span className="mail-label">

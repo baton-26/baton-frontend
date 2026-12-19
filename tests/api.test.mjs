@@ -23,13 +23,12 @@ const hooks = registerHooks({
 const { apiRequest } = await import("../app/_lib/api/client.ts");
 const { login, logout, currentSession, memberRequest } =
   await import("../app/_lib/api/session.ts");
-const {
-  signUp,
-  passwordHint,
-  parseVerificationHash,
-  resendVerification,
-  confirmEmail,
-} = await import("../app/_lib/api/signup.ts");
+const { signUp, resendVerification, confirmEmail } =
+  await import("../app/_lib/api/signup.ts");
+const { passwordHint, parseMailLink } =
+  await import("../app/_lib/api/auth-input.ts");
+const { requestPasswordReset, confirmPasswordReset } =
+  await import("../app/_lib/api/password-reset.ts");
 hooks.deregister();
 
 beforeEach(() => {
@@ -602,7 +601,7 @@ test("운영자 가입과 필수 동의 없는 가입은 전송하지 않는다"
   assert.equal(requests.length, 0);
 });
 
-test("가입 비밀번호는 UTF-16 기준 8자 이상이고 UTF-8 기준 72바이트 이하다", () => {
+test("가입과 재설정 비밀번호는 UTF-16 기준 8자 이상이고 UTF-8 기준 72바이트 이하다", () => {
   assert.match(passwordHint("a".repeat(7)), /8자/);
   assert.equal(passwordHint("a".repeat(8)), undefined);
   assert.equal(passwordHint("가".repeat(24)), undefined);
@@ -645,21 +644,25 @@ test("가입은 회원 번호가 포함된 201만 성공이며 중복과 약관 
   assert.equal(requests.length, 8);
 });
 
-const challenge = { challengeId: owner.id, token: "a".repeat(41) + "-_" };
+const challenge = {
+  action: "verify-email",
+  challengeId: owner.id,
+  token: "a".repeat(41) + "-_",
+};
 const fragment =
   "#action=verify-email&challengeId=" +
   challenge.challengeId +
   "&token=" +
   challenge.token;
 
-test("메일을 열 때 인증 링크만 읽고 재설정 링크와 중복·손상 값은 거절하며 서버에 보내지 않는다", (t) => {
+test("메일 링크를 열 때 중복·손상 값과 알 수 없는 목적은 거절하고 서버에 보내지 않는다", (t) => {
   const requests = mockApi(t);
-  assert.deepEqual(parseVerificationHash(fragment), challenge);
+  assert.deepEqual(parseMailLink(fragment), challenge);
   for (const bad of [
     "",
     fragment.slice(1),
     fragment.replace("#", "?"),
-    fragment.replace("verify-email", "reset-password"),
+    fragment.replace("verify-email", "unknown"),
     fragment.replace(owner.id, "bad"),
     fragment.slice(0, -1),
     fragment + "_",
@@ -668,7 +671,7 @@ test("메일을 열 때 인증 링크만 읽고 재설정 링크와 중복·손�
     fragment + "&action=verify-email",
     fragment + "&challengeId=" + owner.id,
   ])
-    assert.equal(parseVerificationHash(bad), null);
+    assert.equal(parseMailLink(bad), null);
   assert.equal(requests.length, 0);
 });
 
@@ -691,7 +694,10 @@ test("재발송과 명시적 인증은 각각 정해진 값만 본문에 보내�
   assert.deepEqual(JSON.parse(requests[1].body), {
     email: "owner@example.com",
   });
-  assert.deepEqual(JSON.parse(requests[3].body), challenge);
+  assert.deepEqual(JSON.parse(requests[3].body), {
+    challengeId: challenge.challengeId,
+    token: challenge.token,
+  });
   assert.equal(requests[3].headers.get("X-Test-CSRF"), "first");
 });
 
@@ -721,4 +727,135 @@ test("비정상 성공과 만료·일시 장애는 자동 재전송하거나 성
   });
   await assert.rejects(confirmEmail(challenge), { status: 503 });
   assert.equal(requests.length, 8);
+});
+
+const resetFragment = fragment.replace("verify-email", "reset-password");
+const resetChallenge = { ...challenge, action: "reset-password" };
+
+test("메일 링크를 읽어도 서버로 요청하지 않고 가입 인증과 재설정의 목적을 바꿔 쓸 수 없다", async (t) => {
+  const requests = mockApi(t);
+  assert.deepEqual(parseMailLink(resetFragment), resetChallenge);
+  for (const broken of [
+    resetFragment.slice(1),
+    resetFragment.replace("#", "?"),
+    resetFragment + "&action=verify-email",
+    resetFragment + "&token=other",
+    resetFragment.replace(owner.id, ""),
+    resetFragment.slice(0, -1),
+    resetFragment + "&extra=1",
+  ])
+    assert.equal(parseMailLink(broken), null);
+  await assert.rejects(confirmEmail(resetChallenge), TypeError);
+  await assert.rejects(
+    confirmPasswordReset(challenge, registration.password),
+    TypeError,
+  );
+  assert.equal(requests.length, 0);
+});
+
+test("재설정 메일 요청은 이메일만 담고 발송 여부와 무관하게 빈 202를 접수로 처리한다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    new Response(null, { status: 202 }),
+    csrf(),
+    new Response(null, { status: 202 }),
+  );
+  for (const email of [registration.email, "unknown@example.com"]) {
+    assert.equal(await requestPasswordReset(email), undefined);
+    const post = requests.at(-1);
+    assert.deepEqual(JSON.parse(post.body), { email: email.trim() });
+    assert.equal(post.headers.get("X-Test-CSRF"), "first");
+  }
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /password-resets",
+    "GET /auth/csrf",
+    "POST /password-resets",
+  ]);
+});
+
+test("완료는 명시적 제출로만 일어나며 비밀번호 공백을 보존하고 자동 로그인하지 않는다", async (t) => {
+  const requests = mockApi(t, csrf(), new Response(null, { status: 204 }));
+  await confirmPasswordReset(
+    { ...resetChallenge, email: registration.email },
+    registration.password,
+  );
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /password-resets/confirm",
+  ]);
+  assert.deepEqual(JSON.parse(requests[1].body), {
+    challengeId: owner.id,
+    token: challenge.token,
+    password: registration.password,
+  });
+  assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
+  assert.equal(requests[1].cache, "no-store");
+  assert.equal(requests[1].credentials, "same-origin");
+});
+
+test("재설정은 규격에 맞지 않는 응답을 접수나 변경 성공으로 표시하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    new Response(null, { status: 204 }),
+    csrf(),
+    Response.json({ sent: true }, { status: 202 }),
+    csrf(),
+    new Response(null, { status: 202 }),
+  );
+  await assert.rejects(requestPasswordReset(registration.email), {
+    code: "INVALID_RESPONSE",
+    status: 204,
+  });
+  await assert.rejects(requestPasswordReset(registration.email), {
+    code: "INVALID_RESPONSE",
+    status: 202,
+  });
+  await assert.rejects(
+    confirmPasswordReset(resetChallenge, registration.password),
+    { code: "INVALID_RESPONSE", status: 202 },
+  );
+  assert.equal(requests.length, 6);
+});
+
+test("재설정의 이메일·비밀번호 오류, 링크 만료와 전송 장애를 보존하고 재시도하지 않는다", async (t) => {
+  const emailErrors = [
+    { field: "email", code: "EMAIL", message: "이메일을 확인해 주세요." },
+  ];
+  const passwordErrors = [
+    { field: "password", code: "SIZE", message: "길이를 확인해 주세요." },
+  ];
+  const requests = mockApi(
+    t,
+    csrf(),
+    problem(400, "REQUEST_INVALID", emailErrors),
+    csrf(),
+    problem(400, "REQUEST_INVALID", passwordErrors),
+    csrf(),
+    problem(400, "AUTH_RESET_INVALID"),
+    csrf(),
+    problem(503, "SERVICE_UNAVAILABLE"),
+    csrf(),
+    new Error("테스트 전송 실패"),
+  );
+  await assert.rejects(requestPasswordReset("invalid"), {
+    errors: emailErrors,
+  });
+  await assert.rejects(confirmPasswordReset(resetChallenge, "short"), {
+    errors: passwordErrors,
+  });
+  await assert.rejects(
+    confirmPasswordReset(resetChallenge, registration.password),
+    { status: 400, code: "AUTH_RESET_INVALID" },
+  );
+  await assert.rejects(requestPasswordReset(registration.email), {
+    status: 503,
+  });
+  await assert.rejects(
+    confirmPasswordReset(resetChallenge, registration.password),
+    { code: "NETWORK_ERROR" },
+  );
+  assert.equal(requests.length, 10);
 });

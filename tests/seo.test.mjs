@@ -151,6 +151,19 @@ test("운영 빌드에서는 주소나 예시 쿠키만으로 회원 페이지�
   assert.doesNotMatch(mail.body, /이메일 인증이 완료됐어요/);
 });
 
+test("비밀번호 재설정은 공개 입력 폼만 제공하고 주소만으로 발송이나 변경을 확정하지 않는다", async () => {
+  for (const headers of [{}, { Cookie: "__Host-baton-access=local-test" }]) {
+    const { body, head } = await request("/auth?mode=reset", headers);
+    assert.ok(head.includes('name="robots" content="noindex, nofollow"'));
+    assert.match(body, /재설정 메일 보내기/);
+    assert.doesNotMatch(body, /준비 중이에요|받은 메일 예시|비밀번호를 변경했어요/);
+  }
+  for (const mode of ["sent", "password", "recovery", "changed", "invalid"]) {
+    const { body } = await request("/auth?mode=" + mode);
+    assert.doesNotMatch(body, /재설정 요청을 접수했어요|비밀번호를 변경했어요|새 비밀번호를 입력해 주세요|받은 메일 예시/);
+  }
+});
+
 test("운영 가입 화면은 서버에서 허용할 때만 제출할 수 있고 미리보기 옵션으로 열 수 없다", async () => {
   const { body } = await request("/auth?mode=signup&role=operator&signupEnabled=true");
   const submit = body.match(/<button[^>]*type="submit"[^>]*>이메일로 가입하기/);
