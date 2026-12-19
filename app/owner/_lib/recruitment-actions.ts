@@ -55,8 +55,8 @@ function refreshJobs() {
   revalidatePath("/instructor");
 }
 /** 본인의 공고와 원장용 공용 예시만 변경할 수 있다. */
-function canManage(row: StoredRecruitment, key: string, owner: boolean) {
-  return row.scope === key || (row.scope === "example" && owner);
+function canManage(row: StoredRecruitment, key: string) {
+  return row.scope === key || row.scope === "example";
 }
 
 /** 검토를 누른 순간 서버에서 자유 입력을 검사하며 조회·렌더링에서는 저장하지 않는다. */
@@ -106,7 +106,7 @@ export async function previewRecruitmentChange(
   if (
     !previous ||
     previous.academyId !== access.workspace.selectedId ||
-    !canManage(previous, access.key ?? "", true)
+    !canManage(previous, access.key ?? "")
   )
     return null;
   const job = canonicalJob(input);
@@ -134,7 +134,7 @@ export async function saveRecruitment(
 ): Promise<RecruitmentResult> {
   try {
     const access = await recruitmentAccess(true);
-    const { workspace, signedOwner, key } = access;
+    const { workspace, key } = access;
     const school = workspace.academies.find((a) => a.id === input.academyId);
     if (!key || !school || workspace.selectedId !== input.contextId)
       return problem("선택한 학원이 변경됐어요. 현재 학원을 확인해 주세요.");
@@ -144,8 +144,6 @@ export async function saveRecruitment(
       school.status !== "approved"
     )
       return problem("선택한 학원의 인증이 완료된 뒤 모집을 시작할 수 있어요.");
-    if (!input.draft && input.job.board && !signedOwner)
-      return problem("게시판에 공개하려면 원장 예시 계정으로 로그인해 주세요.");
     if (
       (input.id !== undefined && !isOwnerJobId(input.id)) ||
       !/^[a-f0-9]{32}$/.test(input.requestKey)
@@ -170,7 +168,7 @@ export async function saveRecruitment(
     const { records, seeds } = await allRecruitments();
     // 재시도는 처음 확정된 결과를 반환하고, 오래된 초안이나 권한 없는 요청에는 새 번호를 발급하지 않는다.
     const retry = Object.values(records).find(
-      (row) => row.lastRequest === nonce && canManage(row, key, signedOwner),
+      (row) => row.lastRequest === nonce && canManage(row, key),
     );
     if (retry) return { ok: true, id: retry.id, version: retry.version };
     const existing =
@@ -181,7 +179,7 @@ export async function saveRecruitment(
       input.id &&
       input.version !== -1 &&
       (!existing ||
-        !canManage(existing, key, signedOwner) ||
+        !canManage(existing, key) ||
         existing.version !== input.version)
     )
       return problem(
@@ -207,18 +205,13 @@ export async function saveRecruitment(
       !input.draft &&
       (!input.id || input.id.startsWith("draft-") || input.version === -1);
     const target = publishing
-      ? signedOwner
-        ? await reservePublicNumber(nonce)
-        : "local-" + nonce
+      ? await reservePublicNumber(nonce)
       : input.version === -1
         ? "draft-" + nonce
         : (input.id ?? "draft-" + nonce);
     const saved = await saveCatalog((before) => {
       const committed = before.records[target];
-      if (
-        committed?.lastRequest === nonce &&
-        canManage(committed, key, signedOwner)
-      )
+      if (committed?.lastRequest === nonce && canManage(committed, key))
         return before;
       const previous =
         input.id && input.version !== -1
@@ -228,8 +221,7 @@ export async function saveRecruitment(
         throw new JobConflict("이미 변경된 공고예요. 다시 열어 주세요.");
       if (
         previous &&
-        (!canManage(previous, key, signedOwner) ||
-          previous.version !== input.version)
+        (!canManage(previous, key) || previous.version !== input.version)
       )
         throw new JobConflict(
           "공고가 변경됐거나 수정 권한이 없어요. 최신 내용을 확인해 주세요.",
@@ -304,7 +296,7 @@ export async function changeRecruitment(
   next: Exclude<RecruitmentState, "draft">,
 ): Promise<RecruitmentResult> {
   try {
-    const { key, signedOwner, workspace } = await recruitmentAccess(true);
+    const { key, workspace } = await recruitmentAccess(true);
     const school = workspace.academies.find((a) => a.id === academyId);
     if (!key || !school || workspace.selectedId !== academyId)
       return problem("현재 선택한 학원을 다시 확인해 주세요.");
@@ -315,7 +307,7 @@ export async function changeRecruitment(
       const previous = before.records[id] ?? seeds.find((s) => s.id === id);
       if (
         !previous ||
-        !canManage(previous, key, signedOwner) ||
+        !canManage(previous, key) ||
         previous.academyId !== academyId
       )
         throw new JobConflict("이 공고를 관리할 수 있는 원장 계정이 필요해요.");

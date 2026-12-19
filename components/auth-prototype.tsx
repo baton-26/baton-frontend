@@ -1,22 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { MailFlow, isMailStep } from "./mail-flow";
+import { passwordHint } from "@/app/_lib/api/auth-input";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { signUp, termsVersion } from "@/app/_lib/api/signup";
+import {
+  VerificationPending,
+  type VerificationReason,
+} from "./email-verification";
+import { login } from "@/app/_lib/api/session";
+import { ApiError, type FieldError } from "@/app/_lib/api/problem";
+import { sessionMessage } from "./session-message";
 import {
   signInBoardExample,
   signOutBoardExample,
 } from "@/app/jobs/_lib/actions";
-import {
-  boardDemoAccounts,
-  boardDemoPassword,
-  demoAccountRole,
-} from "@/app/jobs/_lib/demo-accounts";
+import type { PreviewAccount } from "@/app/jobs/_lib/demo-accounts";
+import { previewRoles, roleHome, returnPath } from "@/app/_lib/access";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
-import { storePreviewRole } from "./member-preview";
 import { BatonBrand } from "./site-footer";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -26,20 +30,32 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+const previewChoices = [
+  { account: "owner", label: "원장" },
+  { account: "instructor", label: "강사" },
+  { account: "operator", label: "운영자" },
+  { account: "time", label: "강사 · 시간 변경" },
+  { account: "duties", label: "강사 · 업무 변경" },
+] as const;
+
 const socialProviders = [
   { name: "Google", src: "/brand/google.svg" },
   { name: "카카오", src: "/brand/kakao.svg" },
   { name: "네이버", src: "/brand/naver.svg" },
 ];
 
-/** Show login by default; the signup URL exposes role selection and consent. */
+/** 이메일 로그인을 기본으로 표시하고 회원가입에서는 역할 선택과 동의를 제공한다. */
 export function AuthPrototype({
   initialRole = "owner",
   initialMode = "login",
+  previewActive = false,
+  signupEnabled,
   returnTo,
 }: {
   initialRole?: string;
   initialMode?: string;
+  previewActive?: boolean;
+  signupEnabled: boolean;
   returnTo?: string;
 }) {
   return (
@@ -47,6 +63,8 @@ export function AuthPrototype({
       key={`${initialRole}:${initialMode}`}
       initialRole={initialRole}
       initialMode={initialMode}
+      previewActive={previewActive}
+      signupEnabled={signupEnabled}
       returnTo={returnTo}
     />
   );
@@ -56,10 +74,14 @@ export function AuthPrototype({
 function AuthForm({
   initialRole,
   initialMode,
+  previewActive,
+  signupEnabled,
   returnTo,
 }: {
   initialRole: string;
   initialMode: string;
+  previewActive: boolean;
+  signupEnabled: boolean;
   returnTo?: string;
 }) {
   const router = useRouter();
@@ -72,79 +94,146 @@ function AuthForm({
   const [requiredConsent, setRequiredConsent] = useState(false);
   const [updatesConsent, setUpdatesConsent] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [unverified, setUnverified] = useState(initialMode === "unverified");
-  const [resend, setResend] = useState(false);
+  const [verification, setVerification] = useState<VerificationReason | null>(
+    null,
+  );
   const [attempted, setAttempted] = useState(false);
   const [notice, setNotice] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const [errors, setErrors] = useState<readonly FieldError[]>([]);
   const returnQuery = returnTo
     ? "&returnTo=" + encodeURIComponent(returnTo)
     : "";
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const emailInvalid = attempted && !emailValid;
-  const passwordValid =
-    mode === "signup" ? password.length >= 8 : password.length > 0;
-  const passwordInvalid = attempted && !passwordValid;
-  const consentInvalid = attempted && mode === "signup" && !requiredConsent;
-  const isValid =
-    emailValid && passwordValid && (mode === "login" || requiredConsent);
+  const emailError = errors.find((error) => error.field === "email");
+  const passwordError = errors.find((error) => error.field === "password");
+  const emailInvalid = (attempted && !emailValid) || Boolean(emailError);
+  const passwordMessage =
+    mode === "signup"
+      ? passwordHint(password)
+      : password
+        ? undefined
+        : "비밀번호를 입력해 주세요.";
+  const passwordInvalid =
+    (attempted && !!passwordMessage) || Boolean(passwordError);
+  const roleError = errors.find(({ field }) => field === "role");
+  const termsError = errors.find(({ field }) =>
+    field.startsWith("agreedTerms"),
+  );
+  const consentInvalid =
+    mode === "signup" &&
+    ((attempted && !requiredConsent) || Boolean(termsError));
+  const signupClosed = mode === "signup" && !signupEnabled;
 
-  /** 예시 계정의 권한은 서버에서 확인하고, 일반 미리보기에는 실제 자격 증명을 보내지 않는다. */
+  /** 다른 입력란에 남은 서버 오류는 수정할 때까지 유지한다. */
+  function clearField(field: "email" | "password" | "role" | "agreedTerms") {
+    setErrors((current) =>
+      current.filter((item) =>
+        field === "agreedTerms"
+          ? !item.field.startsWith(field)
+          : item.field !== field,
+      ),
+    );
+    setNotice("");
+  }
+
+  /** 가입한 뒤에는 인증 메일을 안내하고 로그인은 별도로 요청받는다. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signingIn) return;
+    if (submitting.current || signupClosed) return;
     setAttempted(true);
     setNotice("");
-    if (!isValid) return;
-    if (mode === "signup") {
-      storePreviewRole(role);
-      setPassword("");
-      router.push("/auth?mode=verify&role=" + role + returnQuery);
+    setErrors([]);
+    if (
+      !emailValid ||
+      passwordMessage ||
+      (mode === "signup" && !requiredConsent)
+    )
       return;
-    }
-    if (unverified) {
-      setPassword("");
-      setResend(true);
-      setNotice("이메일 인증을 완료해 주세요.");
-      return;
-    }
-    setSigningIn(true);
+    // 화면 전환 또는 서버 응답까지 Enter와 버튼 클릭이 겹쳐도 한 번만 전송한다.
+    submitting.current = true;
+    setPending(true);
     try {
-      const demoRole = demoAccountRole(email);
-      if (demoRole) {
-        const verified = await signInBoardExample(email, password, remember);
-        if (!verified) {
-          setNotice("예시 계정의 비밀번호를 확인해 주세요.");
-          return;
-        }
-        storePreviewRole(verified);
-        announceBoardSessionChange();
-        window.location.replace(
-          returnTo ?? "/?state=logged-in&role=" + verified,
-        );
-      } else if (returnTo) {
-        setNotice("아래 예시 계정으로 로그인해 주세요.");
-      } else {
+      if (previewActive) {
         await signOutBoardExample();
-        storePreviewRole(role);
         announceBoardSessionChange();
-        router.push("/?state=logged-in&role=" + role);
       }
-    } catch {
-      setNotice("로그인하지 못했어요. 다시 시도해 주세요.");
-    } finally {
-      setSigningIn(false);
+      if (mode === "signup") {
+        await signUp({
+          role,
+          email,
+          password,
+          requiredConsent,
+          updatesConsent,
+        });
+        setPassword("");
+        setVerification("registered");
+        submitting.current = false;
+        setPending(false);
+        return;
+      }
+      const user = await login({ email, password, rememberMe: remember });
+      announceBoardSessionChange();
+      window.location.replace(
+        returnPath(returnTo, user.role) ?? roleHome[user.role],
+      );
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.code === "AUTH_EMAIL_UNVERIFIED" &&
+        mode === "login"
+      ) {
+        setPassword("");
+        setVerification("unverified");
+      } else if (
+        error instanceof ApiError &&
+        error.code === "ACCOUNT_EMAIL_ALREADY_REGISTERED"
+      ) {
+        setErrors([
+          {
+            field: "email",
+            code: error.code,
+            message: "이미 가입된 이메일입니다. 로그인해 주세요.",
+          },
+        ]);
+      } else {
+        const fields = error instanceof ApiError ? error.errors : [];
+        setErrors(fields);
+        if (
+          !fields.some(
+            ({ field }) =>
+              field === "email" ||
+              field === "password" ||
+              (mode === "signup" &&
+                (field === "role" || field.startsWith("agreedTerms"))),
+          )
+        )
+          setNotice(sessionMessage(error));
+      }
+      submitting.current = false;
+      setPending(false);
     }
   }
 
-  /** 테스트 전용 계정을 채우고 명시적인 로그인 버튼 입력을 기다린다. */
-  function fillExample(value: "owner" | "instructor") {
-    setUnverified(false);
-    setResend(false);
-    setEmail(boardDemoAccounts[value]);
-    setPassword(boardDemoPassword);
+  /** 실제 로그인 폼과 독립된 개발용 계정으로만 미리보기를 연다. */
+  async function openPreview(account: PreviewAccount) {
+    if (process.env.NODE_ENV !== "development" || submitting.current) return;
+    submitting.current = true;
+    setPending(true);
     setNotice("");
+    try {
+      const preview = await signInBoardExample(account);
+      if (!preview) throw new Error();
+      const role = previewRoles[preview];
+      announceBoardSessionChange();
+      window.location.replace(returnPath(returnTo, role) ?? roleHome[role]);
+    } catch {
+      submitting.current = false;
+      setPending(false);
+      setNotice("미리보기를 열지 못했어요. 로그인 상태를 확인해 주세요.");
+    }
   }
 
   return (
@@ -159,8 +248,19 @@ function AuthForm({
           도움이 필요하신가요?
         </a>
       </header>
-      {isMailStep(initialMode) ? (
-        <MailFlow step={initialMode} query={"&role=" + role + returnQuery} />
+      {verification ? (
+        <VerificationPending
+          email={email.trim()}
+          reason={verification}
+          onLogin={() => {
+            if (mode === "signup")
+              router.replace("/auth?mode=login&role=" + role + returnQuery);
+            else {
+              setAttempted(false);
+              setVerification(null);
+            }
+          }}
+        />
       ) : (
         <main className="auth-layout">
           <aside className="auth-aside">
@@ -214,20 +314,29 @@ function AuthForm({
                 회원가입
               </Link>
             </nav>
-            {mode === "login" && (
+            {mode === "login" && process.env.NODE_ENV === "development" && (
               <div
                 className="board-demo-logins"
                 role="group"
-                aria-label="공고 미리보기 계정"
+                aria-label="개발용 미리보기"
               >
-                <span>공고 미리보기</span>
-                <button type="button" onClick={() => fillExample("instructor")}>
-                  강사 예시 계정
-                </button>
-                <button type="button" onClick={() => fillExample("owner")}>
-                  원장 예시 계정
-                </button>
+                <span>개발용 미리보기</span>
+                {previewChoices.map(({ account, label }) => (
+                  <button
+                    key={account}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => openPreview(account)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+            )}
+            {signupClosed && (
+              <p className="auth-notice">
+                회원가입은 준비 중이에요. 기존 계정으로 로그인해 주세요.
+              </p>
             )}
             {mode === "signup" && (
               <div
@@ -239,7 +348,11 @@ function AuthForm({
                   type="button"
                   className={role === "owner" ? "selected" : ""}
                   aria-pressed={role === "owner"}
-                  onClick={() => setRole("owner")}
+                  disabled={pending}
+                  onClick={() => {
+                    setRole("owner");
+                    clearField("role");
+                  }}
                 >
                   <Building2 size={20} />
                   <span>
@@ -252,7 +365,11 @@ function AuthForm({
                   type="button"
                   className={role === "instructor" ? "selected" : ""}
                   aria-pressed={role === "instructor"}
-                  onClick={() => setRole("instructor")}
+                  disabled={pending}
+                  onClick={() => {
+                    setRole("instructor");
+                    clearField("role");
+                  }}
                 >
                   <BriefcaseBusiness size={20} />
                   <span>
@@ -262,6 +379,11 @@ function AuthForm({
                   {role === "instructor" && <Check size={17} />}
                 </button>
               </div>
+            )}
+            {roleError && (
+              <small className="auth-error" role="alert">
+                {roleError.message}
+              </small>
             )}
             <div className="auth-social-grid" aria-label="간편 로그인">
               <div className="auth-social-label">
@@ -290,7 +412,7 @@ function AuthForm({
                   : "또는 이메일로 가입하기"}
               </span>
             </div>
-            <form onSubmit={submit} noValidate>
+            <form onSubmit={submit} noValidate aria-busy={pending}>
               <label className="auth-field">
                 <span id="auth-email-label">이메일</span>
                 <input
@@ -298,9 +420,10 @@ function AuthForm({
                   autoComplete="email"
                   type="email"
                   value={email}
+                  readOnly={pending}
                   onChange={(event) => {
                     setEmail(event.target.value);
-                    setResend(false);
+                    clearField("email");
                   }}
                   placeholder="name@example.com"
                   aria-invalid={emailInvalid}
@@ -310,7 +433,7 @@ function AuthForm({
                 />
                 {emailInvalid && (
                   <small id="auth-email-error" className="auth-error">
-                    이메일 주소를 확인해 주세요.
+                    {emailError?.message ?? "이메일 주소를 확인해 주세요."}
                   </small>
                 )}
               </label>
@@ -323,7 +446,11 @@ function AuthForm({
                   }
                   type="password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  readOnly={pending}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearField("password");
+                  }}
                   placeholder={
                     mode === "signup"
                       ? "8자 이상 입력"
@@ -336,9 +463,7 @@ function AuthForm({
                 />
                 {passwordInvalid && (
                   <small id="auth-password-error" className="auth-error">
-                    {mode === "signup"
-                      ? "비밀번호는 8자 이상 입력해 주세요."
-                      : "비밀번호를 입력해 주세요."}
+                    {passwordError?.message ?? passwordMessage}
                   </small>
                 )}
               </label>
@@ -348,9 +473,11 @@ function AuthForm({
                     <input
                       type="checkbox"
                       checked={requiredConsent}
-                      onChange={(event) =>
-                        setRequiredConsent(event.target.checked)
-                      }
+                      disabled={pending}
+                      onChange={(event) => {
+                        setRequiredConsent(event.target.checked);
+                        clearField("agreedTerms");
+                      }}
                       aria-invalid={consentInvalid}
                       aria-describedby={
                         consentInvalid ? "auth-consent-error" : undefined
@@ -358,30 +485,44 @@ function AuthForm({
                     />
                     <span>
                       <b>필수</b> 서비스 이용약관 및 개인정보 처리방침에
-                      동의합니다.
+                      동의합니다. (v{termsVersion})
                     </span>
                   </label>
                   <div className="auth-consent-links">
-                    <Link href="/legal/privacy?tab=terms">이용약관 보기</Link>
-                    <Link href="/legal/privacy?tab=privacy">
+                    <Link
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href="/legal/privacy?tab=terms"
+                    >
+                      이용약관 보기
+                    </Link>
+                    <Link
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href="/legal/privacy?tab=privacy"
+                    >
                       개인정보 처리방침 보기
                     </Link>
                   </div>
                   {consentInvalid && (
                     <small id="auth-consent-error" className="auth-error">
-                      가입을 계속하려면 필수 약관에 동의해 주세요.
+                      {termsError?.message ??
+                        "가입을 계속하려면 필수 약관에 동의해 주세요."}
                     </small>
                   )}
                   <label>
                     <input
                       type="checkbox"
                       checked={updatesConsent}
-                      onChange={(event) =>
-                        setUpdatesConsent(event.target.checked)
-                      }
+                      disabled={pending}
+                      onChange={(event) => {
+                        setUpdatesConsent(event.target.checked);
+                        clearField("agreedTerms");
+                      }}
                     />
                     <span>
-                      선택 · 바톤 소식과 추천 알림을 이메일로 받습니다.
+                      선택 · 바톤 소식과 제안(마케팅)을 이메일로 받습니다. (v
+                      {termsVersion})
                     </span>
                   </label>
                   <p>
@@ -397,6 +538,7 @@ function AuthForm({
                     <input
                       type="checkbox"
                       checked={remember}
+                      disabled={pending}
                       onChange={(e) => setRemember(e.target.checked)}
                     />
                     로그인 상태 유지
@@ -409,14 +551,6 @@ function AuthForm({
                   </Link>
                 </div>
               )}
-              {resend && (
-                <Link
-                  className="auth-text-button"
-                  href={"/auth?mode=resent&role=" + role + returnQuery}
-                >
-                  인증 메일 다시 보내기
-                </Link>
-              )}
               {notice && (
                 <p className="auth-notice" role="status">
                   {notice}
@@ -425,11 +559,32 @@ function AuthForm({
               <button
                 className="auth-submit"
                 type="submit"
-                disabled={signingIn}
+                disabled={pending || signupClosed}
               >
-                {mode === "signup" ? "이메일로 가입하기" : "로그인"}{" "}
+                {mode === "signup"
+                  ? pending
+                    ? "가입 중…"
+                    : "이메일로 가입하기"
+                  : pending
+                    ? "로그인 중…"
+                    : "로그인"}{" "}
                 <ArrowRight size={17} />
               </button>
+              {mode === "login" && (
+                <button
+                  type="button"
+                  className="auth-text-button"
+                  disabled={pending}
+                  onClick={() => {
+                    setPassword("");
+                    setErrors([]);
+                    setNotice("");
+                    setVerification("resend");
+                  }}
+                >
+                  인증 메일을 받지 못하셨나요?
+                </button>
+              )}
             </form>
           </section>
         </main>

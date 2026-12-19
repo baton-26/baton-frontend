@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { currentPreview } from "@/app/jobs/_lib/preview-store";
+import { PreviewNotice } from "@/components/preview-notice";
 import type { Metadata, Viewport } from "next";
 import { brandIcon, siteOrigin } from "@/app/_lib/seo";
 import { SiteFooter } from "@/components/site-footer";
@@ -26,6 +29,12 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
+/** 개발 환경에서 서버가 확인한 예시 역할만 명시한다. */
+async function PreviewStatus() {
+  const { role } = await currentPreview();
+  return role === "guest" ? null : <PreviewNotice role={role} />;
+}
+
 /** 모든 화면에 한국어 문서 설정과 공통 사업자 정보 푸터를 적용한다. */
 export default function RootLayout({
   children,
@@ -34,6 +43,11 @@ export default function RootLayout({
     <html lang="ko">
       <body className="font-sans antialiased">
         <div className="baton-shell">
+          {process.env.NODE_ENV === "development" && (
+            <Suspense fallback={null}>
+              <PreviewStatus />
+            </Suspense>
+          )}
           <div className="baton-route-content">{children}</div>
           <SiteFooter />
         </div>

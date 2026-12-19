@@ -1,174 +1,322 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CheckCircle2, Mail, CircleAlert, KeyRound } from "lucide-react";
 
-const steps = {
-  verify: [
-    "회원가입 · 이메일 인증",
-    "인증 메일을 보냈어요.",
-    "메일의 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  resent: [
-    "회원가입 · 이메일 인증",
-    "인증 메일을 다시 보냈어요.",
-    "가장 최근에 받은 메일의 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  inbox: [
-    "받은 메일 예시",
-    "이메일을 인증해 주세요",
-    "아래 링크를 눌러 가입을 완료해 주세요.",
-  ],
-  verified: [
-    "이메일 인증",
-    "이메일 인증이 완료됐어요.",
-    "가입한 계정으로 로그인해 주세요.",
-  ],
-  expired: [
-    "이메일 인증",
-    "이메일을 인증할 수 없어요",
-    "링크가 만료됐거나 이미 사용한 링크예요. 새 인증 메일을 요청한 뒤 가장 최근에 받은 링크를 눌러 주세요.",
-  ],
-  reset: [
-    "비밀번호 재설정",
-    "비밀번호를 잊으셨나요?",
-    "가입할 때 사용한 이메일 주소를 입력해 주세요.",
-  ],
-  sent: [
-    "비밀번호 재설정",
-    "가입된 이메일이라면 재설정 메일을 보냈어요.",
-    "메일에 있는 링크에서 새 비밀번호를 입력해 주세요.",
-  ],
-  recovery: [
-    "받은 메일 예시",
-    "비밀번호를 다시 설정해 주세요",
-    "아래 링크를 눌러 새 비밀번호를 입력해 주세요.",
-  ],
-  password: [
-    "비밀번호 재설정",
-    "새 비밀번호를 입력해 주세요",
-    "실제 비밀번호 대신 예시 값을 입력해 주세요.",
-  ],
-  changed: [
-    "비밀번호 재설정",
-    "비밀번호를 변경했어요.",
-    "다른 기기에서는 모두 로그아웃돼요. 새 비밀번호로 로그인해 주세요.",
-  ],
-  invalid: [
-    "비밀번호 재설정",
-    "비밀번호를 재설정할 수 없어요",
-    "링크가 만료됐거나 이미 사용한 링크예요.",
-  ],
-};
-type Step = keyof typeof steps;
-/** 허용한 화면 이름만 URL로 연다. URL은 실제 인증에 쓰지 않는다. */
-export function isMailStep(value: string): value is Step {
-  return Object.hasOwn(steps, value);
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2, CircleAlert, KeyRound, Mail } from "lucide-react";
+import { passwordHint, type MailChallenge } from "@/app/_lib/api/auth-input";
+import { requestPasswordReset } from "@/app/_lib/api/password-reset";
+import { resendVerification } from "@/app/_lib/api/signup";
+import { ApiError } from "@/app/_lib/api/problem";
+import { sessionMessage } from "./session-message";
+import { BatonBrand } from "./site-footer";
+
+/** 이메일 형식 오류만 입력란에 연결하고 서버 장애는 다시 요청할 수 있게 안내한다. */
+type MailRequestStatus =
+  | { state: "idle" | "pending" | "accepted" }
+  | { state: "error"; message: string; emailInvalid: boolean };
+
+/** 가입 인증과 비밀번호 재설정에 같은 이메일 입력과 오류 처리를 사용한다. */
+export function EmailRequestForm({
+  initialEmail = "",
+  purpose,
+}: {
+  initialEmail?: string;
+  purpose: MailChallenge["action"];
+}) {
+  const reset = purpose === "reset-password";
+  const send = reset ? requestPasswordReset : resendVerification;
+  const [email, setEmail] = useState(initialEmail);
+  const [status, setStatus] = useState<MailRequestStatus>({ state: "idle" });
+  const pending = status.state === "pending";
+  const invalid = status.state === "error" && status.emailInvalid;
+  const submitting = useRef(false);
+
+  /** 요청 접수와 실제 메일 도착을 구분한다. 가입 여부와 발송 제한은 안내에 노출하지 않는다. */
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    if (!email.trim()) {
+      setStatus({
+        state: "error",
+        message: "이메일을 입력해 주세요.",
+        emailInvalid: true,
+      });
+      return;
+    }
+    submitting.current = true;
+    setStatus({ state: "pending" });
+    try {
+      await send(email);
+      setStatus({ state: "accepted" });
+    } catch (failure) {
+      const field =
+        failure instanceof ApiError
+          ? failure.errors.find((item) => item.field === "email")
+          : undefined;
+      setStatus({
+        state: "error",
+        message: field?.message ?? sessionMessage(failure),
+        emailInvalid: !!field,
+      });
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  if (reset && status.state === "accepted") {
+    return (
+      <>
+        <h1 id="reset-title">재설정 요청을 접수했어요.</h1>
+        <p role="status">
+          비밀번호를 재설정할 수 있는 계정이면 안내 메일을 받을 수 있어요.
+          메일이 보이지 않으면 스팸함도 확인해 주세요.
+        </p>
+        <p>일정 시간이 지나면 링크가 만료돼요.</p>
+        <button
+          type="button"
+          className="auth-submit"
+          onClick={() => setStatus({ state: "idle" })}
+        >
+          재설정 다시 요청하기
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {reset && (
+        <>
+          <h1 id="reset-title">비밀번호를 잊으셨나요?</h1>
+          <p>가입할 때 사용한 이메일 주소를 입력해 주세요.</p>
+        </>
+      )}
+      <form onSubmit={submit} aria-busy={pending} noValidate>
+        <label className="auth-field">
+          이메일
+          <input
+            value={email}
+            type="email"
+            autoComplete="email"
+            placeholder="name@example.com"
+            required
+            readOnly={pending}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? "request-email-error" : undefined}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setStatus({ state: "idle" });
+            }}
+          />
+        </label>
+        {status.state === "error" && (
+          <small id="request-email-error" className="auth-error" role="alert">
+            {status.message}
+          </small>
+        )}
+        {status.state === "accepted" && (
+          <p role="status">
+            요청을 접수했어요. 인증이 필요한 계정이면 메일을 받을 수 있어요.
+            스팸함도 확인해 주세요.
+          </p>
+        )}
+        <button type="submit" className="auth-submit" disabled={pending}>
+          {pending
+            ? "요청 중…"
+            : reset
+              ? "재설정 메일 보내기"
+              : "인증 메일 다시 보내기"}
+        </button>
+      </form>
+    </>
+  );
 }
 
-/** 메일 발송부터 만료·재요청까지 체험한다. 이메일과 비밀번호는 브라우저 밖으로 전송하지 않는다. */
-export function MailFlow({ step, query }: { step: Step; query: string }) {
-  const router = useRouter();
-  const [label, title, description] = steps[step];
-  const expired = step === "expired" || step === "invalid";
-  const complete = step === "verified" || step === "changed";
-  const verify = step === "verify" || step === "resent";
-  const inbox = step === "inbox" || step === "recovery";
-  const password = step === "password";
-  const Icon = expired
-    ? CircleAlert
-    : complete
-      ? CheckCircle2
-      : password
-        ? KeyRound
-        : Mail;
-  /** 실제 입력 정보 없이 역할과 허용된 복귀 주소만 유지한다. */
-  function to(target: Step | "login" | "unverified") {
-    return "/auth?mode=" + target + query;
-  }
+/** 링크를 받은 뒤 사용자가 실제로 진행한 단계만 표시한다. */
+export type ResetStep = "reset" | "reset-invalid" | "changed";
+
+/** 재설정 과정에서 공통으로 쓰는 안내 카드와 로그인 복귀 링크다. */
+function ResetCard({
+  step,
+  loginHref = "/auth?mode=login",
+  children,
+}: {
+  step: ResetStep | "request";
+  loginHref?: string;
+  children: ReactNode;
+}) {
+  const Icon = {
+    request: Mail,
+    reset: KeyRound,
+    "reset-invalid": CircleAlert,
+    changed: CheckCircle2,
+  }[step];
   return (
-    <main className="mail-stage">
-      <section aria-labelledby="mail-title" className="mail-card">
-        <div className="mail-label">
-          <Icon size={21} aria-hidden="true" />
-          {label}
-        </div>
-        <h1 id="mail-title">{title}</h1>
-        <p>{description}</p>
-        {(verify || step === "sent" || inbox) && (
-          <p>일정 시간이 지나면 링크가 만료돼요.</p>
-        )}
-        {(step === "reset" || password) && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              event.currentTarget.reset();
-              router.push(to(password ? "changed" : "sent"));
-            }}
+    <div className="auth-prototype">
+      <header className="auth-topbar">
+        <BatonBrand href="/" service />
+      </header>
+      <main className="mail-stage">
+        <section className="mail-card" aria-labelledby="reset-title">
+          <div className="mail-label">
+            <Icon size={21} aria-hidden="true" />
+            비밀번호 재설정
+          </div>
+          {children}
+          {/* 전체 문서를 다시 열어 메모리의 링크를 지우고 현재 세션을 확인한다. */}
+          <a
+            className={step === "changed" ? "auth-submit" : "auth-text-button"}
+            href={loginHref}
           >
-            <label className="auth-field">
-              {password ? "새 비밀번호" : "이메일"}
-              <input
-                type={password ? "password" : "email"}
-                required
-                minLength={password ? 8 : undefined}
-                autoComplete={password ? "new-password" : "email"}
-                placeholder={password ? "새 비밀번호 입력" : "name@example.com"}
-              />
-              {password && <small>8자 이상 입력해 주세요.</small>}
-            </label>
-            <button className="auth-submit" type="submit">
-              {password ? "완료" : "보내기"}
-            </button>
-          </form>
-        )}
-        {inbox && (
-          <>
-            <Link
-              className="auth-submit"
-              href={to(step === "inbox" ? "verified" : "password")}
-            >
-              {step === "inbox" ? "이메일 인증하기" : "새 비밀번호 입력"}
-            </Link>
-            <Link href={to(step === "inbox" ? "expired" : "invalid")}>
-              만료되거나 사용한 링크 예시 보기
-            </Link>
-          </>
-        )}
-        {(verify || step === "expired") && (
-          <Link
-            className="auth-submit"
-            href={to(step === "resent" ? "verify" : "resent")}
-          >
-            인증 메일 다시 보내기
-          </Link>
-        )}
-        {(step === "sent" || step === "invalid") && (
-          <Link className="auth-submit" href={to("reset")}>
+            {step === "changed" ? "로그인하러 가기" : "로그인으로 돌아가기"}
+          </a>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** 로그인 여부에 관계없이 사용자가 직접 입력한 주소로만 메일을 요청한다. */
+export function PasswordResetRequest({ loginHref }: { loginHref: string }) {
+  return (
+    <ResetCard step="request" loginHref={loginHref}>
+      <EmailRequestForm purpose="reset-password" />
+    </ResetCard>
+  );
+}
+
+/** 링크에 해당하는 새 비밀번호 입력 또는 요청 결과를 표시한다. */
+export function PasswordResetLink({
+  step,
+  onConfirm,
+}: {
+  step: ResetStep;
+  onConfirm: (password: string) => Promise<void>;
+}) {
+  return (
+    <ResetCard step={step}>
+      {step === "reset" && <NewPasswordForm onConfirm={onConfirm} />}
+      {step === "changed" && (
+        <>
+          <h1 id="reset-title">비밀번호를 변경했어요.</h1>
+          <p role="status">
+            다른 기기에서는 모두 로그아웃돼요. 새 비밀번호로 로그인해 주세요.
+          </p>
+        </>
+      )}
+      {step === "reset-invalid" && (
+        <>
+          <h1 id="reset-title">비밀번호를 재설정할 수 없어요</h1>
+          <p>
+            링크가 만료됐거나 이미 사용됐을 수 있어요. 새 링크를 요청해 주세요.
+          </p>
+          <a href="/auth?mode=reset" className="auth-submit">
             재설정 다시 요청하기
-          </Link>
-        )}
-        {(complete || verify || step === "sent" || step === "reset") && (
-          <Link
-            className={complete ? "auth-submit" : ""}
-            href={to(verify ? "unverified" : "login")}
+          </a>
+        </>
+      )}
+    </ResetCard>
+  );
+}
+
+/** 새 비밀번호는 폼 안에서만 보관한다. 제출이 실패한 경우에만 다시 시도할 수 있다. */
+function NewPasswordForm({
+  onConfirm,
+}: {
+  onConfirm: (password: string) => Promise<void>;
+}) {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [fieldError, setFieldError] = useState("");
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+  const hint = passwordHint(password);
+  const invalid = fieldError || (attempted && hint);
+  const mismatch = attempted && password !== confirmation;
+
+  /** 같은 링크를 연속으로 전송하지 않도록 요청 직전부터 응답까지 잠근다. */
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    setAttempted(true);
+    setError("");
+    if (hint || password !== confirmation) return;
+    submitting.current = true;
+    setPending(true);
+    setFieldError("");
+    try {
+      await onConfirm(password);
+    } catch (failure) {
+      const field =
+        failure instanceof ApiError
+          ? failure.errors.find((item) => item.field === "password")
+          : undefined;
+      if (field) setFieldError(field.message);
+      else setError(sessionMessage(failure));
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <h1 id="reset-title">새 비밀번호를 입력해 주세요</h1>
+      <form onSubmit={submit} aria-busy={pending} noValidate>
+        <label className="auth-field">
+          <span id="password-label">새 비밀번호</span>
+          <input
+            type="password"
+            aria-labelledby="password-label"
+            autoComplete="new-password"
+            value={password}
+            required
+            readOnly={pending}
+            placeholder="8자 이상 입력"
+            aria-invalid={!!invalid}
+            aria-describedby="password-info"
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setFieldError("");
+              setError("");
+            }}
+          />
+          <small
+            id="password-info"
+            className={invalid ? "auth-error" : undefined}
           >
-            {complete
-              ? "로그인하러 가기"
-              : step === "verify"
-                ? "로그인 화면으로"
-                : "로그인으로 돌아가기"}
-          </Link>
-        )}
-        <aside>
-          프로토타입 전용 · 실제 메일 발송과 계정 변경은 이루어지지 않아요.
-          {(verify || step === "sent") && (
-            <Link href={to(verify ? "inbox" : "recovery")}>
-              받은 메일 예시 보기
-            </Link>
+            {invalid || "8자 이상, 72바이트 이내로 입력해 주세요."}
+          </small>
+        </label>
+        <label className="auth-field">
+          <span id="confirmation-label">새 비밀번호 확인</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={confirmation}
+            aria-labelledby="confirmation-label"
+            required
+            readOnly={pending}
+            placeholder="한 번 더 입력"
+            aria-invalid={mismatch}
+            aria-describedby={mismatch ? "confirmation-error" : undefined}
+            onChange={(e) => {
+              setConfirmation(e.target.value);
+              setError("");
+            }}
+          />
+          {mismatch && (
+            <small id="confirmation-error" className="auth-error">
+              새 비밀번호가 일치하지 않아요.
+            </small>
           )}
-        </aside>
-      </section>
-    </main>
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="auth-submit" type="submit" disabled={pending}>
+          {pending ? "변경 중…" : "비밀번호 변경하기"}
+        </button>
+      </form>
+    </>
   );
 }

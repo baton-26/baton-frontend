@@ -1,7 +1,6 @@
+import { PrivatePage } from "@/app/_lib/private-page";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { recommendations } from "@/app/matches/_lib/match-store";
-import { Suspense } from "react";
-import Loading from "@/app/loading";
 import { homeSummary } from "@/components/instructor/profile";
 import { ProfileHome } from "@/components/member/instructor-home";
 import { InstructorFrame } from "@/components/member/ui";
@@ -11,13 +10,13 @@ import { instructorWorkspace } from "./_lib/profile-store";
 async function Screen() {
   const workspace = await instructorWorkspace();
   if (!workspace) return <p>강사 계정에서 프로필을 확인해 주세요.</p>;
-  const { profile, revision, context } = workspace;
+  const { profile } = workspace;
   return (
     <InstructorFrame current="홈" role="instructor">
       <ProfileHome
         summary={homeSummary(profile, profile.otherSubjectName)}
         recommendations={await recommendations(await currentBoardSession())}
-        readLegacy={context === "demo" && revision === 0}
+        readLegacy={false}
       />
     </InstructorFrame>
   );
@@ -26,8 +25,8 @@ async function Screen() {
 /** 현재 요청의 강사 홈 요약을 불러온다. */
 export default function Page() {
   return (
-    <Suspense fallback={<Loading />}>
+    <PrivatePage path="/instructor">
       <Screen />
-    </Suspense>
+    </PrivatePage>
   );
 }

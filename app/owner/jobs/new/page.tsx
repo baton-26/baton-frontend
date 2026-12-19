@@ -1,11 +1,10 @@
+import { PrivatePage } from "@/app/_lib/private-page";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { recruitmentAccess } from "@/app/owner/_lib/academy-store";
 import { ownerRecruitments } from "@/app/owner/_lib/owner-recruitments";
 import { previewRecruitmentChange } from "@/app/owner/_lib/recruitment-actions";
 import { jobFieldErrors } from "@/app/owner/_lib/job-validation";
 import { SAMPLE_DRAFT } from "@/components/job-conditions";
-import { Suspense } from "react";
-import Loading from "@/app/loading";
 import { OwnerPages } from "@/components/owner-pages";
 import { previewOptions } from "@/app/_preview";
 
@@ -51,8 +50,8 @@ async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
 export default function Page(props: PageProps<"/owner/jobs/new">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <PrivatePage path="/owner/jobs/new">
       <Screen {...props} />
-    </Suspense>
+    </PrivatePage>
   );
 }

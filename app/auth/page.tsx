@@ -1,25 +1,53 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { sessionCookie } from "@/app/jobs/_lib/preview-store";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
+import { PasswordResetRequest } from "@/components/mail-flow";
+import { VerificationEntry } from "@/components/email-verification";
+import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
 import { AuthPrototype } from "@/components/auth-prototype";
-import { boardReturnPath } from "@/app/jobs/_lib/board-types";
+import { returnPath } from "@/app/_lib/access";
 import { previewOptions } from "@/app/_preview";
 
 /** 로그인과 회원가입 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
   const requested = (await searchParams).returnTo;
-  const returnTo =
-    (typeof requested === "string" &&
-      (/^\/account(?:\?state=(?:alerts|security|safety))?$/.test(requested) ||
-        /^\/notifications(?:\?tab=(?:unread|recommendation|interview|account))?$/.test(
-          requested,
-        ))) ||
-    requested === "/proposals?role=owner" ||
-    requested === "/proposals?role=instructor"
-      ? requested
-      : boardReturnPath(requested);
+  const returnTo = returnPath(requested);
+  // 재설정 메일은 로그인 중인 사용자도 직접 요청할 수 있다.
+  if (mode === "reset") {
+    const loginHref =
+      "/auth?mode=login&role=" +
+      role +
+      (returnTo ? "&returnTo=" + encodeURIComponent(returnTo) : "");
+    return (
+      <VerificationEntry>
+        <PasswordResetRequest loginHref={loginHref} />
+      </VerificationEntry>
+    );
+  }
   return (
-    <AuthPrototype initialMode={mode} initialRole={role} returnTo={returnTo} />
+    <VerificationEntry>
+      <WebSession
+        restore={await hasWebSessionCookie()}
+        guest={
+          <AuthPrototype
+            initialMode={mode}
+            signupEnabled={
+              process.env.NODE_ENV === "development" ||
+              process.env.BATON_SIGNUP_ENABLED === "true"
+            }
+            initialRole={role}
+            previewActive={
+              process.env.NODE_ENV === "development" &&
+              (await cookies()).has(sessionCookie)
+            }
+            returnTo={returnTo}
+          />
+        }
+      />
+    </VerificationEntry>
   );
 }
 

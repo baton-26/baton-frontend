@@ -1,4 +1,5 @@
 import "server-only";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { createHash, randomBytes } from "node:crypto";
 import {
   link,
@@ -12,6 +13,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { cookies } from "next/headers";
+import { previewAccounts, type PreviewRole } from "./demo-accounts";
 import type { BoardRole } from "./board-types";
 
 const project = createHash("sha256")
@@ -38,10 +41,9 @@ function missing(error: unknown, code = "ENOENT") {
 }
 
 /** 확인된 예시 계정의 역할과 만료 시각을 서버에 보관하고 불투명한 키만 돌려준다. */
-export async function createSession(
-  role: Exclude<BoardRole, "guest">,
-  accountId: string,
-) {
+export async function createSession(role: PreviewRole, accountId: string) {
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    throw new Error("미리보기를 시작할 수 없습니다.");
   const key = randomBytes(32).toString("hex");
   const until = Date.now() + sessionLifetime * 1000;
   await writeFile(
@@ -53,28 +55,43 @@ export async function createSession(
 }
 
 /** 쿠키에 역할을 담지 않고 서버에 등록된 유효한 세션만 신뢰한다. */
-export async function readSession(
+async function readPreview(
   key?: string,
-): Promise<{ role: BoardRole; validUntil?: number; accountId?: string }> {
+): Promise<
+  | { role: "guest" }
+  | { role: PreviewRole; validUntil: number; accountId: string }
+> {
   if (!key || !/^[a-f0-9]{64}$/.test(key)) return { role: "guest" };
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return { role: "guest" };
   try {
     const record = JSON.parse(
       await readFile(join(boardPreviewRoot, "sessions", key), "utf8"),
     );
-    if (
-      record.until > Date.now() &&
-      (record.role === "instructor" || record.role === "owner")
-    )
-      // 기존 세션은 이 역할별로 하나씩 제공하던 검증된 기본 계정에서만 발급됐다.
-      return {
-        role: record.role,
-        validUntil: record.until,
-        accountId: record.accountId ?? record.role + "-main",
-      };
+    const account = Object.values(previewAccounts).find(
+      (a) => a.role === record.role && a.accountId === record.accountId,
+    );
+    if (account && Number.isFinite(record.until) && record.until > Date.now())
+      return { ...account, validUntil: record.until };
   } catch (error) {
     if (!missing(error)) throw error;
   }
   return { role: "guest" };
+}
+
+/** 현재 요청에서 유효한 개발용 역할을 확인한다. */
+export async function currentPreview() {
+  return readPreview((await cookies()).get(sessionCookie)?.value);
+}
+
+/** 운영자 미리보기에 원장·강사 전용 데이터나 매칭 권한을 주지 않는다. */
+export async function readSession(
+  key?: string,
+): Promise<{ role: BoardRole; validUntil?: number; accountId?: string }> {
+  const session = await readPreview(key);
+  if (session.role === "operator" || session.role === "guest")
+    return { role: "guest" };
+  return { ...session, role: session.role };
 }
 
 /** 로그아웃한 토큰으로 이전 강사 응답을 다시 읽지 못하도록 서버 기록도 삭제한다. */
@@ -85,6 +102,8 @@ export async function revokeSession(key?: string) {
 
 /** 서버에 중지로 기록된 예시 공고 번호를 읽는다. */
 export async function pausedNumbers() {
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return new Set<string>();
   try {
     return new Set(await readdir(join(boardPreviewRoot, "paused")));
   } catch (error) {

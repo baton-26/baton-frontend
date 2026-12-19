@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { latestRevision, updateRevision } from "./revision-store";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -26,20 +26,17 @@ export class AcademyValidation extends Error {
   }
 }
 
-/** 로그인된 원장과 독립 시연의 자료를 서로 분리한다. 조회는 새 쿠키나 파일을 만들지 않는다. */
+/** 학원과 구인 저장소는 서버에서 확인한 원장 미리보기에서만 연다. */
 async function scope(create: boolean) {
   const jar = await cookies();
   const sessionKey = jar.get(sessionCookie)?.value;
   const { role } = await readSession(sessionKey);
-  if (role === "instructor")
+  if (role !== "owner" || !sessionKey)
     throw new AcademyValidation({ form: "원장 계정에서 이용해 주세요." });
   let key = jar.get(browserCookie)?.value;
   if (!key || !/^[a-f0-9]{64}$/.test(key)) {
     if (!create) return undefined;
-    key =
-      role === "owner" && sessionKey
-        ? createHash("sha256").update(sessionKey).digest("hex")
-        : randomBytes(32).toString("hex");
+    key = createHash("sha256").update(sessionKey).digest("hex");
     jar.set(browserCookie, key, {
       httpOnly: true,
       sameSite: "lax",
@@ -68,9 +65,5 @@ export async function recruitmentAccess(create = false) {
   const directory = await scope(create);
   const workspace = await latestRevision(directory, initialWorkspace);
   const key = directory ? basename(directory) : undefined;
-  const signedOwner = key
-    ? key.startsWith("owner-")
-    : (await readSession((await cookies()).get(sessionCookie)?.value)).role ===
-      "owner";
-  return { key, signedOwner, workspace };
+  return { key, workspace };
 }

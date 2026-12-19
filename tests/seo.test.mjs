@@ -117,16 +117,76 @@ test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 
 
 test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원 요청에 남지 않는다", async () => {
   for (const { path, title, description } of pages) {
-    const member = await request(path, { Cookie: "baton-board-preview=local-test" });
-    assert.ok(member.head.includes('name="robots" content="noindex, nofollow"'), path);
-    assert.ok(member.head.includes(`<title>${defaultTitle}</title>`), path);
-    assert.ok(member.head.includes(`name="description" content="${defaultDescription}"`), path);
-    assert.ok(!member.head.includes("-site-verification"), path);
+    for (const cookie of ["baton-board-preview", "__Host-baton-access", "__Host-baton-refresh"]) {
+      const member = await request(path, { Cookie: cookie + "=local-test" });
+      assert.ok(member.head.includes('name="robots" content="noindex, nofollow"'), path);
+      assert.ok(member.head.includes(`<title>${defaultTitle}</title>`), path);
+      assert.ok(member.head.includes(`name="description" content="${defaultDescription}"`), path);
+      assert.ok(!member.head.includes("-site-verification"), path);
+    }
     const guest = await request(path);
     assert.ok(guest.head.includes(`<title>${title}</title>`), path);
     assert.ok(guest.head.includes(`name="description" content="${description}"`), path);
     assert.ok(guest.head.includes('rel="canonical"'), path);
   }
+});
+
+// 공용 푸터의 문의 주소는 허용하고, 회원용 예시 데이터만 검사한다.
+const privateFixtures = /한길학원|김하늘|익명 프로필 A|(?:owner|instructor|time|duties)@baton\.example|내 구인 현황|내 추천 현황|인증 검수 대기/;
+
+test("운영 빌드에서는 주소나 예시 쿠키만으로 회원 페이지와 가상 계정을 열 수 없다", async () => {
+  const headers = { Cookie: "baton-board-preview=" + "a".repeat(64) };
+  for (const path of [
+    "/owner?role=owner", "/owner/jobs/job-101", "/owner/jobs/new",
+    "/instructor/profile?role=instructor", "/account", "/proposals", "/notifications",
+    "/admin", "/admin/verifications/verification-101", "/admin/matches/match-101",
+  ]) {
+    const { body } = await request(path, headers);
+    assert.match(body, /\/auth\?returnTo=/, path);
+    assert.doesNotMatch(body, privateFixtures, path);
+  }
+  const login = await request("/auth?role=operator", headers);
+  assert.doesNotMatch(login.body, /개발용 미리보기|원장 예시 계정|강사 예시 계정/);
+  const mail = await request("/auth?mode=verified", headers);
+  assert.doesNotMatch(mail.body, /이메일 인증이 완료됐어요/);
+});
+
+test("비밀번호 재설정은 공개 입력 폼만 제공하고 주소만으로 발송이나 변경을 확정하지 않는다", async () => {
+  for (const headers of [{}, { Cookie: "__Host-baton-access=local-test" }]) {
+    const { body, head } = await request("/auth?mode=reset", headers);
+    assert.ok(head.includes('name="robots" content="noindex, nofollow"'));
+    assert.match(body, /재설정 메일 보내기/);
+    assert.doesNotMatch(body, /준비 중이에요|받은 메일 예시|비밀번호를 변경했어요/);
+  }
+  for (const mode of ["sent", "password", "recovery", "changed", "invalid"]) {
+    const { body } = await request("/auth?mode=" + mode);
+    assert.doesNotMatch(body, /재설정 요청을 접수했어요|비밀번호를 변경했어요|새 비밀번호를 입력해 주세요|받은 메일 예시/);
+  }
+});
+
+test("운영 가입 화면은 서버에서 허용할 때만 제출할 수 있고 미리보기 옵션으로 열 수 없다", async () => {
+  const { body } = await request("/auth?mode=signup&role=operator&signupEnabled=true");
+  const submit = body.match(/<button[^>]*type="submit"[^>]*>이메일로 가입하기/);
+  assert.ok(submit);
+  const enabled = process.env.BATON_SIGNUP_ENABLED === "true";
+  assert.equal(submit[0].includes("disabled"), !enabled);
+  assert.equal(body.includes("회원가입은 준비 중이에요"), !enabled);
+  assert.doesNotMatch(body, /개발용 미리보기|인증 메일을 보냈어요|이메일 인증이 완료됐어요/);
+});
+
+test("실제 쿠키의 존재만으로 개인 데이터가 HTML이나 서버 컴포넌트 응답에 포함되지 않는다", async () => {
+  const Cookie = "__Host-baton-access=invalid; baton-board-preview=" + "b".repeat(64);
+  for (const path of ["/owner", "/instructor/profile", "/admin/verifications/verification-101", "/admin/matches/match-101"]) {
+    for (const headers of [{ Cookie }, { Cookie, RSC: "1" }]) {
+      // Next.js가 RSC 요청에 붙이는 캐시 구분자를 명시해 외부 리다이렉트를 따라가지 않는다.
+      const response = await request(headers.RSC ? path + "?_rsc" : path, headers);
+      if (headers.RSC) assert.match(response.headers.get("content-type"), /text\/x-component/, path);
+      assert.match(response.headers.get("cache-control"), /no-store/, path);
+      assert.doesNotMatch(response.body, privateFixtures, path);
+    }
+  }
+  for (const path of ["/matches/482131", "/matches/999999", "/owner/jobs/job-101/candidates/teacher-482131"])
+    await request(path, { Cookie }, 404);
 });
 
 test("회원용 응답은 검색에서 제외하고 비회원의 매칭 조회는 계속 404를 반환한다", async () => {
