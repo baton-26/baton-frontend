@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import { BatonHome } from "@/components/baton-home";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
+import { WebSession } from "@/components/web-session";
 import { previewOptions } from "@/app/_preview";
 import { currentMember } from "@/app/notifications/_lib/member-state";
 import { isPrivateView, publicMetadata, publicPages } from "@/app/_lib/seo";
@@ -34,13 +36,24 @@ const website = {
   url: publicPages.home.url,
 };
 
-/** 로그인 전과 두 회원 역할의 홈 화면을 표시한다. */
+/** 실제 회원은 브라우저에서 세션을 확인하고, 개발 전용 홈에서만 예시 활동 정보를 읽는다. */
 async function Screen({ searchParams }: PageProps<"/">) {
+  if (await hasWebSessionCookie()) {
+    return (
+      <WebSession guest={<BatonHome />}>
+        <BatonHome webMember />
+      </WebSession>
+    );
+  }
   const [{ role, state }, member] = await Promise.all([
     previewOptions(searchParams, "owner"),
     currentMember(),
   ]);
-  const memberRole = member?.role ?? (state === "logged-in" ? role : undefined);
+  const memberRole =
+    member?.role ??
+    (process.env.NODE_ENV === "development" && state === "logged-in"
+      ? role
+      : undefined);
   return (
     <div className="rec-private">
       <BoardSessionRefresh area="matches" validUntil={member?.validUntil} />

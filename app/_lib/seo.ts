@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { hasWebSessionCookie } from "./session-cookie";
 import { sessionCookie } from "@/app/jobs/_lib/preview-store";
 
 export const siteOrigin = "https://www.baton26.kr";
@@ -34,7 +35,8 @@ export async function isPrivateView(query: Awaited<PageProps<"/">["searchParams"
     "state" in query ||
     "mode" in query ||
     "tab" in query ||
-    (await cookies()).has(sessionCookie)
+    (await cookies()).has(sessionCookie) ||
+    (await hasWebSessionCookie())
   );
 }
 

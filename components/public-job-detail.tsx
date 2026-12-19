@@ -7,6 +7,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { BatonBrand } from "./site-footer";
+import { SessionView } from "./web-session";
 import {
   positionName,
   remainingLabel,
@@ -31,17 +32,25 @@ export function BoardHeader({ role, path }: { role: BoardRole; path: string }) {
             이용 안내
           </Link>
         </nav>
-        <Link
-          className="jb-account"
-          prefetch={false}
-          href={
-            guest
-              ? "/auth?role=instructor&returnTo=" + encodeURIComponent(path)
-              : "/" + role
+        <SessionView
+          guest={
+            <Link
+              className="jb-account"
+              prefetch={false}
+              href={
+                guest
+                  ? "/auth?role=instructor&returnTo=" + encodeURIComponent(path)
+                  : "/" + role
+              }
+            >
+              {guest ? "로그인" : "내 홈"} <ArrowRight size={15} />
+            </Link>
           }
         >
-          {guest ? "로그인" : "내 홈"} <ArrowRight size={15} />
-        </Link>
+          <Link className="jb-account" href="/account" prefetch={false}>
+            내 계정 <ArrowRight size={15} />
+          </Link>
+        </SessionView>
       </div>
     </header>
   );
@@ -124,33 +133,43 @@ export function PublicJobDetail({
         ) : (
           <section className="jb-panel jb-locked">
             <LockKeyhole size={25} aria-hidden="true" />
-            <h2>
-              {role === "owner"
-                ? "강사 회원에게 공개되는 조건이에요"
-                : "로그인하면 자세한 조건을 볼 수 있어요"}
-            </h2>
-            <p>
-              동네, 수강 대상, 요일별 시간, 경력과 근무 시작 예정일을 확인할 수
-              있어요.
-            </p>
-            {role === "guest" && (
-              <div className="jb-auth-actions">
-                <Link
-                  className="svc-btn primary"
-                  href={"/auth?role=instructor&returnTo=" + returnPath}
-                >
-                  로그인
-                </Link>
-                <Link
-                  className="svc-btn outline"
-                  href={
-                    "/auth?mode=signup&role=instructor&returnTo=" + returnPath
-                  }
-                >
-                  회원가입
-                </Link>
-              </div>
-            )}
+            <SessionView
+              guest={
+                <>
+                  <h2>
+                    {role === "owner"
+                      ? "강사 회원에게 공개되는 조건이에요"
+                      : "로그인하면 자세한 조건을 볼 수 있어요"}
+                  </h2>
+                  <p>
+                    동네, 수강 대상, 요일별 시간, 경력과 근무 시작 예정일을
+                    확인할 수 있어요.
+                  </p>
+                  {role === "guest" && (
+                    <div className="jb-auth-actions">
+                      <Link
+                        className="svc-btn primary"
+                        href={"/auth?role=instructor&returnTo=" + returnPath}
+                      >
+                        로그인
+                      </Link>
+                      <Link
+                        className="svc-btn outline"
+                        href={
+                          "/auth?mode=signup&role=instructor&returnTo=" +
+                          returnPath
+                        }
+                      >
+                        회원가입
+                      </Link>
+                    </div>
+                  )}
+                </>
+              }
+            >
+              <h2>공개 모집 조건을 보고 있어요</h2>
+              <p>이 예시 공고에서는 공개된 조건만 확인할 수 있어요.</p>
+            </SessionView>
           </section>
         )}
       </div>

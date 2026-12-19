@@ -117,11 +117,13 @@ test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 
 
 test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원 요청에 남지 않는다", async () => {
   for (const { path, title, description } of pages) {
-    const member = await request(path, { Cookie: "baton-board-preview=local-test" });
-    assert.ok(member.head.includes('name="robots" content="noindex, nofollow"'), path);
-    assert.ok(member.head.includes(`<title>${defaultTitle}</title>`), path);
-    assert.ok(member.head.includes(`name="description" content="${defaultDescription}"`), path);
-    assert.ok(!member.head.includes("-site-verification"), path);
+    for (const cookie of ["baton-board-preview", "__Host-baton-access", "__Host-baton-refresh"]) {
+      const member = await request(path, { Cookie: cookie + "=local-test" });
+      assert.ok(member.head.includes('name="robots" content="noindex, nofollow"'), path);
+      assert.ok(member.head.includes(`<title>${defaultTitle}</title>`), path);
+      assert.ok(member.head.includes(`name="description" content="${defaultDescription}"`), path);
+      assert.ok(!member.head.includes("-site-verification"), path);
+    }
     const guest = await request(path);
     assert.ok(guest.head.includes(`<title>${title}</title>`), path);
     assert.ok(guest.head.includes(`name="description" content="${description}"`), path);

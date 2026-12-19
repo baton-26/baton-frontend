@@ -2,7 +2,7 @@ import { csrfHeader } from "./csrf";
 import { ApiError, invalidResponse, readProblem } from "./problem";
 
 /** 조회에는 본문을 허용하지 않고, 초안 삭제 등에는 버전을 JSON으로 보낼 수 있다. */
-type ApiRequest = { signal?: AbortSignal } & (
+export type ApiRequest = { signal?: AbortSignal } & (
   | { method?: "GET"; body?: never }
   | { method: "POST" | "PUT" | "DELETE"; body?: unknown }
 );

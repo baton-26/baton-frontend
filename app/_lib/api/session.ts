@@ -1,0 +1,131 @@
+import { apiRequest, type ApiRequest } from "./client";
+import { ApiError, invalidResponse } from "./problem";
+
+/** 로그인, 재발급, 현재 회원 조회에서 공통으로 받는 공개 필드다. */
+export type WebMember = {
+  id: string;
+  role: "OWNER" | "INSTRUCTOR" | "OPERATOR";
+};
+
+/** 웹 로그인에는 가입 역할이나 앱용 토큰을 보내지 않는다. */
+export type LoginInput = {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+};
+
+/** 서버에서 확인한 회원 번호와 역할만 화면으로 전달한다. */
+function member(value: unknown): WebMember {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("id" in value) ||
+    typeof value.id !== "string" ||
+    !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value.id) ||
+    !("role" in value) ||
+    (value.role !== "OWNER" &&
+      value.role !== "INSTRUCTOR" &&
+      value.role !== "OPERATOR")
+  )
+    throw invalidResponse(200);
+  return { id: value.id, role: value.role };
+}
+
+/** 쿠키를 교체하는 요청은 같은 출처의 다른 탭과도 순서를 맞춘다. */
+async function changeSession<T>(action: () => Promise<T>): Promise<T> {
+  if (typeof window === "undefined")
+    throw new Error("브라우저에서만 로그인할 수 있습니다.");
+  return navigator.locks
+    ? navigator.locks.request("baton:web-session", action)
+    : action();
+}
+
+/** 발급 후에도 브라우저가 실제로 쿠키를 전송할 수 있는지 확인한다. */
+export function login({ email, password, rememberMe }: LoginInput) {
+  return changeSession(async () => {
+    const user = member(
+      await apiRequest("/auth/login", {
+        method: "POST",
+        body: { email: email.trim(), password, rememberMe },
+      }),
+    );
+    const current = await readMember();
+    checkMember(user, current);
+    return current;
+  });
+}
+
+/** 만료된 접근 쿠키로도 로그아웃할 수 있다. 실패한 요청은 재발급하거나 반복하지 않는다. */
+export function logout() {
+  return changeSession(async () => {
+    const result = await apiRequest("/auth/logout", { method: "POST" });
+    if (result !== undefined) throw invalidResponse(200);
+  });
+}
+
+/** 쿠키의 유효성만 확인한다. 재발급 중 이 함수가 다시 재발급을 시작하지 않게 한다. */
+async function readMember() {
+  return member(await apiRequest("/auth/me"));
+}
+
+/** 401 중 백엔드가 서명과 세션을 검증하고 만료를 알린 경우만 갱신한다. */
+function expired(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    error.code === "AUTH_ACCESS_EXPIRED"
+  );
+}
+
+/** 다른 계정으로 바뀌었다면 이전 화면의 입력을 새 계정으로 제출하지 않는다. */
+function checkMember(expected: WebMember, actual: WebMember) {
+  if (expected.id !== actual.id || expected.role !== actual.role) {
+    throw new ApiError(
+      401,
+      "AUTH_LOGIN_REQUIRED",
+      "계정이 변경됐어요. 다시 로그인해 주세요.",
+    );
+  }
+}
+
+let checking: Promise<WebMember> | undefined;
+
+/** 탭 안에서 조회를 공유한다. 다른 탭이 갱신했을 수 있어 잠금을 받은 뒤 현재 쿠키로 만료를 확인한다. */
+export function currentSession() {
+  checking ??= changeSession(async () => {
+    try {
+      return await readMember();
+    } catch (error) {
+      if (!expired(error)) throw error;
+    }
+    const renewed = member(
+      await apiRequest("/auth/refresh", { method: "POST" }),
+    );
+    // 재시도는 이 catch 밖에서 한 번만 한다. 갱신 실패나 다시 만료된 경우에는 반복하지 않는다.
+    const current = await readMember();
+    checkMember(renewed, current);
+    return current;
+  }).finally(() => {
+    checking = undefined;
+  });
+  return checking;
+}
+
+/** 회원 전용 업무 API의 재시도에만 적용한다. 로그인, 로그아웃, 재발급은 이 경로를 거치지 않는다. */
+export async function memberRequest(
+  user: WebMember,
+  path: string,
+  options: ApiRequest = {},
+) {
+  if (/^\/auth(?:[/?]|$)/.test(path))
+    throw new TypeError("전용 인증 함수를 사용해 주세요.");
+  try {
+    return await apiRequest(path, options);
+  } catch (error) {
+    if (!expired(error)) throw error;
+    options.signal?.throwIfAborted();
+    // 다른 요청이 기다리는 재발급은 취소하지 않고 내 요청만 다시 보낼지 판단한다.
+    checkMember(user, await currentSession());
+    return apiRequest(path, options);
+  }
+}
