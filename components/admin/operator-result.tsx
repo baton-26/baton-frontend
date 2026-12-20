@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Heading } from "./ui";
+import { adminMatchPreview } from "./match-preview";
 import { useAdminPreview } from "./preview";
 import { InterviewResultForm } from "../member/interview-result-form";
 import {
@@ -13,10 +15,35 @@ import "../member/interview-result.css";
 /** 원장과 같은 문항을 사용하고 대리 기록은 운영 예시 이력에만 구분해 보관한다. */
 export function OperatorResult() {
   const { state, record, error } = useAdminPreview();
-  const result = state.operatorResult;
-  const undecided = result === hiringLabels.undecided;
+  const query = useSearchParams();
+  const match = adminMatchPreview(
+    query.get("match"),
+    query.get("state"),
+    state.operatorResult,
+  );
+  if (!match?.interview) {
+    return (
+      <section className="svc-panel">
+        <h1>면접 결과를 기록할 수 없어요</h1>
+        <p>면접 시간이 지난 매칭에서만 결과를 기록할 수 있어요.</p>
+        <Link className="svc-back" href="/admin">
+          업무 현황으로
+        </Link>
+      </section>
+    );
+  }
+  const {
+    number,
+    posting,
+    result,
+    undecided,
+    interview,
+    canRecord,
+    historySection,
+  } = match;
   /** 운영팀의 미진행 사유는 내부 이력으로만 남긴다. */
   function submit(value: ResultDecision) {
+    if (!canRecord) return false;
     const status = value.held
       ? hiringLabels[value.hiring]
       : value.next === "close"
@@ -25,19 +52,30 @@ export function OperatorResult() {
     const detail = value.held
       ? status
       : absenceLabels[value.reason] + " · " + status;
-    return record("match", "면접 결과 대리 기록 · 매칭 482131", detail, {
-      operatorResult: status,
-    });
+    return record(
+      historySection,
+      "면접 결과 대리 기록 · 매칭 " + number,
+      detail,
+      {
+        operatorResult: status,
+      },
+    );
   }
   return (
     <div className="rec-page ir-page">
-      <Link className="svc-back" href="/admin/matches/match-101">
+      <Link className="svc-back" href={interview.detailHref}>
         ← 매칭 관리로
       </Link>
       <Heading
-        eyebrow="매칭 482131 / BT-1048"
+        eyebrow={"매칭 " + number + " / " + posting}
         title="면접 결과 대리 기록"
-        description="면접 진행 여부를 선택해 주세요."
+        description={
+          undecided
+            ? "최종 채용 결과를 선택해 주세요."
+            : result
+              ? "저장한 면접 결과를 확인해 주세요."
+              : "면접 진행 여부를 선택해 주세요."
+        }
       />
       {result && (
         <section className="svc-panel" role="status">
@@ -45,17 +83,12 @@ export function OperatorResult() {
           <p>운영자 대리 기록을 저장했어요.</p>
         </section>
       )}
-      {(!result || undecided) && (
+      {canRecord && (
         <InterviewResultForm
           key={result ?? "empty"}
-          number="482131"
-          posting="BT-1048"
-          slot={{
-            id: "slot-1",
-            date: "2026-12-05",
-            time: "15:00",
-            enabled: true,
-          }}
+          number={number}
+          posting={posting}
+          slot={interview.slot}
           revision={0}
           undecided={undecided}
           requested={false}

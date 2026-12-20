@@ -5,6 +5,29 @@ import { support } from "@/app/_lib/business";
 import { PublicHeader } from "../public-header";
 import { Status, PageHeading } from "./layout";
 
+/** 넓은 화면의 열 제목과 좁은 화면의 항목 이름을 같은 순서로 사용한다. */
+const collectionFields = ["구분", "수집 항목 예시", "이용 목적", "보유 시점"];
+const collectionRows = [
+  [
+    "계정",
+    "이메일, 비밀번호 해시, 역할",
+    "가입·로그인·계정 관리",
+    "회원 탈퇴 시까지",
+  ],
+  [
+    "학원",
+    "학원명, 주소, 담당자 연락처, 사업자등록번호, 대표자 이름, 개업일자",
+    "학원 운영 권한 검수 및 구인 등록",
+    "인증 및 분쟁 처리 기간",
+  ],
+  [
+    "강사",
+    "경력, 과목, 희망 지역·일정·급여",
+    "익명 조건 매칭 및 제안 처리",
+    "회원 탈퇴 또는 삭제 요청까지",
+  ],
+];
+
 /** Open the specific policy requested by the visitor's footer link. */
 export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
   const initialTab =
@@ -65,37 +88,32 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
                 aria-labelledby="legal-0"
                 tabIndex={0}
               >
-                <table>
+                <table aria-labelledby="legal-0">
                   <thead>
                     <tr>
-                      <th>구분</th>
-                      <th>수집 항목 예시</th>
-                      <th>이용 목적</th>
-                      <th>보유 시점</th>
+                      {collectionFields.map((field) => (
+                        <th key={field} scope="col">
+                          {field}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>계정</td>
-                      <td>이메일, 비밀번호 해시, 역할</td>
-                      <td>가입·로그인·계정 관리</td>
-                      <td>회원 탈퇴 시까지</td>
-                    </tr>
-                    <tr>
-                      <td>학원</td>
-                      <td>
-                        학원명, 주소, 담당자 연락처, 사업자등록번호, 대표자
-                        이름, 개업일자
-                      </td>
-                      <td>학원 운영 권한 검수 및 구인 등록</td>
-                      <td>인증 및 분쟁 처리 기간</td>
-                    </tr>
-                    <tr>
-                      <td>강사</td>
-                      <td>경력, 과목, 희망 지역·일정·급여</td>
-                      <td>익명 조건 매칭 및 제안 처리</td>
-                      <td>회원 탈퇴 또는 삭제 요청까지</td>
-                    </tr>
+                    {collectionRows.map((row) => (
+                      <tr key={row[0]}>
+                        {row.map((value, index) => (
+                          <td key={collectionFields[index]}>
+                            <span
+                              className="svc-collection-label"
+                              aria-hidden="true"
+                            >
+                              {collectionFields[index]}
+                            </span>
+                            {value}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

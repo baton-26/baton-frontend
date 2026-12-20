@@ -6,7 +6,8 @@ import { usePreviewValue, writePreviewValue } from "../preview-storage";
 /** 화면에 표시하는 예시 업무 구분. */
 type CaseType =
   | "verification"
-  | "match"
+  | `match:${string}`
+  | `recommendation:${string}`
   | "report"
   | "delivery"
   | "profileReport";
@@ -41,8 +42,6 @@ type AdminState = {
   };
   sentPairs?: string[];
   operatorResult?: string;
-  matchAction?: string;
-  matchNote?: string;
   report?: ReportDecision;
   profileReport?: ReportDecision;
   retried?: boolean;
@@ -85,6 +84,15 @@ export function useAdminPreview() {
   ) {
     try {
       const current = parse(localStorage.getItem(key));
+      if (
+        patch.operatorResult &&
+        current.operatorResult !== state.operatorResult
+      ) {
+        setError(
+          "다른 화면에서 면접 결과가 변경됐어요. 최신 기록을 확인해 주세요.",
+        );
+        return false;
+      }
       // 다른 탭에서 이미 처리한 직접 추천 요청을 중복 기록하지 않는다.
       if (patch.sentPairs) {
         const incoming = patch.sentPairs.at(-1);
@@ -128,18 +136,22 @@ export function useAdminPreview() {
 export function HistoryEntries({
   state,
   section,
+  emptyMessage,
 }: {
   state: AdminState;
   section: CaseType;
+  emptyMessage?: string;
 }) {
-  return (state.entries ?? [])
-    .filter((entry) => entry.section === section)
-    .map((entry) => (
-      <div key={entry.id}>
-        <i />
-        <b>{entry.title}</b>
-        <small>{timeFormat.format(entry.at)} · 김수민</small>
-        {entry.detail && <p>{entry.detail}</p>}
-      </div>
-    ));
+  const entries = (state.entries ?? []).filter(
+    (entry) => entry.section === section,
+  );
+  if (!entries.length) return emptyMessage ? <p>{emptyMessage}</p> : null;
+  return entries.map((entry) => (
+    <div key={entry.id}>
+      <i />
+      <b>{entry.title}</b>
+      <small>{timeFormat.format(entry.at)} · 김수민</small>
+      {entry.detail && <p>{entry.detail}</p>}
+    </div>
+  ));
 }
