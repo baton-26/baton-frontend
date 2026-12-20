@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { support } from "@/app/_lib/business";
 import { passwordHint } from "@/app/_lib/api/auth-input";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -244,7 +245,7 @@ function AuthForm({
           <Link href={`/guide?role=${role}`}>이용 방법</Link>
           <Link href="/legal/privacy">개인정보 안내</Link>
         </nav>
-        <a className="auth-help-link" href="mailto:help@baton.example">
+        <a className="auth-help-link" href={support.emailHref}>
           도움이 필요하신가요?
         </a>
       </header>
