@@ -34,17 +34,25 @@ export function Schedule({
   const [error, setError] = useState("");
   const editableSlots = draftSlots ?? slots;
   const available = slots.filter((slot) => slot.enabled);
-  const selected =
-    choice ??
-    progress.selection ??
-    available[Math.min(1, available.length - 1)]?.id;
   const requested = progress.stage === "requested";
-  const selectionSent =
-    progress.stage === "selected" && selected === progress.selection;
+  const selectionSent = progress.stage === "selected";
+  const selected = selectionSent
+    ? progress.selection
+    : (choice ??
+      progress.selection ??
+      available[Math.min(1, available.length - 1)]?.id);
   const ownerSent = progress.stage === "offered" && draftSlots === null;
   const confirmed = progress.stage === "confirmed";
   const selectedSlot = slots.find((slot) => slot.id === progress.selection);
   const disclosureHref = roleUrl(match.path + "/disclosure", role);
+  /** 강사가 시간을 전달한 뒤에는 원장만 최종 확정할 수 있다. */
+  function stageLabel() {
+    if (confirmed) return "일정 확정";
+    if (selectionSent) return owner ? "일정 확정 필요" : "학원 확인 대기";
+    if (owner && !ownerSent) return "후보 시간 편집";
+    if (requested || progress.stage === "accepted") return "후보 시간 대기";
+    return owner ? "강사 선택 대기" : "시간 선택 필요";
+  }
   /** 새 후보를 추가하거나 편집한 날짜·시간을 현재 초안에 반영한다. */
   function saveSlot() {
     if (!editor?.date || !editor.time) return;
@@ -96,23 +104,13 @@ export function Schedule({
         eyebrow={interviewLabel(match, role)}
         title="면접 일정 조율"
         description={
-          rescheduling && !confirmed
-            ? "새로운 면접 시간을 골라 다시 일정을 조율해 주세요."
-            : "양측이 같은 시간을 확인하면 면접 일정이 확정돼요."
+          confirmed
+            ? "양쪽이 정보 공개에 동의하면 연락처와 면접 장소를 확인할 수 있어요."
+            : rescheduling
+              ? "새로운 면접 시간을 골라 다시 일정을 조율해 주세요."
+              : "강사가 시간을 선택하고 원장이 최종 확인하면 면접 일정이 확정돼요."
         }
-        action={
-          <Pill tone="amber">
-            {confirmed
-              ? "일정 확정"
-              : owner
-                ? ownerSent
-                  ? "강사 선택 대기"
-                  : "후보 시간 편집"
-                : selectionSent
-                  ? "학원 확인 대기"
-                  : "강사 선택 대기"}
-          </Pill>
-        }
+        action={<Pill tone="amber">{stageLabel()}</Pill>}
       />
       {change?.status === "notice" && <InterviewNotice change={change} />}
       {notice && <p role="alert">{notice}</p>}
@@ -120,12 +118,21 @@ export function Schedule({
         <section className="svc-panel svc2-schedule-main">
           <div className="svc-panel-head">
             <div>
-              <h2>{owner ? "면접 후보 시간" : "가능한 시간 선택"}</h2>
-              <p>
-                {owner
-                  ? "가능한 날짜와 시간을 골라 보내 주세요."
-                  : "정확한 위치는 양측이 공개에 동의한 후 알려드려요."}
-              </p>
+              <h2>
+                {confirmed
+                  ? "확정된 면접 시간"
+                  : selectionSent
+                    ? "선택한 면접 시간"
+                    : owner || requested || progress.stage === "accepted"
+                      ? "면접 후보 시간"
+                      : "가능한 시간 선택"}
+              </h2>
+              {owner && !ownerSent && !selectionSent && !confirmed && (
+                <p>강사에게 보낼 날짜와 시간을 골라 주세요.</p>
+              )}
+              {!owner && !confirmed && (
+                <p>정확한 위치는 양측이 공개에 동의한 후 알려드려요.</p>
+              )}
             </div>
             <CalendarDays size={20} />
           </div>
@@ -146,8 +153,8 @@ export function Schedule({
             <div className="rec-stack">
               <h2>면접 후보 시간을 보냈어요</h2>
               <p>
-                강사님이 시간을 선택하면 알림함에서 확정된 일정을 확인할 수
-                있어요.
+                강사가 시간을 선택하면 알림을 보내 드려요. 선택한 시간을
+                확인하고 일정을 확정해 주세요.
               </p>
               <dl className="iv-details">
                 <div>
@@ -166,8 +173,8 @@ export function Schedule({
               {progress.stage === "selected" && selectedSlot && (
                 <div className="member-schedule-reply">
                   <p>
-                    강사가 {slotLabels(selectedSlot).date}{" "}
-                    {slotLabels(selectedSlot).time}을 선택했어요.
+                    강사가 선택한 시간은 {slotLabels(selectedSlot).date}{" "}
+                    {slotLabels(selectedSlot).time}입니다.
                   </p>
                   <Action
                     disabled={pending}
@@ -276,6 +283,7 @@ export function Schedule({
                         <input
                           type="radio"
                           name="schedule"
+                          disabled={pending || selectionSent}
                           value={slot.id}
                           checked={selected === slot.id}
                           onChange={() => setChoice(slot.id)}

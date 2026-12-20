@@ -1386,6 +1386,7 @@
   overflow-wrap: anywhere;
 }
 .admin-content .admin-table-wrap {
+  container: admin-queue / inline-size;
   min-width: 0;
   position: relative;
 }
@@ -1404,6 +1405,9 @@
   .admin-content .admin-table-wrap {
     overflow: visible;
   }
+}
+/* 사이드 메뉴가 차지한 공간을 제외하고도 마지막 열까지 보일 때만 표를 쓴다. */
+@container admin-queue (width < 42rem) {
   .admin-table,
   .admin-table tbody {
     display: block;
@@ -1444,6 +1448,8 @@
     color: var(--baton-muted);
     margin-bottom: 2px;
   }
+}
+@media (max-width: 850px) {
   .admin-toolbar,
   .admin-queue-head,
   .admin-queue-foot,

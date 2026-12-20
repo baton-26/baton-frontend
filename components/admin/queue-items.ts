@@ -9,6 +9,9 @@ type QueueItem = {
   urgency: "urgent" | "normal";
   detail: string;
 };
+/** 운영 현황에서 추천을 기다리는 공고와 상세 화면의 선택 대상을 맞춘다. */
+export const pendingPosting = "BT-1048";
+
 export const queueItems: QueueItem[] = [
   {
     id: "v-101",
@@ -26,7 +29,7 @@ export const queueItems: QueueItem[] = [
     target: "중등 수학 정규 강사 · 구미 인동동",
     status: "조건 보완 필요",
     elapsed: "대기 2시간",
-    href: "/admin/matches/match-101",
+    href: "/admin/matches/match-101?posting=" + pendingPosting,
     urgency: "urgent",
     detail: "조건에 맞는 강사 탐색 중",
   },
@@ -36,7 +39,7 @@ export const queueItems: QueueItem[] = [
     target: "중등 수학 정규 강사 · 매칭 482131",
     status: "상대 일정 확인 지연",
     elapsed: "지연 48분",
-    href: "/admin/matches/match-101",
+    href: "/admin/matches/match-101?match=482131&state=scheduling",
     urgency: "urgent",
     detail: "양측 일정 조율 상태 확인",
   },
