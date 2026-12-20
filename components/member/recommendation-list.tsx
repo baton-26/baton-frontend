@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Building2, ChevronRight, LockKeyhole, Users } from "lucide-react";
+import { support } from "@/app/_lib/business";
 import {
   anonymousTitle,
   formatMatchDeadline,
@@ -149,7 +150,7 @@ export function EmptyRecommendations({
       </p>
       {!past &&
         (owner ? (
-          <a className="svc-btn outline" href="mailto:help@baton.example">
+          <a className="svc-btn outline" href={support.emailHref}>
             운영자 상담 요청
           </a>
         ) : (

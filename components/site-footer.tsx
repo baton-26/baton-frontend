@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { business, support } from "@/app/_lib/business";
 
 /** Link the approved Baton mark and name to the requested home destination. */
 export function BatonBrand({
@@ -20,7 +21,7 @@ export function BatonBrand({
             height={32}
           />
         </span>
-        <b>바톤</b>
+        <b>{business.name}</b>
       </Link>
     );
   }
@@ -34,26 +35,20 @@ export function BatonBrand({
           height={32}
         />
       </span>
-      <span>바톤</span>
+      <span>{business.name}</span>
     </Link>
   );
 }
 
-// The owner can replace these sample values together when the business information is ready.
-const FOOTER_DETAILS = {
-  note: "예시",
-  identity: {
-    상호: "바톤",
-    대표자: "홍길동",
-    "사업장 주소": "경북 구미시 예시로 00",
-  },
-  registrations: {
-    사업자등록번호: "000-00-00000",
-    "통신판매업 신고번호": "입력 예정",
-    "직업정보제공사업 신고번호": "입력 예정",
-  },
-  phone: "010-1234-5678",
-  email: "help@baton.example",
+const identity = {
+  상호명: business.name,
+  대표자: business.representative,
+  "사업장 주소": business.fullAddress,
+};
+
+const registrations = {
+  사업자등록번호: business.registrationNumber,
+  "유료직업소개사업 등록번호": business.agencyRegistrationNumber,
 };
 
 /** Present business details with their labels in a consistent reading order. */
@@ -72,8 +67,6 @@ function BusinessFields({ fields }: { fields: Record<string, string> }) {
 
 /** Keep navigation, business identification, and quiet contact links together in the footer. */
 export function SiteFooter() {
-  const { note, identity, registrations, phone, email } = FOOTER_DETAILS;
-
   return (
     <footer className="site-footer business-footer">
       <div className="bf-nav-band">
@@ -97,9 +90,7 @@ export function SiteFooter() {
             <p>학원과 강사를 잇는 비공개 매칭, 바톤</p>
           </div>
           <section className="bf-business" aria-labelledby="bf-company-title">
-            <h2 id="bf-company-title">
-              사업자 정보{note && <small>{note}</small>}
-            </h2>
+            <h2 id="bf-company-title">사업자 정보</h2>
             <div className="bf-columns">
               <BusinessFields fields={identity} />
               <BusinessFields fields={registrations} />
@@ -108,18 +99,19 @@ export function SiteFooter() {
         </div>
         <div className="bf-bottom">
           <span className="bf-copyright">
-            <span>© 2026 Baton.</span> <span>모두의 다음을 잇다.</span>
+            <span>© 2026 {business.alternateName}.</span>{" "}
+            <span>모두의 다음을 잇다.</span>
           </span>
-          <div className="bf-contact">
+          <div className="bf-contact" role="group" aria-label="고객센터">
             <a
               className="bf-phone"
-              href={`tel:${phone.replaceAll("-", "")}`}
-              aria-label={`바톤 전화 문의 ${phone}`}
+              href={support.phoneHref}
+              aria-label={`바톤 고객센터 전화 ${support.phone}`}
             >
-              {phone}
+              {support.phone}
             </a>
             <span aria-hidden="true">·</span>
-            <a href={`mailto:${email}`}>문의하기</a>
+            <a href={support.emailHref}>{support.email}</a>
           </div>
         </div>
       </div>
