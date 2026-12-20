@@ -59,7 +59,12 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
                 문서는 화면 디자인을 위한 예시이며 정식 정책이 아닙니다.
               </p>
               <h3 id="legal-0">수집 항목 및 목적</h3>
-              <div className="svc-table-wrap">
+              <div
+                className="svc-table-wrap"
+                role="region"
+                aria-labelledby="legal-0"
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>
