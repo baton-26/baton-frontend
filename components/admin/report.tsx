@@ -29,6 +29,7 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
   const [draft, setDraft] = useState<Partial<ReportDecision>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const saved = state[section];
+  const status = saved ? "처리 완료" : profile ? "검토 중" : "신규 접수";
   const form = {
     ...initialDecision,
     ...(profile
@@ -74,8 +75,8 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
         title="신고 내용을 검토해요"
         description="필요한 조치를 선택하고 근거를 남깁니다. 신고자와 상대방의 민감정보를 공유하지 마세요."
         action={
-          <Chip tone={saved ? "green" : "red"}>
-            {saved ? "처리 완료" : profile ? "검토 중" : "신규 접수"}
+          <Chip tone={saved ? "green" : profile ? "amber" : "red"}>
+            {status}
           </Chip>
         }
       />
@@ -87,9 +88,6 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
                 <h2>신고 접수 요약</h2>
                 <p>접수 번호 {reportId} · 2026년 12월 1일 10:17</p>
               </div>
-              <Chip tone={saved ? "green" : "amber"}>
-                {saved ? "검토 완료" : "검토 중"}
-              </Chip>
             </div>
             <div className="admin-info-grid">
               <div>
@@ -114,12 +112,10 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
                 <small>현재 상태</small>
                 <b>
                   {saved
-                    ? ["처리 완료", saved.action, saved.duration]
+                    ? [status, saved.action, saved.duration]
                         .filter(Boolean)
                         .join(" · ")
-                    : profile
-                      ? "검토 중 · 미조치"
-                      : "신규 접수 · 미조치"}
+                    : status + " · 미조치"}
                 </b>
               </div>
             </div>
@@ -158,13 +154,13 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
               </div>
               <div>
                 <i />
-                <b>추천 조건 확인</b>
-                <small>12월 1일 10:42 · 개인정보 비공개 유지</small>
+                <b>신고 접수</b>
+                <small>12월 1일 10:17 · 검토와 일정 조율 병행</small>
               </div>
               <div>
                 <i />
-                <b>신고 접수</b>
-                <small>12월 1일 10:17 · 검토와 일정 조율 병행</small>
+                <b>추천 조건 확인</b>
+                <small>12월 1일 10:42 · 개인정보 비공개 유지</small>
               </div>
               <HistoryEntries state={state} section={section} />
             </div>

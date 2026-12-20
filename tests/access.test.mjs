@@ -39,6 +39,38 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
+const { adminMatchPreview } =
+  await import("../components/admin/match-preview.ts");
+
+test("운영자 대리 기록은 지정된 지난 면접에만 열리고 다른 매칭의 결과를 표시하지 않는다", () => {
+  for (const [number, scenario] of [
+    [null, null],
+    ["482131", "scheduling"],
+    ["482167", "operator-past"],
+  ]) {
+    const match = adminMatchPreview(number, scenario, "채용");
+    assert.equal(match.canRecord, false);
+    assert.equal(match.interview, null);
+    assert.equal(match.result, undefined);
+  }
+  assert.equal(adminMatchPreview("000000", "operator-past"), null);
+  const histories = [
+    adminMatchPreview("482131", null),
+    adminMatchPreview("482167", null),
+    adminMatchPreview("482131", "operator-past"),
+  ].map((match) => match.historySection);
+  assert.equal(new Set(histories).size, histories.length);
+  assert.equal(adminMatchPreview("482131", "operator-past").canRecord, true);
+  assert.equal(
+    adminMatchPreview("482131", "operator-past", "아직 결정 전").canRecord,
+    true,
+  );
+  for (const result of ["채용", "미채용", "매칭 종료", "면접 일정 다시 잡기"]) {
+    const match = adminMatchPreview("482131", "operator-past", result);
+    assert.equal(match.result, result);
+    assert.equal(match.canRecord, false);
+  }
+});
 
 test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다", () => {
   for (const role of ["OWNER", "INSTRUCTOR", "OPERATOR"]) {

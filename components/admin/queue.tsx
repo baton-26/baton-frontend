@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Heading, Chip, PageTitleLink } from "./ui";
 import { useAdminPreview } from "./preview";
-import { queueItems } from "./queue-items";
+import { pendingPosting, queueItems } from "./queue-items";
 import { useSearchParams } from "next/navigation";
 
 const screenLinks = [
@@ -53,6 +53,9 @@ export function AdminHome() {
   const query = params.get("q") ?? "";
   const { state, record, error } = useAdminPreview();
   const retried = !!state.retried;
+  const recommendationSent = state.sentPairs?.some((pair) =>
+    pair.startsWith(pendingPosting + "-"),
+  );
   /** 입력한 검색 조건을 주소에 반영해 새로고침과 뒤로가기를 지원한다. */
   function changeFilter(key: string, value: string) {
     const url = new URL(window.location.href);
@@ -75,8 +78,8 @@ export function AdminHome() {
       return { ...item, status: "처리 완료", urgency: "normal" };
     if (item.type === "알림 발송 실패" && retried)
       return { ...item, status: "재시도 요청" };
-    if (item.id === "m-102" && state.matchAction)
-      return { ...item, status: state.matchAction, urgency: "normal" };
+    if (item.id === "m-102" && recommendationSent)
+      return { ...item, status: "추천 전달 완료", urgency: "normal" };
     return item;
   });
   const reports = rows.filter(
@@ -120,14 +123,15 @@ export function AdminHome() {
           <span>
             <BriefcaseBusiness size={16} /> 매칭 조율
           </span>
-          <b>{state.matchAction ? 1 : 2}</b>
+          <b>{recommendationSent ? 1 : 2}</b>
           <small>
-            {state.matchAction ? "추천 전달 완료" : "추천 대기 1"} · 일정 지연 1
+            {recommendationSent ? "추천 전달 완료" : "추천 대기 1"} · 일정 지연
+            1
           </small>
         </article>
         <article>
           <span>
-            <Flag size={16} /> 신규 신고
+            <Flag size={16} /> 미처리 신고
           </span>
           <b>{reports}</b>
           <small>

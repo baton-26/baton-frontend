@@ -21,6 +21,7 @@ import type { PreviewAccount } from "@/app/jobs/_lib/demo-accounts";
 import { previewRoles, roleHome, returnPath } from "@/app/_lib/access";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { BatonBrand } from "./site-footer";
+import { BulkActions } from "./condition-controls";
 import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -138,6 +139,13 @@ function AuthForm({
       ),
     );
     setNotice("");
+  }
+
+  /** 두 동의를 명시적으로 일괄 변경한 뒤 개별 항목도 다시 선택할 수 있다. */
+  function setAllConsents(checked: boolean) {
+    setRequiredConsent(checked);
+    setUpdatesConsent(checked);
+    clearField("agreedTerms");
   }
 
   /** 가입한 뒤에는 인증 메일을 안내하고 로그인은 별도로 요청받는다. */
@@ -469,12 +477,17 @@ function AuthForm({
                 )}
               </label>
               {mode === "signup" && (
-                <div className="auth-consents">
+                <fieldset className="auth-consents" disabled={pending}>
+                  <legend className="sr-only">약관 동의</legend>
+                  <BulkActions
+                    label="필수 약관과 선택 마케팅 수신"
+                    onSelect={() => setAllConsents(true)}
+                    onClear={() => setAllConsents(false)}
+                  />
                   <label>
                     <input
                       type="checkbox"
                       checked={requiredConsent}
-                      disabled={pending}
                       onChange={(event) => {
                         setRequiredConsent(event.target.checked);
                         clearField("agreedTerms");
@@ -515,7 +528,6 @@ function AuthForm({
                     <input
                       type="checkbox"
                       checked={updatesConsent}
-                      disabled={pending}
                       onChange={(event) => {
                         setUpdatesConsent(event.target.checked);
                         clearField("agreedTerms");
@@ -531,7 +543,7 @@ function AuthForm({
                     상대 정보는 일정 확정 후 양쪽이 각각 동의한 경우에만
                     공개됩니다.
                   </p>
-                </div>
+                </fieldset>
               )}
               {mode === "login" && (
                 <div className="auth-options">

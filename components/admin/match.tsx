@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Heading, Chip, AdminButton } from "./ui";
 import { useAdminPreview, HistoryEntries } from "./preview";
+import { adminMatchPreview } from "./match-preview";
 import { ConfirmationDialog } from "../member/confirmation-dialog";
 import { formatMatchDeadline } from "../member/recommendations";
 
@@ -31,49 +32,68 @@ export type DirectOpening = {
 /** 전달받은 순서·기한·급여 판정에 따라 운영자가 양쪽에 동시에 추천하는 시안이다. */
 export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
   const query = useSearchParams();
-  const related = query.get("match") === "482167" ? "482167" : "482131";
   const { state, record, error } = useAdminPreview();
-  const [posting, setPosting] = useState(openings[0].id);
+  const related = adminMatchPreview(
+    query.get("match"),
+    query.get("state"),
+    state.operatorResult,
+  );
+  const posting = query.get("posting");
   const [person, setPerson] = useState(
     query.get("state") === "both-required" ? "C" : "A",
   );
   const [message, setMessage] = useState("");
   const [memo, setMemo] = useState("");
   const [action, setAction] = useState<"send" | "notice" | null>(null);
-  const [feedback, setFeedback] = useState("");
+  const [matchFeedback, setMatchFeedback] = useState("");
   const job = openings.find((row) => row.id === posting) ?? openings[0];
   const teacher =
     job.teachers.find((row) => row.id === person) ?? job.teachers[0];
   const key = job.id + "-" + teacher.id;
+  const recommendationSection = `recommendation:${job.id}` as const;
   const sent = state.sentPairs?.includes(key);
   const blocked = sent || !teacher.eligible;
   /** 저장할 내용에 사용자 안내와 내부 메모가 섞이지 않도록 각각의 동작을 구분한다. */
   function confirm() {
     if (action === "send" && !blocked) {
       if (
-        !record("match", "양쪽에 추천 전달", job.id + " · " + teacher.label, {
-          sentPairs: [key],
-          matchAction: "추천 전달 완료",
-        })
+        !record(
+          recommendationSection,
+          "양쪽에 추천 전달",
+          job.id + " · " + teacher.label,
+          {
+            sentPairs: [key],
+          },
+        )
       )
         return;
-      setFeedback("원장과 강사에게 동시에 추천을 보냈어요.");
-    } else if (action === "notice" && message.trim()) {
-      if (!record("match", "운영 안내 전송 · 매칭 " + related, message.trim()))
+    } else if (action === "notice" && related && message.trim()) {
+      if (
+        !record(
+          related.historySection,
+          "운영 안내 전송 · 매칭 " + related.number,
+          message.trim(),
+        )
+      )
         return;
       setMessage("");
-      setFeedback("운영 안내를 기록했어요.");
+      setMatchFeedback("운영 안내를 기록했어요.");
     }
     setAction(null);
   }
   /** 내부 메모는 사용자 안내와 독립된 기록이다. */
   function saveMemo() {
     if (
+      related &&
       memo.trim() &&
-      record("match", "내부 메모 · 매칭 " + related, memo.trim())
+      record(
+        related.historySection,
+        "내부 메모 · 매칭 " + related.number,
+        memo.trim(),
+      )
     ) {
       setMemo("");
-      setFeedback("내부 메모를 저장했어요.");
+      setMatchFeedback("내부 메모를 저장했어요.");
     }
   }
   return (
@@ -90,15 +110,18 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
       <div className="admin-match-layout">
         <div className="admin-stack">
           <section className="svc-panel admin-direct">
-            <h2>직접 추천</h2>
+            <h2>새 매칭 직접 추천</h2>
+            <p>아래에서 선택한 공고와 강사에게 새 추천을 보냅니다.</p>
             <label className="admin-field">
               <span>공고 선택</span>
               <select
                 value={job.id}
                 onChange={(event) => {
-                  setPosting(event.target.value);
+                  // 목록에서 다시 열 때 이전 화면에 남은 공고가 선택되지 않게 한다.
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("posting", event.target.value);
+                  window.history.replaceState(null, "", url);
                   setPerson("A");
-                  setFeedback("");
                 }}
               >
                 {openings.map((row) => (
@@ -112,10 +135,7 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
               <span>강사 선택</span>
               <select
                 value={teacher.id}
-                onChange={(event) => {
-                  setPerson(event.target.value);
-                  setFeedback("");
-                }}
+                onChange={(event) => setPerson(event.target.value)}
               >
                 {job.teachers.map((row) => (
                   <option key={row.id} value={row.id}>
@@ -180,87 +200,109 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
                   ? "양쪽에 추천 보내기"
                   : "추천할 수 없음"}
             </AdminButton>
-            {feedback && <p role="status">{feedback}</p>}
+            {sent && (
+              <p role="status">원장과 강사에게 동시에 추천을 보냈어요.</p>
+            )}
           </section>
           <section className="svc-panel">
-            <h2>운영 처리 이력</h2>
+            <h2>{job.id} 추천 이력</h2>
             <div className="admin-history">
-              <HistoryEntries state={state} section="match" />
+              <HistoryEntries
+                state={state}
+                section={recommendationSection}
+                emptyMessage="아직 직접 보낸 추천이 없어요."
+              />
             </div>
-            {!state.entries?.some((e) => e.section === "match") && (
-              <p>기록된 조치가 없어요.</p>
-            )}
           </section>
         </div>
-        <aside className="admin-stack">
-          <section className="svc-panel admin-direct">
-            <h2>관련 매칭</h2>
-            <dl className="admin-facts">
-              <div>
-                <dt>운영 번호</dt>
-                <dd>매칭 {related}</dd>
-              </div>
-              <div>
-                <dt>공고</dt>
-                <dd>BT-1048</dd>
-              </div>
-              <div>
-                <dt>응답 상태</dt>
-                <dd>응답 필요</dd>
-              </div>
-              <div>
-                <dt>면접 결과</dt>
-                <dd>
-                  {(related === "482131" && state.operatorResult) || "미기록"}
-                </dd>
-              </div>
-            </dl>
-            {related === "482131" && (
-              <Link
-                className="svc-btn outline"
-                href="/admin/matches/482131/result?state=operator-past"
+        {related ? (
+          <aside className="admin-stack" aria-label="기존 매칭 관리">
+            <section className="svc-panel admin-direct">
+              <h2>기존 매칭 관리</h2>
+              <p>직접 추천에서 공고를 바꿔도 이 매칭은 유지됩니다.</p>
+              <dl className="admin-facts">
+                <div>
+                  <dt>운영 번호</dt>
+                  <dd>매칭 {related.number}</dd>
+                </div>
+                <div>
+                  <dt>공고</dt>
+                  <dd>{related.posting}</dd>
+                </div>
+                <div>
+                  <dt>진행 상태</dt>
+                  <dd>{related.status}</dd>
+                </div>
+                <div>
+                  <dt>면접 결과</dt>
+                  <dd>
+                    {related.interview
+                      ? (related.result ?? "기록 가능")
+                      : "기록 전 단계"}
+                  </dd>
+                </div>
+              </dl>
+              {related.canRecord && related.interview && (
+                <Link
+                  className="svc-btn outline"
+                  href={related.interview.resultHref}
+                >
+                  면접 결과 대리 기록
+                </Link>
+              )}
+            </section>
+            <section className="svc-panel admin-direct">
+              <h2>매칭 {related.number} 안내·메모</h2>
+              <label className="admin-field">
+                <span>사용자에게 전달할 안내</span>
+                <textarea
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="운영팀 이름으로 안내돼요."
+                />
+              </label>
+              <AdminButton
+                disabled={!message.trim()}
+                onClick={() => setAction("notice")}
               >
-                면접 결과 대리 기록
-              </Link>
-            )}
-          </section>
-          <section className="svc-panel admin-direct">
-            <label className="admin-field">
-              <span>사용자에게 전달할 안내</span>
-              <textarea
-                rows={3}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="운영팀 이름으로 안내돼요."
-              />
-            </label>
-            <AdminButton
-              disabled={!message.trim()}
-              onClick={() => setAction("notice")}
-            >
-              운영 안내 전송
-            </AdminButton>
-            <label className="admin-field">
-              <span>내부 메모</span>
-              <textarea
-                rows={3}
-                value={memo}
-                onChange={(e) => setMemo(e.target.value)}
-                placeholder="운영팀만 볼 수 있어요."
-              />
-            </label>
-            <AdminButton
-              variant="outline"
-              disabled={!memo.trim()}
-              onClick={saveMemo}
-            >
-              내부 메모 저장
-            </AdminButton>
-            <p className="admin-demo">
-              예시 화면입니다. 전송과 기록은 이 브라우저에만 반영돼요.
-            </p>
-          </section>
-        </aside>
+                운영 안내 전송
+              </AdminButton>
+              <label className="admin-field">
+                <span>내부 메모</span>
+                <textarea
+                  rows={3}
+                  value={memo}
+                  onChange={(e) => setMemo(e.target.value)}
+                  placeholder="운영팀만 볼 수 있어요."
+                />
+              </label>
+              <AdminButton
+                variant="outline"
+                disabled={!memo.trim()}
+                onClick={saveMemo}
+              >
+                내부 메모 저장
+              </AdminButton>
+              {matchFeedback && <p role="status">{matchFeedback}</p>}
+              <p className="admin-demo">
+                예시 화면입니다. 전송과 기록은 이 브라우저에만 반영돼요.
+              </p>
+            </section>
+            <section className="svc-panel">
+              <h2>매칭 {related.number} 처리 이력</h2>
+              <div className="admin-history">
+                <HistoryEntries
+                  state={state}
+                  section={related.historySection}
+                  emptyMessage="기록된 조치가 없어요."
+                />
+              </div>
+            </section>
+          </aside>
+        ) : (
+          <aside className="svc-panel">해당 매칭을 찾을 수 없어요.</aside>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
       {action && (
@@ -284,7 +326,12 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
               <p>양측 응답 기한 · {formatMatchDeadline(job.deadline)}</p>
             </>
           ) : (
-            <p>{message}</p>
+            <>
+              <b>
+                매칭 {related?.number} · {related?.posting}
+              </b>
+              <p>{message}</p>
+            </>
           )}
         </ConfirmationDialog>
       )}
