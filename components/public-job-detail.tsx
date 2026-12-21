@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  FileQuestionMark,
   LockKeyhole,
   MapPin,
 } from "lucide-react";
@@ -80,6 +81,22 @@ export function PreviewBoardHeader({
       )}
       <BoardHeader role={role} path={path} />
     </>
+  );
+}
+
+/** 공고의 존재 여부를 드러내지 않고 첫 HTML에서 바로 목록으로 연결한다. */
+export function JobNotFound() {
+  return (
+    <main className="jb-inner jb-missing">
+      <div className="jb-empty">
+        <FileQuestionMark size={32} aria-hidden="true" />
+        <h1 className="text-balance">공고를 찾을 수 없어요</h1>
+        <p>목록으로 돌아가 다른 공고를 확인해 주세요.</p>
+        <Link className="svc-btn primary mt-6" href="/jobs" prefetch={false}>
+          공고 목록으로
+        </Link>
+      </div>
+    </main>
   );
 }
 

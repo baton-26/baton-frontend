@@ -12,16 +12,24 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.split("/");
   const session = await readSession(request.cookies.get(sessionCookie)?.value);
   if (section === "jobs") {
+    const unavailablePath = "/jobs/unavailable";
+    const headers = { "Cache-Control": "private, no-store" };
+    // 안내 경로로 직접 들어오면 다시 같은 경로로 보내지 않는다.
+    if (request.nextUrl.pathname === unavailablePath)
+      return NextResponse.next({ status: 404, headers });
+
     const modes = request.nextUrl.searchParams.getAll("mode");
     const board = await publishedJobs(
       session.role,
       Date.now(),
       modes.length === 1 ? modes[0] : undefined,
     );
-    // 스트리밍이 시작되기 전에 상태를 정하고 상세 화면에서 동일한 기준으로 안내를 보낸다.
-    return NextResponse.next({
-      status: findPublishedJob(board, id) ? 200 : 404,
-      headers: { "Cache-Control": "private, no-store" },
+    if (findPublishedJob(board, id)) return NextResponse.next({ headers });
+
+    // Vercel에서 공통 404가 표시되지 않도록 상태와 함께 공고 전용 화면을 지정한다.
+    return NextResponse.rewrite(new URL(unavailablePath, request.url), {
+      status: 404,
+      headers,
     });
   }
 
