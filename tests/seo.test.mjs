@@ -223,6 +223,11 @@ test("운영 게시판은 미리보기 주소와 쿠키에도 목록 HTML과 RSC
 });
 
 test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 링크만 반환한다", async () => {
+  // 빈 _rsc는 경로를 다시 쓸 때 Next.js가 주소를 보정한다. 목록에서 이동할 때의 키로 첫 응답을 검사한다.
+  const navigation = { RSC: "1", "Next-Url": "/jobs" };
+  const initial = await request("/jobs", navigation, 307);
+  const key = new URL(initial.headers.get("location"), origin).searchParams.get("_rsc");
+  assert.ok(key);
   let first;
   for (const [id, headers] of [
     ["BT-1048", {}],
@@ -237,10 +242,15 @@ test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 �
     const html = await request(path, headers, 404);
     const main = html.body.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0] ?? "";
     assert.match(main, /공고를 찾을 수 없어요/);
-    assert.match(main, /href="\/jobs"/);
+    assert.match(main, /<a\b[^>]*href="\/jobs"[^>]*>공고 목록으로<\/a>/);
+    assert.match(html.head, /name="robots" content="noindex, nofollow"/);
     first ??= main;
     assert.equal(main, first, path);
-    const rsc = await request(path + "?mode=preview&_rsc", { ...headers, RSC: "1" }, 404);
+    const rsc = await request(
+      path + "?mode=preview&_rsc=" + encodeURIComponent(key),
+      { ...headers, ...navigation },
+      404,
+    );
     assert.match(rsc.headers.get("content-type"), /text\/x-component/);
     for (const response of [html, rsc]) {
       assert.match(response.headers.get("cache-control"), /no-store/);
@@ -249,6 +259,25 @@ test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 �
       assert.doesNotMatch(response.body, /익명 공고 ·|모집 조건|요일별 근무 시간|daysLeft/);
     }
   }
+});
+
+test("공고 상세의 404는 주소 이동 없이 전용 화면을 지정하고 일반 404는 홈으로 연결한다", async () => {
+  const detail = await request("/jobs/BT-1048?mode=preview", { "User-Agent": "Mozilla/5.0" }, 404);
+  // 상태만 404로 넘긴 이전 구현도 로컬에서는 같은 HTML이 나와서 실제 연결 대상까지 확인한다.
+  const rewrite = detail.headers.get("x-middleware-rewrite");
+  assert.ok(rewrite);
+  const destination = new URL(rewrite);
+  assert.equal(destination.pathname, "/jobs/unavailable");
+  assert.equal(destination.search, "");
+  assert.equal(detail.headers.has("location"), false);
+
+  const notice = await request(destination.pathname, {}, 404);
+  assert.equal(notice.headers.has("x-middleware-rewrite"), false);
+  assert.match(notice.body, /공고 목록으로/);
+
+  const other = await request("/missing-page", {}, 404);
+  assert.match(other.body, /바톤 홈으로 이동/);
+  assert.doesNotMatch(other.body, /공고 목록으로/);
 });
 
 // 공용 푸터의 문의 주소는 허용하고, 회원용 예시 데이터만 검사한다.
