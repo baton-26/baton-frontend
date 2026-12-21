@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
-import { saveInstructorProfile } from "@/app/instructor/_lib/profile-actions";
+import {
+  saveExcludedSchools,
+  saveInstructorProfile,
+} from "@/app/instructor/_lib/profile-actions";
 import { usePreviewValue } from "./preview-storage";
 import { ChangeDialog } from "./member/condition-change";
 import type { ChangeReview } from "./member/condition-revision";
@@ -36,6 +39,7 @@ import {
   type ProfileErrors,
 } from "./instructor/profile";
 import { TeachingFields, ExcludedSchools } from "./instructor/profile-rows";
+import { focusHeading, ProfileResult } from "./instructor/profile-result";
 import "./instructor/profile.css";
 
 /** 디자인 상태 링크를 열면 해당 입력만 예시로 채운다. 편집·저장은 일반 화면과 동일하다. */
@@ -50,7 +54,9 @@ function exampleState(
   if (state === "exclude" && !profile.excluded.length)
     return {
       ...profile,
-      excluded: [{ id: "school-example", name: "", phone: "" }],
+      excluded: [
+        { id: "school-example", name: "", municipality: "", phone: "" },
+      ],
     };
   return profile;
 }
@@ -87,7 +93,9 @@ export function InstructorConditionForm({
     (path) => resolveWorkRegion(path).full,
   );
   const [errors, setErrors] = useState<ProfileErrors>(initialErrors);
-  const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState<"profile" | "excluded" | null>(null);
+  const [failure, setFailure] = useState<"profile" | "excluded" | null>(null);
+  const [onlyExcluded, setOnlyExcluded] = useState(false);
   const [changeReview, setChangeReview] = useState<ChangeReview | null>(
     initialChange ?? null,
   );
@@ -117,7 +125,8 @@ export function InstructorConditionForm({
     clear = Object.keys(patch),
   ) {
     setProfile((current) => ({ ...(current ?? profile), ...patch }));
-    if (!conflict) setMessage("");
+    setFailure(null);
+    if (patch.excluded) setSaved(null);
     setErrors((current) => {
       const result = { ...current };
       delete result.form;
@@ -156,14 +165,22 @@ export function InstructorConditionForm({
   }
 
   /** 검증과 저장이 끝날 때까지 중복 제출을 막고 실패하면 같은 값으로 다시 시도할 수 있게 한다. */
-  function saveProfile(confirmation?: string) {
-    if (submitting.current) return;
+  function saveProfile(confirmation?: string, exclusionsOnly = false) {
+    if (submitting.current || conflict) return;
     submitting.current = true;
-    setMessage("");
+    setOnlyExcluded(exclusionsOnly);
+    setFailure(null);
+    setSaved(null);
     startTransition(async () => {
       try {
         /** 같은 브라우저의 첫 체험 저장도 한 번씩 처리해 다른 탭과 저장 공간을 공유한다. */
         function submit() {
+          if (exclusionsOnly)
+            return saveExcludedSchools(
+              profile.excluded,
+              savedRevision,
+              context,
+            );
           return saveInstructorProfile(
             profile,
             savedRevision,
@@ -184,9 +201,18 @@ export function InstructorConditionForm({
         }
         setChangeReview(null);
         if (result.kind === "invalid") {
-          setErrors(result.errors);
+          if (result.errors.form) {
+            setFailure("profile");
+            return;
+          }
+          setErrors((current) =>
+            exclusionsOnly ? { ...current, ...result.errors } : result.errors,
+          );
           requestAnimationFrame(() =>
-            form.current
+            (exclusionsOnly
+              ? form.current?.querySelector("#excluded-academies")
+              : form.current
+            )
               ?.querySelector<HTMLElement>(
                 ".cf-invalid input, .cf-invalid select, .cf-invalid textarea, .cf-invalid button, [data-invalid]",
               )
@@ -194,30 +220,42 @@ export function InstructorConditionForm({
           );
         } else if (result.kind === "conflict") {
           setConflict(true);
-          setMessage(
-            "다른 탭에서 희망 조건을 저장했어요. 최신 내용을 다시 불러와 주세요.",
-          );
         } else if (result.kind === "denied") {
           window.location.reload();
         } else {
-          setProfile(result.state.profile);
-          setApprovedOther(result.state.profile.otherSubjectName);
           setSavedRevision(result.state.revision);
-          setErrors({});
-          setMessage("희망 조건을 저장했어요.");
-          if (state) router.replace("/instructor/profile", { scroll: false });
+          if (exclusionsOnly) {
+            change({ excluded: result.state.profile.excluded }, ["excluded.*"]);
+            setSaved("excluded");
+          } else {
+            setProfile(result.state.profile);
+            setApprovedOther(result.state.profile.otherSubjectName);
+            setErrors({});
+            setSaved("profile");
+            if (state) router.replace("/instructor/profile", { scroll: false });
+          }
         }
       } catch {
         setChangeReview(null);
-        setMessage(
-          "저장하지 못했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.",
-        );
+        setFailure(exclusionsOnly ? "excluded" : "profile");
       } finally {
         submitting.current = false;
       }
     });
   }
 
+  if (saved === "profile")
+    return (
+      <ProfileResult
+        profile={profile}
+        onBack={() => {
+          setSaved(null);
+          requestAnimationFrame(() =>
+            focusHeading(form.current?.querySelector("h1") ?? null),
+          );
+        }}
+      />
+    );
   const timeSummary = weeklySummary(profile.days, profile.dayTimes);
   return (
     <form
@@ -232,7 +270,7 @@ export function InstructorConditionForm({
       <div className="svc-page-heading">
         <div>
           <div className="svc-label">내 프로필 / 희망 조건</div>
-          <h1>어떤 수업을 찾고 계신가요?</h1>
+          <h1 tabIndex={-1}>어떤 수업을 찾고 계신가요?</h1>
           <p>희망 조건을 선택하면 학원에 보이는 익명 프로필에 반영돼요.</p>
         </div>
         <span className="cf-draft-badge">
@@ -252,7 +290,8 @@ export function InstructorConditionForm({
           onClick={() => {
             setProfile(readLegacyProfile(legacy));
             setErrors({});
-            setMessage("");
+            setSaved(null);
+            setFailure(null);
           }}
         >
           이 브라우저의 이전 희망 조건 불러오기
@@ -528,6 +567,10 @@ export function InstructorConditionForm({
             </label>
           </ConditionSection>
           <ExcludedSchools
+            onSave={() => saveProfile(undefined, true)}
+            saved={saved === "excluded"}
+            locked={conflict || pending}
+            saving={pending && onlyExcluded}
             rows={profile.excluded}
             errors={errors}
             onChange={(excluded, clear) => change({ excluded }, clear)}
@@ -563,12 +606,46 @@ export function InstructorConditionForm({
           className="cf-button primary"
           disabled={pending || conflict}
         >
-          <Check size={16} /> {pending ? "저장 중…" : "희망 조건 저장"}
+          <Check size={16} />{" "}
+          {pending && !onlyExcluded ? "저장 중…" : "희망 조건 저장"}
         </button>
       </div>
-      <p className="cf-save-message" role="status">
-        {message}
-      </p>
+      {failure && (
+        <section role="alert" className="cf-card ip-result">
+          <h2 tabIndex={-1} ref={focusHeading}>
+            {failure === "excluded" ? "제외 목록을" : "희망 조건을"} 저장하지
+            못했어요
+          </h2>
+          <p>
+            입력한 내용은 그대로 남아 있어요. 연결 상태를 확인하고 다시 시도해
+            주세요.
+          </p>
+          <div className="ip-actions">
+            <button
+              type="button"
+              className="cf-button outline"
+              onClick={() => {
+                setFailure(null);
+                const target =
+                  failure === "excluded"
+                    ? "#excluded-academies input, #excluded-academies button"
+                    : "input:not(:disabled)";
+                form.current?.querySelector<HTMLElement>(target)?.focus();
+              }}
+            >
+              내용 수정
+            </button>
+            <button
+              type="button"
+              className="cf-button primary"
+              disabled={pending}
+              onClick={() => saveProfile(undefined, failure === "excluded")}
+            >
+              다시 시도
+            </button>
+          </div>
+        </section>
+      )}
       <ChangeDialog
         review={changeReview}
         onRecheck={() =>
@@ -584,13 +661,18 @@ export function InstructorConditionForm({
         onConfirm={() => saveProfile(changeReview?.token)}
       />
       {conflict && (
-        <button
-          type="button"
-          className="cf-button outline"
-          onClick={() => window.location.reload()}
-        >
-          최신 프로필 다시 불러오기
-        </button>
+        <div role="alert" ref={focusHeading} tabIndex={-1}>
+          <p>
+            다른 탭에서 희망 조건을 저장했어요. 최신 내용을 다시 불러와 주세요.
+          </p>
+          <button
+            type="button"
+            className="cf-button outline"
+            onClick={() => window.location.reload()}
+          >
+            최신 프로필 다시 불러오기
+          </button>
+        </div>
       )}
     </form>
   );
