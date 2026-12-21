@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock3 } from "lucide-react";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
@@ -31,6 +31,16 @@ export function MatchResponse({
   const [error, setError] = useState<"retry" | "stale" | null>(null);
   const matched = item.status === "matched";
   const waiting = item.status === "waiting";
+
+  // 응답 중 새 회차가 도착하면 이전 선택을 버리고 화면 위로 밀린 변경 전후 안내를 보여 준다.
+  useEffect(() => {
+    if (item.status !== "required") return;
+    const panel = document.getElementById("match-condition-changes");
+    if (panel && panel.getBoundingClientRect().top < 0) {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [item.round, item.status]);
   /** 응답 버튼을 잠근 동안 서버가 두 참여자의 최신 공개 결과를 반환한다. */
   function reply(intent: InterviewIntent) {
     if (

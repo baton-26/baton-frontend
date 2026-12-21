@@ -370,6 +370,9 @@
   }
 }
 
+#match-condition-changes {
+  scroll-margin-top: 84px;
+}
 .rec-response [role] p {
   margin-top: 8px;
 }
