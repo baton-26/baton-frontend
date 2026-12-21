@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { BatonBrand } from "./site-footer";
 import { SessionView } from "./web-session";
+import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 import {
   positionName,
   remainingLabel,
@@ -53,6 +54,32 @@ export function BoardHeader({ role, path }: { role: BoardRole; path: string }) {
         </SessionView>
       </div>
     </header>
+  );
+}
+
+/** 시연 중인 목록과 상세에서만 마감 시각을 갱신하고 비회원에게도 종료 링크를 제공한다. */
+export function PreviewBoardHeader({
+  role,
+  path,
+  validUntil,
+}: {
+  role: BoardRole;
+  path: string;
+  validUntil?: number;
+}) {
+  return (
+    <>
+      <BoardSessionRefresh validUntil={validUntil} />
+      {role === "guest" && (
+        <aside className="board-demo-logins justify-center">
+          <strong>개발용 미리보기 · 예시 공고</strong>
+          <Link className="svc-btn outline" href="/jobs" prefetch={false}>
+            미리보기 종료
+          </Link>
+        </aside>
+      )}
+      <BoardHeader role={role} path={path} />
+    </>
   );
 }
 

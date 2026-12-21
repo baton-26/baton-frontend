@@ -11,7 +11,7 @@ export async function currentBoardSession() {
 }
 
 /** 각 요청의 역할에 허용된 새 게시판 응답을 읽는다. */
-export async function visibleJobs(role: BoardRole) {
+export async function visibleJobs(role: BoardRole, mode?: string | string[]) {
   await connection();
-  return publishedJobs(role, Date.now());
+  return publishedJobs(role, Date.now(), mode);
 }
