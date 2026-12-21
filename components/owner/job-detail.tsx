@@ -32,7 +32,7 @@ export function JobDetail({
   preview?: string;
   recommendations: Recommendation[];
 }) {
-  const { academy, now } = useOwnerAcademy();
+  const { academy, now, published, setPublished } = useOwnerAcademy();
   const router = useRouter();
   const { job, id } = record;
   const [tab, setTab] = useState("구인 조건");
@@ -61,7 +61,12 @@ export function JobDetail({
   const edit =
     draft && record.state !== "draft" ? "/owner/jobs/new" : editJobUrl(id);
   const code = publicNumber(id);
-  const publicId = /^BT-\d{4}$/.test(code) ? code : undefined;
+  const publicId =
+    !draft && /^BT-(?:\d{4}|[0-9A-F]{16})$/.test(code) ? code : undefined;
+  const started =
+    state === "open" &&
+    published?.id === id &&
+    published.version === record.version;
   const canViewBoard =
     record.version >= 0 && publicId && state === "open" && job.board;
   const rows = [
@@ -145,9 +150,41 @@ export function JobDetail({
           <p>등록한 조건과 추천 진행 상황을 확인해 주세요.</p>
         </div>
         <ActionButton kind="outline" href={edit}>
-          구인 조건 수정
+          {draft ? "이어서 작성하기" : "구인 조건 수정"}
         </ActionButton>
       </div>
+      {started && (
+        <section className="svc-panel jr-receipt" role="status">
+          <h2>모집을 시작했어요</h2>
+          <p>조건에 맞는 강사에게 공고가 익명으로 추천돼요.</p>
+          <dl className="cf-review-rows">
+            <div>
+              <dt>등록 학원</dt>
+              <dd>{academy.label}</dd>
+            </div>
+            {jobRows(job)
+              .filter(([label]) =>
+                ["근무 지역", "게시판 공개", "모집 마감"].includes(label),
+              )
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="jr-next-actions">
+            <button
+              type="button"
+              className="cf-button outline"
+              onClick={() => setPublished(null)}
+            >
+              상세 보기
+            </button>
+            <ActionButton href="/owner">내 구인으로</ActionButton>
+          </div>
+        </section>
+      )}
       <div className="svc-tabs">
         {["구인 조건", "추천 현황"].map((name) => (
           <button

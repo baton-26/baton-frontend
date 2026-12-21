@@ -42,6 +42,24 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
+const { DEFAULT_JOB, jobChanges } = await import("../components/job-conditions.ts");
+
+test("구인 검토에는 저장한 공고와 달라진 조건만 남고 단기 종료일 삭제도 표시한다", () => {
+  const original = { ...DEFAULT_JOB, duration: "단기 근무", endDate: "2027-03-31" };
+  assert.deepEqual(jobChanges(original, structuredClone(original)), []);
+  const changed = jobChanges(original, {
+    ...DEFAULT_JOB,
+    board: true,
+    region: "경상북도 칠곡군 왜관읍",
+    dayTimes: { ...DEFAULT_JOB.dayTimes, 수: { start: "13:00", end: "17:00" } },
+  });
+  assert.equal(changed.find(row => row.label === "종료일")?.to, "없음");
+  assert.equal(changed.find(row => row.label === "게시판 공개")?.to, "공개");
+  assert.match(changed.find(row => row.label === "일정").to, /13:00/);
+  assert.match(changed.find(row => row.label === "근무 지역").from, /인동동/);
+  assert.equal(changed.some(row => row.label === "급여"), false);
+});
+
 const { adminMatchPreview } =
   await import("../components/admin/match-preview.ts");
 
