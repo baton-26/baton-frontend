@@ -345,3 +345,183 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 짧은 안내와 긴 오류 문구 모두 같은 폭 안에서 줄바꿈한다. */
+.notice-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(16px, (100% - 1120px) / 2);
+  background: var(--baton-surface);
+  border-bottom: 1px solid var(--baton-border);
+  font-size: 14px;
+}
+.notice-bar > span {
+  flex: 1;
+}
+.notice-bar .svc-btn {
+  flex-shrink: 0;
+}
+.notice-stage {
+  display: grid;
+  place-items: center;
+  min-height: 590px;
+  padding: 48px 16px;
+  background: var(--baton-background);
+}
+.notice-panel {
+  display: grid;
+  width: min(100%, 552px);
+  gap: 16px;
+  background: var(--baton-surface);
+  border: 1px solid var(--baton-stroke);
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--baton-ink);
+}
+.notice-symbol {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  width: 64px;
+  height: 64px;
+  background: #edf1ff;
+  color: var(--baton-muted);
+}
+
+.notice-panel strong {
+  color: #304ec5;
+  font-size: 14px;
+}
+.baton-shell .notice-panel h1 {
+  margin: 0;
+  line-height: 1.4;
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 700;
+}
+.notice-panel p,
+.auth-waiting p {
+  font-size: 15px;
+  line-height: 24px;
+  color: #344159;
+}
+.notice-panel a.svc-btn {
+  width: 100%;
+  min-height: 48px;
+}
+.notice-panel a.svc-btn.primary {
+  color: white;
+}
+.auth-waiting {
+  display: grid;
+  gap: 12px;
+}
+.auth-waiting p {
+  padding: 16px;
+  border-radius: 12px;
+  background: #edf1ff;
+}
+.auth-waiting strong {
+  display: block;
+  color: #304ec5;
+  margin-bottom: 6px;
+}
+.auth-card .auth-waiting .auth-submit {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-prototype .auth-social-grid {
+  padding-top: 16px;
+  border-top: 1px solid var(--baton-border);
+  margin-top: 16px;
+}
+.auth-social-label span {
+  margin-left: 6px;
+  border-radius: 18px;
+  padding: 4px 10px;
+  background: var(--baton-background);
+  color: var(--baton-muted);
+  font-size: 13px;
+}
+.auth-prototype .auth-social-grid button:disabled,
+.auth-card .auth-waiting button {
+  min-height: 48px;
+  border-radius: 9px;
+  border: 1px solid var(--baton-border);
+  color: var(--baton-muted);
+  background: var(--baton-background);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.auth-social-grid small {
+  display: none;
+}
+.mail-card[data-invalid="true"] .mail-label {
+  color: #b12c36;
+}
+.mail-card[data-invalid="true"] a.auth-text-button {
+  border: 1px solid var(--baton-border);
+  border-radius: 9px;
+  min-height: 48px;
+  justify-content: center;
+}
+.auth-topbar .auth-home,
+.auth-topbar .auth-route-label {
+  display: none;
+}
+@media (max-width: 760px) {
+  .auth-prototype .auth-layout .auth-aside {
+    display: none;
+  }
+  .auth-prototype .auth-layout {
+    width: 100%;
+    padding: 24px 16px 36px;
+    display: block;
+  }
+  .auth-prototype .auth-card {
+    width: 100%;
+    margin-inline: auto;
+  }
+  .auth-prototype .auth-topbar {
+    min-height: 64px;
+    width: calc(100% - 32px);
+    gap: 8px;
+  }
+  .auth-topbar:has(.auth-home) :is(nav, .auth-help-link) {
+    display: none;
+  }
+  .auth-topbar .auth-home {
+    display: inline-flex;
+    margin-left: auto;
+    padding-inline: 12px;
+  }
+  .auth-topbar .auth-route-label {
+    display: inline;
+    font-size: 13px;
+  }
+}
+@media (max-width: 680px) {
+  .auth-prototype .auth-social-grid {
+    grid-template-columns: 1fr;
+  }
+  .auth-prototype .auth-social-grid button:disabled {
+    justify-content: flex-start;
+    padding-inline: 14px;
+  }
+  .auth-social-grid small {
+    display: block;
+    margin-left: auto;
+    font-size: 13px;
+  }
+  .notice-bar {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .notice-bar .svc-btn {
+    padding-inline: 12px;
+  }
+}

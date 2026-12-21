@@ -260,6 +260,10 @@ function AuthForm({
     <div className="auth-prototype">
       <header className="auth-topbar">
         <BatonBrand href="/" service />
+        <span className="auth-route-label">바톤 계정</span>
+        <Link href="/" className="svc-btn outline auth-home">
+          메인으로
+        </Link>
         <nav aria-label="로그인 안내">
           <Link href={`/guide?role=${role}`}>이용 방법</Link>
           <Link href="/legal/privacy">개인정보 안내</Link>
@@ -312,13 +316,15 @@ function AuthForm({
               <h1 id="auth-title">
                 {mode === "signup" ? "바톤 시작하기" : "바톤에 로그인"}
               </h1>
-              <p>
-                {mode === "signup"
-                  ? "어떤 역할로 이용할지 선택해 주세요."
-                  : returnTo && !boardReturnPath(returnTo)
-                    ? "로그인이 필요한 화면이에요. 로그인 후 이용 권한이 있으면 원래 화면으로 돌아가요."
-                    : "가입할 때 사용한 계정으로 로그인해 주세요."}
-              </p>
+              {!signupClosed && (
+                <p>
+                  {mode === "signup"
+                    ? "어떤 역할로 이용할지 선택해 주세요."
+                    : returnTo && !boardReturnPath(returnTo)
+                      ? "로그인이 필요한 화면이에요. 로그인 후 이용 권한이 있으면 원래 화면으로 돌아가요."
+                      : "가입할 때 사용한 계정으로 로그인해 주세요."}
+                </p>
+              )}
             </div>
             <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
               <Link
@@ -355,263 +361,268 @@ function AuthForm({
                 ))}
               </div>
             )}
-            {signupClosed && (
-              <p className="auth-notice">
-                회원가입은 준비 중이에요. 기존 계정으로 로그인해 주세요.
-              </p>
-            )}
-            {mode === "signup" && (
-              <div
-                className="auth-role-cards"
-                role="group"
-                aria-label="가입 역할"
-              >
-                <button
-                  type="button"
-                  className={role === "owner" ? "selected" : ""}
-                  aria-pressed={role === "owner"}
-                  disabled={pending}
-                  onClick={() => {
-                    setRole("owner");
-                    clearField("role");
-                  }}
+            {signupClosed ? (
+              <div className="auth-waiting">
+                <p role="status">
+                  <strong>회원가입은 준비 중이에요.</strong>
+                  기존 계정으로 로그인해 주세요.
+                </p>
+                <Link
+                  className="auth-submit"
+                  href={`/auth?mode=login&role=${role}${returnQuery}`}
                 >
-                  <Building2 size={20} />
-                  <span>
-                    <b>학원 원장님</b>
-                    <small>구인 조건에 맞는 강사 추천</small>
-                  </span>
-                  {role === "owner" && <Check size={17} />}
-                </button>
-                <button
-                  type="button"
-                  className={role === "instructor" ? "selected" : ""}
-                  aria-pressed={role === "instructor"}
-                  disabled={pending}
-                  onClick={() => {
-                    setRole("instructor");
-                    clearField("role");
-                  }}
-                >
-                  <BriefcaseBusiness size={20} />
-                  <span>
-                    <b>강사님</b>
-                    <small>희망 조건에 맞는 공고 추천</small>
-                  </span>
-                  {role === "instructor" && <Check size={17} />}
+                  기존 계정으로 로그인
+                </Link>
+                <button type="submit" disabled>
+                  이메일로 가입하기
                 </button>
               </div>
+            ) : (
+              <>
+                {mode === "signup" && (
+                  <div
+                    className="auth-role-cards"
+                    role="group"
+                    aria-label="가입 역할"
+                  >
+                    <button
+                      type="button"
+                      className={role === "owner" ? "selected" : ""}
+                      aria-pressed={role === "owner"}
+                      disabled={pending}
+                      onClick={() => {
+                        setRole("owner");
+                        clearField("role");
+                      }}
+                    >
+                      <Building2 size={20} />
+                      <span>
+                        <b>학원 원장님</b>
+                        <small>구인 조건에 맞는 강사 추천</small>
+                      </span>
+                      {role === "owner" && <Check size={17} />}
+                    </button>
+                    <button
+                      type="button"
+                      className={role === "instructor" ? "selected" : ""}
+                      aria-pressed={role === "instructor"}
+                      disabled={pending}
+                      onClick={() => {
+                        setRole("instructor");
+                        clearField("role");
+                      }}
+                    >
+                      <BriefcaseBusiness size={20} />
+                      <span>
+                        <b>강사님</b>
+                        <small>희망 조건에 맞는 공고 추천</small>
+                      </span>
+                      {role === "instructor" && <Check size={17} />}
+                    </button>
+                  </div>
+                )}
+                {roleError && (
+                  <small className="auth-error" role="alert">
+                    {roleError.message}
+                  </small>
+                )}
+                <form onSubmit={submit} noValidate aria-busy={pending}>
+                  <label className="auth-field">
+                    <span id="auth-email-label">이메일</span>
+                    <input
+                      aria-labelledby="auth-email-label"
+                      autoComplete="email"
+                      type="email"
+                      value={email}
+                      readOnly={pending}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        clearField("email");
+                      }}
+                      placeholder="name@example.com"
+                      aria-invalid={emailInvalid}
+                      aria-describedby={
+                        emailInvalid ? "auth-email-error" : undefined
+                      }
+                    />
+                    {emailInvalid && (
+                      <small id="auth-email-error" className="auth-error">
+                        {emailError?.message ?? "이메일 주소를 확인해 주세요."}
+                      </small>
+                    )}
+                  </label>
+                  <label className="auth-field">
+                    <span id="auth-password-label">비밀번호</span>
+                    <input
+                      aria-labelledby="auth-password-label"
+                      autoComplete={
+                        mode === "signup" ? "new-password" : "current-password"
+                      }
+                      type="password"
+                      value={password}
+                      readOnly={pending}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        clearField("password");
+                      }}
+                      placeholder={
+                        mode === "signup"
+                          ? "8자 이상 입력"
+                          : "비밀번호를 입력해 주세요"
+                      }
+                      aria-invalid={passwordInvalid}
+                      aria-describedby={
+                        passwordInvalid ? "auth-password-error" : undefined
+                      }
+                    />
+                    {passwordInvalid && (
+                      <small id="auth-password-error" className="auth-error">
+                        {passwordError?.message ?? passwordMessage}
+                      </small>
+                    )}
+                  </label>
+                  {mode === "signup" && (
+                    <fieldset className="auth-consents" disabled={pending}>
+                      <legend className="sr-only">약관 동의</legend>
+                      <BulkActions
+                        label="필수 약관과 선택 마케팅 수신"
+                        onSelect={() => setAllConsents(true)}
+                        onClear={() => setAllConsents(false)}
+                      />
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={requiredConsent}
+                          onChange={(event) => {
+                            setRequiredConsent(event.target.checked);
+                            clearField("agreedTerms");
+                          }}
+                          aria-invalid={consentInvalid}
+                          aria-describedby={
+                            consentInvalid ? "auth-consent-error" : undefined
+                          }
+                        />
+                        <span>
+                          <b>필수</b> 서비스 이용약관 및 개인정보 처리방침에
+                          동의합니다. (v{termsVersion})
+                        </span>
+                      </label>
+                      <div className="auth-consent-links">
+                        <Link
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          href="/legal/privacy?tab=terms"
+                        >
+                          이용약관 보기
+                        </Link>
+                        <Link
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          href="/legal/privacy?tab=privacy"
+                        >
+                          개인정보 처리방침 보기
+                        </Link>
+                      </div>
+                      {consentInvalid && (
+                        <small id="auth-consent-error" className="auth-error">
+                          {termsError?.message ??
+                            "가입을 계속하려면 필수 약관에 동의해 주세요."}
+                        </small>
+                      )}
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={updatesConsent}
+                          onChange={(event) => {
+                            setUpdatesConsent(event.target.checked);
+                            clearField("agreedTerms");
+                          }}
+                        />
+                        <span>
+                          선택 · 바톤 소식과 제안(마케팅)을 이메일로 받습니다.
+                          (v
+                          {termsVersion})
+                        </span>
+                      </label>
+                      <p>
+                        가입 약관 동의와 개별 매칭의 정보 공개 동의는
+                        별개입니다. 상대 정보는 일정 확정 후 양쪽이 각각 동의한
+                        경우에만 공개됩니다.
+                      </p>
+                    </fieldset>
+                  )}
+                  {mode === "login" && (
+                    <div className="auth-options">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={remember}
+                          disabled={pending}
+                          onChange={(e) => setRemember(e.target.checked)}
+                        />
+                        로그인 상태 유지
+                      </label>
+                      <Link
+                        className="auth-forgot"
+                        href={"/auth?mode=reset&role=" + role + returnQuery}
+                      >
+                        비밀번호를 잊으셨나요?
+                      </Link>
+                    </div>
+                  )}
+                  {notice && (
+                    <p className="auth-notice" role="status">
+                      {notice}
+                    </p>
+                  )}
+                  <button
+                    className="auth-submit"
+                    type="submit"
+                    disabled={pending}
+                  >
+                    {mode === "signup"
+                      ? pending
+                        ? "가입 중…"
+                        : "이메일로 가입하기"
+                      : pending
+                        ? "로그인 중…"
+                        : "로그인"}{" "}
+                    <ArrowRight size={17} />
+                  </button>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      className="auth-text-button"
+                      disabled={pending}
+                      onClick={() => {
+                        setPassword("");
+                        setErrors([]);
+                        setNotice("");
+                        setVerification("resend");
+                      }}
+                    >
+                      인증 메일을 받지 못하셨나요?
+                    </button>
+                  )}
+                </form>
+              </>
             )}
-            {roleError && (
-              <small className="auth-error" role="alert">
-                {roleError.message}
-              </small>
-            )}
-            <div className="auth-social-grid" aria-label="간편 로그인">
+            <div
+              className="auth-social-grid"
+              role="group"
+              aria-label="간편 로그인 준비 중"
+            >
               <div className="auth-social-label">
-                {mode === "login" ? "간편 로그인" : "간편하게 시작"}
+                간편 로그인 <span>준비 중</span>
               </div>
               {socialProviders.map((provider) => (
-                <button
-                  type="button"
-                  key={provider.name}
-                  aria-label={provider.name + "로 계속하기"}
-                  onClick={() =>
-                    setNotice(
-                      `${provider.name} 연결은 이 화면의 시안이며 실제 인증은 진행되지 않습니다.`,
-                    )
-                  }
-                >
+                <button type="button" key={provider.name} disabled>
                   <Image src={provider.src} alt="" width={22} height={22} />
-                  <span>{provider.name}</span>
+                  {provider.name}
+                  <small>준비 중</small>
                 </button>
               ))}
             </div>
-            <div className="auth-divider">
-              <span>
-                {mode === "login"
-                  ? "또는 이메일로 로그인"
-                  : "또는 이메일로 가입하기"}
-              </span>
-            </div>
-            <form onSubmit={submit} noValidate aria-busy={pending}>
-              <label className="auth-field">
-                <span id="auth-email-label">이메일</span>
-                <input
-                  aria-labelledby="auth-email-label"
-                  autoComplete="email"
-                  type="email"
-                  value={email}
-                  readOnly={pending}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    clearField("email");
-                  }}
-                  placeholder="name@example.com"
-                  aria-invalid={emailInvalid}
-                  aria-describedby={
-                    emailInvalid ? "auth-email-error" : undefined
-                  }
-                />
-                {emailInvalid && (
-                  <small id="auth-email-error" className="auth-error">
-                    {emailError?.message ?? "이메일 주소를 확인해 주세요."}
-                  </small>
-                )}
-              </label>
-              <label className="auth-field">
-                <span id="auth-password-label">비밀번호</span>
-                <input
-                  aria-labelledby="auth-password-label"
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  type="password"
-                  value={password}
-                  readOnly={pending}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    clearField("password");
-                  }}
-                  placeholder={
-                    mode === "signup"
-                      ? "8자 이상 입력"
-                      : "비밀번호를 입력해 주세요"
-                  }
-                  aria-invalid={passwordInvalid}
-                  aria-describedby={
-                    passwordInvalid ? "auth-password-error" : undefined
-                  }
-                />
-                {passwordInvalid && (
-                  <small id="auth-password-error" className="auth-error">
-                    {passwordError?.message ?? passwordMessage}
-                  </small>
-                )}
-              </label>
-              {mode === "signup" && (
-                <fieldset className="auth-consents" disabled={pending}>
-                  <legend className="sr-only">약관 동의</legend>
-                  <BulkActions
-                    label="필수 약관과 선택 마케팅 수신"
-                    onSelect={() => setAllConsents(true)}
-                    onClear={() => setAllConsents(false)}
-                  />
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={requiredConsent}
-                      onChange={(event) => {
-                        setRequiredConsent(event.target.checked);
-                        clearField("agreedTerms");
-                      }}
-                      aria-invalid={consentInvalid}
-                      aria-describedby={
-                        consentInvalid ? "auth-consent-error" : undefined
-                      }
-                    />
-                    <span>
-                      <b>필수</b> 서비스 이용약관 및 개인정보 처리방침에
-                      동의합니다. (v{termsVersion})
-                    </span>
-                  </label>
-                  <div className="auth-consent-links">
-                    <Link
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      href="/legal/privacy?tab=terms"
-                    >
-                      이용약관 보기
-                    </Link>
-                    <Link
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      href="/legal/privacy?tab=privacy"
-                    >
-                      개인정보 처리방침 보기
-                    </Link>
-                  </div>
-                  {consentInvalid && (
-                    <small id="auth-consent-error" className="auth-error">
-                      {termsError?.message ??
-                        "가입을 계속하려면 필수 약관에 동의해 주세요."}
-                    </small>
-                  )}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={updatesConsent}
-                      onChange={(event) => {
-                        setUpdatesConsent(event.target.checked);
-                        clearField("agreedTerms");
-                      }}
-                    />
-                    <span>
-                      선택 · 바톤 소식과 제안(마케팅)을 이메일로 받습니다. (v
-                      {termsVersion})
-                    </span>
-                  </label>
-                  <p>
-                    가입 약관 동의와 개별 매칭의 정보 공개 동의는 별개입니다.
-                    상대 정보는 일정 확정 후 양쪽이 각각 동의한 경우에만
-                    공개됩니다.
-                  </p>
-                </fieldset>
-              )}
-              {mode === "login" && (
-                <div className="auth-options">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={remember}
-                      disabled={pending}
-                      onChange={(e) => setRemember(e.target.checked)}
-                    />
-                    로그인 상태 유지
-                  </label>
-                  <Link
-                    className="auth-forgot"
-                    href={"/auth?mode=reset&role=" + role + returnQuery}
-                  >
-                    비밀번호를 잊으셨나요?
-                  </Link>
-                </div>
-              )}
-              {notice && (
-                <p className="auth-notice" role="status">
-                  {notice}
-                </p>
-              )}
-              <button
-                className="auth-submit"
-                type="submit"
-                disabled={pending || signupClosed}
-              >
-                {mode === "signup"
-                  ? pending
-                    ? "가입 중…"
-                    : "이메일로 가입하기"
-                  : pending
-                    ? "로그인 중…"
-                    : "로그인"}{" "}
-                <ArrowRight size={17} />
-              </button>
-              {mode === "login" && (
-                <button
-                  type="button"
-                  className="auth-text-button"
-                  disabled={pending}
-                  onClick={() => {
-                    setPassword("");
-                    setErrors([]);
-                    setNotice("");
-                    setVerification("resend");
-                  }}
-                >
-                  인증 메일을 받지 못하셨나요?
-                </button>
-              )}
-            </form>
           </section>
         </main>
       )}

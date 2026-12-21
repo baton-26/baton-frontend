@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, CircleAlert, Mail } from "lucide-react";
+import { CheckCircle2, ShieldAlert, Mail } from "lucide-react";
 import { confirmEmail } from "@/app/_lib/api/signup";
 import { parseMailLink, type MailChallenge } from "@/app/_lib/api/auth-input";
 import { confirmPasswordReset } from "@/app/_lib/api/password-reset";
@@ -56,7 +56,13 @@ export function VerificationPending({
 }
 
 /** 서버가 성공을 반환한 경우에만 완료 상태를 표시한다. */
-type LinkState = "auth" | "confirm" | "invalid" | "verified" | ResetStep;
+type LinkState =
+  | "auth"
+  | "confirm"
+  | "invalid"
+  | "resend"
+  | "verified"
+  | ResetStep;
 
 /** 로그인 여부와 무관하게 메일 링크를 먼저 처리한다. 비밀값은 DOM, URL 쿼리, 저장소에 복사하지 않는다. */
 export function VerificationEntry({ children }: { children: ReactNode }) {
@@ -180,7 +186,7 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
     state === "verified"
       ? CheckCircle2
       : state === "invalid"
-        ? CircleAlert
+        ? ShieldAlert
         : Mail;
   return (
     <div className="auth-prototype">
@@ -188,7 +194,11 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
         <BatonBrand href="/" service />
       </header>
       <main className="mail-stage">
-        <section className="mail-card" aria-labelledby="link-title">
+        <section
+          className="mail-card"
+          data-invalid={state === "invalid"}
+          aria-labelledby="link-title"
+        >
           <div className="mail-label">
             <Icon size={21} aria-hidden="true" />
             이메일 인증
@@ -218,7 +228,19 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
                 링크가 만료됐거나 이미 사용되었을 수 있어요. 가입한 이메일로 새
                 링크를 요청해 주세요.
               </p>
-              <EmailRequestForm purpose="verify-email" />
+              <button
+                type="button"
+                className="auth-submit"
+                onClick={() => setState("resend")}
+              >
+                인증 메일 다시 보내기
+              </button>
+            </>
+          )}
+          {state === "resend" && (
+            <>
+              <h1 id="link-title">인증 메일을 다시 받아 보세요.</h1>
+              <EmailRequestForm key={linkVersion} purpose="verify-email" />
             </>
           )}
           {state === "verified" && (
