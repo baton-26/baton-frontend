@@ -128,21 +128,39 @@ export function HomeNavigation({
   const guideRole =
     webMember?.role === "INSTRUCTOR" ? "instructor" : (memberRole ?? "owner");
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    // 메뉴가 열기 버튼보다 앞에 있어 첫 링크부터 키보드로 이동할 수 있게 한다.
+    menu.current?.querySelector("a")?.focus();
+    const mobile = window.matchMedia("(max-width: 680px)");
+    /** 가로 화면에서 닫은 메뉴가 모바일로 돌아올 때 다시 열리지 않게 한다. */
+    function close() {
+      setOpen(false);
+    }
+    mobile.addEventListener("change", close);
+    return () => mobile.removeEventListener("change", close);
+  }, [open]);
+
   return (
     <header
       className="site-header"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
           setOpen(false);
-          event.currentTarget
-            .querySelector<HTMLButtonElement>(".menu-toggle")
-            ?.focus();
+          trigger.current?.focus();
         }
       }}
     >
       <div className="header-inner">
         <BatonBrand href="#top" />
         <nav
+          ref={menu}
           className={open ? "main-nav is-open" : "main-nav"}
           id="home-navigation"
           aria-label="주요 메뉴"
@@ -195,6 +213,7 @@ export function HomeNavigation({
           </div>
         )}
         <button
+          ref={trigger}
           className="menu-toggle"
           type="button"
           aria-label={open ? "메뉴 닫기" : "메뉴 열기"}

@@ -10,6 +10,7 @@ import {
   type Role,
 } from "@/app/_lib/access";
 import { BatonBrand } from "./site-footer";
+import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
 
 /** 권한 밖의 URL로 이동했을 때 현재 계정으로 이용 가능한 홈을 안내한다. */
@@ -23,7 +24,10 @@ export function AccessDenied({ role }: { role: Role }) {
         <Link className="auth-submit" href={home}>
           {pageLabel(role, home)}으로 이동
         </Link>
-        <Link href="/">메인으로 이동</Link>
+        <div className="recovery-actions">
+          <BackButton />
+          <Link href="/">메인으로 이동</Link>
+        </div>
       </section>
     </main>
   );

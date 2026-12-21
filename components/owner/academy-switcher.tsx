@@ -8,7 +8,13 @@ import { announceAcademyChange, useOwnerAcademy } from "./academy-context";
 import { pendingExampleId, statusLabel } from "./academy-types";
 
 /** 본문을 밀지 않는 메뉴에서 학원을 바꾸거나 빈 인증 신청서를 연다. */
-export function AcademySwitcher({ state }: { state?: string }) {
+export function AcademySwitcher({
+  state,
+  onNavigate,
+}: {
+  state?: string;
+  onNavigate?: () => void;
+}) {
   const { academy, academies } = useOwnerAcademy();
   const items =
     state === "branch-pending" &&
@@ -68,6 +74,7 @@ export function AcademySwitcher({ state }: { state?: string }) {
       announceAcademyChange();
       setOpen(false);
       trigger.current?.focus();
+      onNavigate?.();
       router.replace(path === "/owner/academy" ? "/owner/academy" : "/owner", {
         scroll: false,
       });
@@ -128,7 +135,10 @@ export function AcademySwitcher({ state }: { state?: string }) {
         }}
       >
         <Building2 size={16} />
-        <span>{academy.label}</span>
+        <span>
+          {onNavigate && "학원 전환 · "}
+          {academy.label}
+        </span>
         <ChevronDown size={14} />
       </button>
       {open && (
@@ -163,7 +173,13 @@ export function AcademySwitcher({ state }: { state?: string }) {
             </button>
           ))}
           {error && <p role="alert">{error}</p>}
-          <Link href="/owner/academy?state=new" onClick={() => setOpen(false)}>
+          <Link
+            href="/owner/academy?state=new"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+            }}
+          >
             <Plus size={15} /> 학원 추가
           </Link>
         </section>

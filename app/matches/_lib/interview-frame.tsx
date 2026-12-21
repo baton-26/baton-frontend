@@ -5,7 +5,13 @@ import { InstructorFrame } from "@/components/member/ui";
 import type { MatchRole } from "@/components/member/recommendations";
 import "@/components/owner/academies.css";
 
-/** 면접 화면에 당사자의 메뉴를 표시하고 원장에게만 본인 학원 전환 기능을 제공한다. */
+/** 추천함에는 학원 목록과 조회 시각만 전달하고 공고 원문은 싣지 않는다. */
+async function ownerMenu(now?: number) {
+  const workspace = await ownerWorkspace();
+  return { workspace, now: now ?? Date.now() };
+}
+
+/** 추천·매칭·면접 화면에서 당사자의 메뉴를 표시하고 원장에게만 본인 학원 전환 기능을 제공한다. */
 export async function InterviewFrame({
   role,
   title,
@@ -14,9 +20,9 @@ export async function InterviewFrame({
   children,
 }: {
   role: MatchRole;
-  title: string;
+  title?: string;
   path: string;
-  now: number;
+  now?: number;
   children: React.ReactNode;
 }) {
   if (role === "instructor")
@@ -26,7 +32,7 @@ export async function InterviewFrame({
       </InstructorFrame>
     );
   return (
-    <AcademyProvider workspace={await ownerWorkspace()} jobs={[]} now={now}>
+    <AcademyProvider {...await ownerMenu(now)} jobs={[]}>
       <AppFrame path={path}>{children}</AppFrame>
     </AcademyProvider>
   );

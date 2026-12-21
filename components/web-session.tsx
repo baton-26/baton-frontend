@@ -17,7 +17,7 @@ import {
   changeKey,
 } from "@/app/jobs/_lib/session-refresh";
 import { sessionMessage } from "./session-message";
-import { pageLabel, roleHome } from "@/app/_lib/access";
+import { pageLabel, returnPath, roleHome } from "@/app/_lib/access";
 import { BatonBrand } from "./site-footer";
 
 const labels = { OWNER: "학원 원장", INSTRUCTOR: "강사", OPERATOR: "운영자" };
@@ -105,6 +105,9 @@ export function WebSession({
       </SessionContext.Provider>
     );
 
+  // 다른 탭에서 로그인을 마쳤더라도 현재 회원에게 허용된 복귀 주소만 쓴다.
+  const destination =
+    state.status === "signed-in" && returnPath(returnTo, state.user.role);
   return (
     <div className="auth-prototype">
       <header className="auth-topbar">
@@ -112,22 +115,30 @@ export function WebSession({
       </header>
       <main className="mail-stage">
         <section className="mail-card">
-          <h1>내 계정</h1>
           {state.status === "signed-in" ? (
             <>
+              <h1>내 계정</h1>
               <p>{labels[state.user.role]} 계정으로 로그인했어요.</p>
-              <Link href={roleHome[state.user.role]}>
-                {pageLabel(state.user.role, roleHome[state.user.role])}으로 이동
+              <Link
+                href={destination || roleHome[state.user.role]}
+                prefetch={false}
+              >
+                {destination && destination !== roleHome[state.user.role]
+                  ? "이전 화면으로 계속하기"
+                  : pageLabel(state.user.role, roleHome[state.user.role]) +
+                    "으로 이동"}
               </Link>
               <LogoutButton />
             </>
           ) : state.status === "failed" && state.suspended ? (
             <>
+              <h1>계정 이용이 제한됐어요</h1>
               <p role="alert">{state.message}</p>
               <LogoutButton />
             </>
           ) : state.status === "failed" ? (
             <>
+              <h1>로그인 정보를 불러오지 못했어요</h1>
               <p role="alert">{state.message}</p>
               <button
                 type="button"
@@ -142,7 +153,8 @@ export function WebSession({
             </>
           ) : (
             <>
-              <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
+              <h1>로그인이 만료됐어요</h1>
+              <p role="alert">계속하려면 다시 로그인해 주세요.</p>
               <Link
                 href={
                   returnTo

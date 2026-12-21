@@ -18,6 +18,7 @@ import {
   signOutBoardExample,
 } from "@/app/jobs/_lib/actions";
 import type { PreviewAccount } from "@/app/jobs/_lib/demo-accounts";
+import { boardReturnPath } from "@/app/jobs/_lib/board-types";
 import { previewRoles, roleHome, returnPath } from "@/app/_lib/access";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { BatonBrand } from "./site-footer";
@@ -159,8 +160,18 @@ function AuthForm({
       !emailValid ||
       passwordMessage ||
       (mode === "signup" && !requiredConsent)
-    )
+    ) {
+      // 긴 모바일 가입 폼에서도 첫 오류가 난 입력으로 바로 돌아간다.
+      const first = !emailValid
+        ? "email"
+        : passwordMessage
+          ? "password"
+          : "checkbox";
+      event.currentTarget
+        .querySelector<HTMLInputElement>('input[type="' + first + '"]')
+        ?.focus();
       return;
+    }
     // 화면 전환 또는 서버 응답까지 Enter와 버튼 클릭이 겹쳐도 한 번만 전송한다.
     submitting.current = true;
     setPending(true);
@@ -304,7 +315,9 @@ function AuthForm({
               <p>
                 {mode === "signup"
                   ? "어떤 역할로 이용할지 선택해 주세요."
-                  : "가입할 때 사용한 계정으로 로그인해 주세요."}
+                  : returnTo && !boardReturnPath(returnTo)
+                    ? "로그인이 필요한 화면이에요. 로그인 후 이용 권한이 있으면 원래 화면으로 돌아가요."
+                    : "가입할 때 사용한 계정으로 로그인해 주세요."}
               </p>
             </div>
             <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
