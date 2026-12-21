@@ -169,6 +169,10 @@ export function MatchDetail({ item }: { item: RecommendationDetail }) {
           </div>
           <aside className="rec-stack">
             <MatchResponse
+              key={[item.role, item.number, item.round, item.status].join(":")}
+              back={back}
+              target={anonymousTitle(item)}
+              posting={item.posting}
               item={{
                 number: item.number,
                 role: item.role,

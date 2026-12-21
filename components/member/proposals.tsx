@@ -34,6 +34,7 @@ export function Proposals({
   const tabItems = items.filter((row) => isPast(row) === past);
   const shown = tabItems.filter((row) => !row.resultStatus);
   const results = tabItems.filter((row) => row.resultStatus);
+  const historyUrl = !past && items.some(isPast) ? pastUrl : undefined;
   return (
     <div className="rec-page">
       <Heading
@@ -94,8 +95,8 @@ export function Proposals({
           </div>
           <RecommendationRows items={shown} />
         </section>
-      ) : !results.length ? (
-        <EmptyRecommendations role={role} past={past} />
+      ) : !results.length || historyUrl ? (
+        <EmptyRecommendations role={role} past={past} historyUrl={historyUrl} />
       ) : null}
       {signedIn && results.length > 0 && (
         <section className="svc-panel rec-stack">
