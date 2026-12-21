@@ -65,7 +65,11 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="svc-main">
         <header className="svc-topbar">
-          <MobileMenuDrawer items={adminNav} current={current} title="운영자" />
+          <MobileMenuDrawer
+            items={adminNav}
+            current={current}
+            title="운영자 메뉴"
+          />
           <div className="svc-crumb">
             <span>바톤 운영</span>
             <span>/</span>

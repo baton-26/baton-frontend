@@ -158,6 +158,48 @@ test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행�
   assert.doesNotMatch(article, /예시 주소|@baton\.example/);
 });
 
+test("약관과 문의 링크를 직접 열거나 새로고침해도 선택한 문서와 고객센터 연락처가 일치한다", async () => {
+  const { email, telephone } = websiteFrom((await request("/")).body).publisher;
+  for (const [query, tab, title] of [
+    ["terms", "terms", "서비스 이용약관"],
+    ["contact", "contact", "고객센터 문의"],
+    ["privacy", "privacy", "개인정보 처리방침"],
+    ["other", "privacy", "개인정보 처리방침"],
+    ["terms&tab=contact", "privacy", "개인정보 처리방침"],
+  ]) {
+    const { body, head } = await request("/legal/privacy?tab=" + query);
+    const main = body.match(/<main\b.*?<\/main>/s)?.[0];
+    assert.ok(main?.includes("<h2>" + title + "</h2>"), query);
+    const active = main.match(/<a\b[^>]*aria-current="page"[^>]*>/g) ?? [];
+    assert.equal(active.length, 1);
+    assert.ok(active[0].includes('href="/legal/privacy?tab=' + tab + '"'));
+    assert.ok(head.includes('name="robots" content="noindex'));
+    if (tab === "contact") {
+      assert.ok(main.includes('href="mailto:' + email + '"'));
+      assert.ok(main.includes('href="tel:' + telephone.replace(/^\+82-/, "0").replaceAll("-", "") + '"'));
+      assert.ok(main.includes("이전 화면으로"));
+    }
+  }
+});
+
+test("보호 화면 진입만 로그인 이유를 안내하고 허용한 복귀 주소를 가입과 재설정에도 전달한다", async () => {
+  const target = encodeURIComponent("/notifications?tab=unread");
+  const { body } = await request("/auth?returnTo=" + target);
+  assert.ok(body.includes("로그인이 필요한 화면이에요"));
+  for (const mode of ["login", "signup", "reset"]) {
+    assert.ok(body.includes('href="/auth?mode=' + mode + '&amp;role=owner&amp;returnTo=' + target + '"'), mode);
+  }
+  const reset = await request("/auth?mode=reset&returnTo=" + target);
+  assert.ok(reset.body.includes('href="/auth?mode=login&amp;role=owner&amp;returnTo=' + target + '"'));
+  for (const next of ["", "/jobs", "/matches/482131", "//example.org", "/notifications?role=operator"]) {
+    const result = await request("/auth?returnTo=" + encodeURIComponent(next));
+    assert.ok(!result.body.includes("로그인이 필요한 화면이에요"), next);
+    const links = result.body.match(/href="\/auth\?mode=[^"]+"/g) ?? [];
+    assert.ok(links.length > 0);
+    assert.equal(links.some((link) => link.includes("returnTo=")), next === "/jobs", next);
+  }
+});
+
 test("robots.txt가 공개 주소 세 개만 포함한 사이트맵을 가리킨다", async () => {
   const robots = await request("/robots.txt");
   assert.match(robots.body, /^User-Agent: \*$/m);
@@ -345,4 +387,10 @@ test("회원용 응답은 검색에서 제외하고 비회원의 매칭 조회�
   assert.match(status.headers.get("x-robots-tag"), /noindex/);
   const match = await request("/matches/482131", {}, 404);
   assert.ok(match.head.includes('name="robots" content="noindex'));
+  const unknown = await request("/matches/999999", {}, 404);
+  const notice = match.body.match(/<main class="missing-page">.*?<\/main>/s)?.[0];
+  assert.ok(notice?.includes("이전 화면으로"));
+  assert.ok(notice.includes("바톤 홈으로 이동"));
+  assert.ok(unknown.body.includes(notice));
+  assert.doesNotMatch(notice, /482131|권한|추천|매칭/);
 });

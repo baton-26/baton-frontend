@@ -1,12 +1,12 @@
 "use client";
 import { NotificationBell } from "./notification-bell";
-import type { MatchRole } from "./recommendations";
 
 import Image from "next/image";
 import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
 import {
   ArrowRight,
+  Bell,
   CircleHelp,
   FileText,
   House,
@@ -73,7 +73,11 @@ const navItems = [
   { label: "내 프로필", href: "/instructor/profile", icon: UserRound },
   { label: "내 계정", href: "/account?role=instructor", icon: Settings },
 ];
-/** 회원 역할에 맞는 메뉴와 알림 바로가기를 감싼다. */
+const mobileNav = [
+  ...navItems,
+  { label: "알림", href: "/notifications?role=instructor", icon: Bell },
+];
+/** 강사 메뉴와 알림 바로가기를 표시한다. 원장은 학원 전환이 있는 AppFrame을 쓴다. */
 export function InstructorFrame({
   children,
   current,
@@ -82,28 +86,16 @@ export function InstructorFrame({
 }: {
   children: React.ReactNode;
   current: string;
-  role: MatchRole;
+  role: "instructor";
   screenTitle?: string;
 }) {
-  const owner = role === "owner";
-  const items = owner
-    ? [
-        { label: "홈 · 내 구인", href: "/owner", icon: House },
-        { label: "추천함", href: "/proposals?role=owner", icon: FileText },
-        { label: "학원 정보", href: "/owner/academy", icon: House },
-        { label: "내 계정", href: "/account?role=owner", icon: Settings },
-      ]
-    : navItems;
-  const accountName = owner ? "원장" : "강사";
   return (
     <div className="svc-app svc2-app">
       <aside className="svc-sidebar svc2-sidebar">
         <BrandMark />
-        <div className="svc-side-label">
-          {owner ? "원장님 메뉴" : "강사님 메뉴"}
-        </div>
-        <nav aria-label={owner ? "원장 메뉴" : "강사 메뉴"}>
-          {items.map(({ label, href, icon: Icon }) => (
+        <div className="svc-side-label">강사님 메뉴</div>
+        <nav aria-label="강사 메뉴">
+          {navItems.map(({ label, href, icon: Icon }) => (
             <Link
               key={label}
               href={href}
@@ -124,34 +116,31 @@ export function InstructorFrame({
           </Link>
         </div>
         <div className="svc-side-user">
-          <span className="svc-avatar">{owner ? "한" : "이"}</span>
+          <span className="svc-avatar">이</span>
           <span>
-            <b>{accountName}</b>
-            <small>{owner ? "원장 계정" : "강사 계정"}</small>
+            <b>강사</b>
+            <small>강사 계정</small>
           </span>
         </div>
       </aside>
       <div className="svc-main">
         <header className="svc-topbar">
           <MobileMenuDrawer
-            items={items}
+            items={mobileNav}
             current={current}
-            title={owner ? "원장 메뉴" : "강사 메뉴"}
+            title="강사 메뉴"
           />
           <div
             className={screenTitle ? "svc-crumb interview-crumb" : "svc-crumb"}
           >
-            <span>{owner ? "원장 서비스" : "강사 서비스"}</span>
+            <span>강사 서비스</span>
             <span>/</span>
-            <b>{screenTitle ?? accountName + (owner ? "" : "님")}</b>
+            <b>{screenTitle ?? "강사님"}</b>
           </div>
           <div>
             <NotificationBell role={role} current={current === "알림"} />
-            <span className="svc-top-user">
-              {accountName}
-              {owner ? " 원장님" : "님"}
-            </span>
-            <span className="svc-avatar small">{owner ? "한" : "이"}</span>
+            <span className="svc-top-user">강사님</span>
+            <span className="svc-avatar small">이</span>
           </div>
         </header>
         <main className="svc-content">{children}</main>

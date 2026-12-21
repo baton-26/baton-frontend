@@ -52,6 +52,7 @@
 }
 .jb-header nav a {
   display: flex;
+  min-height: 44px;
   align-items: center;
   font-size: 14px;
   font-weight: 650;
@@ -62,6 +63,7 @@
   box-shadow: inset 0 -2px var(--blue);
 }
 .jb-account {
+  min-height: 44px;
   margin-left: auto;
   display: flex;
   gap: 7px;
@@ -170,6 +172,7 @@
 }
 .jb-filter-title button,
 .jb-empty button {
+  min-height: 44px;
   background: none;
   border: 0;
   color: var(--blue);
@@ -201,6 +204,7 @@
 }
 .jb-city button {
   flex: 1;
+  min-height: 44px;
   padding: 8px 3px;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -217,6 +221,7 @@
 }
 .jb-filters select,
 .jb-result-title select {
+  min-height: 44px;
   min-width: 0;
   background: #fff;
   color: var(--ink);
@@ -227,7 +232,6 @@
 }
 .jb-filters select {
   width: 100%;
-  height: 40px;
 }
 .jb-filters select:disabled {
   color: #606f84;
@@ -370,6 +374,7 @@
 }
 .jb-back {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   color: var(--muted) !important;

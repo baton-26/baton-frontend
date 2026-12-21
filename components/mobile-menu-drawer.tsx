@@ -1,74 +1,71 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Menu, X, type LucideIcon } from "lucide-react";
 
 /** 모바일 메뉴 항목의 목적지와 아이콘. */
 type MenuItem = { label: string; href: string; icon: LucideIcon };
 
-/** 역할별 모바일 메뉴에 표시할 링크와 현재 위치. */
+/** 역할별 모바일 링크와 학원 전환처럼 메뉴 안에서 실행하는 동작. */
 type MobileMenuDrawerProps = {
   items: MenuItem[];
   current: string;
   title: string;
+  children?: (close: () => void) => ReactNode;
 };
 
-/** 업무 화면의 모바일 메뉴를 열고 키보드 포커스를 관리한다. */
+/** 기본 대화상자로 배경 조작을 막고 닫을 때 메뉴 버튼으로 포커스를 돌린다. */
 export function MobileMenuDrawer({
   items,
   current,
   title,
+  children,
 }: MobileMenuDrawerProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  /** 화면 전환을 시작하거나 사용자가 직접 닫으면 하위 메뉴도 초기화한다. */
+  function close() {
+    setOpen(false);
+  }
+
+  /** 브라우저 주소창으로 빠져나가지 않도록 마지막 링크와 닫기 버튼 사이를 순환한다. */
+  function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+      "button:not(:disabled), a[href]",
+    );
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
 
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
     const trigger = triggerRef.current;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
     const previousOverflow = document.body.style.overflow;
-    /** 열린 메뉴의 키보드 이동 대상을 DOM 순서대로 읽는다. */
-    const getFocusable = () =>
-      Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(
-          "a[href], button:not([disabled])",
-        ) ?? [],
-      );
+    const mobile = window.matchMedia("(max-width: 720px)");
+    dialog.showModal();
     document.body.style.overflow = "hidden";
-    getFocusable()[0]?.focus();
-
-    // Keep keyboard focus inside the modal navigation until it closes.
-    /** Escape로 메뉴를 닫고 탭 이동 범위를 모달 안에 유지한다. */
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setOpen(false);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = getFocusable();
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
+    // 가로 회전으로 사이드바가 나타나면 사라진 메뉴가 본문 조작을 막지 않게 한다.
+    mobile.addEventListener("change", close);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      mobile.removeEventListener("change", close);
       document.body.style.overflow = previousOverflow;
-      (previousFocus ?? trigger)?.focus();
+      dialog.close();
+      trigger?.focus();
     };
   }, [open]);
 
@@ -78,46 +75,41 @@ export function MobileMenuDrawer({
         ref={triggerRef}
         type="button"
         className="svc-mobile-menu-trigger"
-        aria-label={`${title} 메뉴 열기`}
+        aria-label={title + " 열기"}
+        aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls="svc-mobile-navigation"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
       >
         <Menu size={21} aria-hidden="true" />
       </button>
-      {open && (
-        <div
-          className="svc-mobile-menu-backdrop"
-          onMouseDown={(event) =>
-            event.target === event.currentTarget && setOpen(false)
-          }
-        >
-          <nav
-            ref={dialogRef}
-            id="svc-mobile-navigation"
-            className="svc-mobile-menu-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${title} 메뉴`}
-          >
+      <dialog
+        ref={dialogRef}
+        className="svc-mobile-menu-backdrop"
+        aria-label={title}
+        onKeyDown={cycleFocus}
+        onCancel={close}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        {open && (
+          <nav className="svc-mobile-menu-dialog" aria-label={title}>
             <div className="svc-mobile-menu-heading">
               <span>{title}</span>
-              <button
-                type="button"
-                aria-label="메뉴 닫기"
-                onClick={() => setOpen(false)}
-              >
+              <button type="button" aria-label="메뉴 닫기" onClick={close}>
                 <X size={21} aria-hidden="true" />
               </button>
             </div>
+            {children?.(close)}
             <div className="svc-mobile-menu-items">
               {items.map(({ label, href, icon: Icon }) => (
                 <Link
-                  key={`${label}-${href}`}
+                  key={href}
                   href={href}
+                  prefetch={false}
                   aria-current={current === label ? "page" : undefined}
                   className={current === label ? "active" : ""}
-                  onClick={() => setOpen(false)}
+                  onClick={close}
                 >
                   <Icon size={19} aria-hidden="true" />
                   <span>{label}</span>
@@ -125,8 +117,8 @@ export function MobileMenuDrawer({
               ))}
             </div>
           </nav>
-        </div>
-      )}
+        )}
+      </dialog>
     </>
   );
 }
