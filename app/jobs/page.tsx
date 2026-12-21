@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BriefcaseBusiness } from "lucide-react";
 import { Suspense } from "react";
+import { PublicSession } from "@/app/_lib/public-session";
 import Loading from "@/app/loading";
 import { PublicJobBoard } from "@/components/public-job-board";
 import { BoardHeader, PreviewBoardHeader } from "@/components/public-job-detail";
@@ -64,7 +65,9 @@ async function Listings({ searchParams }: PageProps<"/jobs">) {
 export default function Page(props: PageProps<"/jobs">) {
   return (
     <Suspense fallback={<Loading />}>
-      <Listings {...props} />
+      <PublicSession>
+        <Listings {...props} />
+      </PublicSession>
     </Suspense>
   );
 }

@@ -224,15 +224,23 @@ test("운영 게시판은 미리보기 주소와 쿠키에도 목록 HTML과 RSC
 
 test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 링크만 반환한다", async () => {
   let first;
-  for (const id of ["BT-1048", "BT-1046", "BT-1042", "BT-1039", "BT-9999"]) {
+  for (const [id, headers] of [
+    ["BT-1048", {}],
+    ["BT-1046", {}],
+    ["BT-1042", {}],
+    ["BT-1039", {}],
+    ["BT-9999", {}],
+    ["BT-1046", { Cookie: "__Host-baton-access=test" }],
+    ["BT-9999", { Cookie: "__Host-baton-refresh=test" }],
+  ]) {
     const path = "/jobs/" + id;
-    const html = await request(path, {}, 404);
+    const html = await request(path, headers, 404);
     const main = html.body.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0] ?? "";
     assert.match(main, /공고를 찾을 수 없어요/);
     assert.match(main, /href="\/jobs"/);
     first ??= main;
     assert.equal(main, first, path);
-    const rsc = await request(path + "?mode=preview&_rsc", { RSC: "1" }, 404);
+    const rsc = await request(path + "?mode=preview&_rsc", { ...headers, RSC: "1" }, 404);
     assert.match(rsc.headers.get("content-type"), /text\/x-component/);
     for (const response of [html, rsc]) {
       assert.match(response.headers.get("cache-control"), /no-store/);

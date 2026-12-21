@@ -1,6 +1,7 @@
 import { FileQuestionMark } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { PublicSession } from "@/app/_lib/public-session";
 import Loading from "@/app/loading";
 import {
   PreviewBoardHeader,
@@ -47,14 +48,14 @@ async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
   }
   const suffix = filters.size ? "?" + filters.toString() : "";
   return (
-    <>
+    <PublicSession>
       <PreviewBoardHeader
         role={role}
         path={"/jobs/" + jobId + suffix}
         validUntil={validUntil}
       />
       <PublicJobDetail role={role} job={row} back={"/jobs" + suffix} />
-    </>
+    </PublicSession>
   );
 }
 
