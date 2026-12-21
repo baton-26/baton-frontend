@@ -27,6 +27,7 @@
 }
 .svc-brand {
   display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 9px;
   font-size: 20px;
@@ -150,8 +151,8 @@
   color: #44516b;
 }
 .svc-icon-btn {
-  height: 38px;
-  width: 38px;
+  height: 44px;
+  width: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--s-border);
@@ -774,7 +775,7 @@
 .svc-tabs button,
 .svc-role-tabs button,
 .svc-auth-tabs button,
-.svc-legal-tabs button {
+.svc-legal-tabs a {
   background: none;
   border: 0;
   color: var(--baton-muted, #4f5c73);
@@ -785,7 +786,7 @@
 .svc-tabs button.active,
 .svc-role-tabs button.active,
 .svc-auth-tabs button.active,
-.svc-legal-tabs button.active {
+.svc-legal-tabs a.active {
   color: #3e60da;
   border-bottom: 2px solid #3e60da;
 }
@@ -1247,12 +1248,31 @@
 }
 .svc-legal-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 22px;
   border-bottom: 1px solid var(--s-border);
   margin-bottom: 20px;
 }
-.svc-legal-tabs button {
+.svc-legal-tabs a {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
   padding: 11px 3px;
+}
+.svc-legal-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  margin-bottom: 12px;
+}
+.svc-legal-contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 15px;
 }
 .svc-legal-layout {
   /* 목차와 이동한 제목을 고정 헤더 아래에 표시한다. */
@@ -1312,6 +1332,12 @@
   color: #3e60da;
   text-decoration: underline;
   overflow-wrap: anywhere;
+}
+.svc-legal-body p a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
 }
 .svc-table-wrap {
   overflow-x: auto;
@@ -1549,10 +1575,11 @@
     padding: 19px 15px;
   }
   .svc-legal-tabs {
-    gap: 13px;
+    font-size: 14px;
+    gap: 6px;
   }
-  .svc-legal-tabs button {
-    font-size: 10px;
+  .svc-legal-tabs a {
+    padding-inline: 0;
   }
   .svc-design-index {
     margin: 28px auto;

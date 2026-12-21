@@ -1,7 +1,6 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import { support } from "@/app/_lib/business";
+import { BackButton } from "../page-recovery";
 import { PublicHeader } from "../public-header";
 import { Status, PageHeading } from "./layout";
 
@@ -28,11 +27,15 @@ const collectionRows = [
   ],
 ];
 
-/** Open the specific policy requested by the visitor's footer link. */
-export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
-  const initialTab =
-    initial === "terms" ? "서비스 이용약관" : "개인정보 처리방침";
-  const [tab, setTab] = useState(initialTab);
+const tabs = [
+  { id: "terms", label: "서비스 이용약관" },
+  { id: "privacy", label: "개인정보 처리방침" },
+  { id: "contact", label: "문의" },
+];
+
+/** 공유 링크, 새로고침, 뒤로 가기 모두 주소에 지정한 문서를 연다. */
+export function LegalPage({ tab }: { tab?: string }) {
+  const current = tab === "terms" || tab === "contact" ? tab : "privacy";
   return (
     <>
       <PublicHeader />
@@ -42,18 +45,20 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
           title="약관과 개인정보 안내"
           description="아래 문구와 정책은 프로토타입 검토를 위한 예시이며, 실제 시행 전 법률 검토와 확정이 필요합니다."
         />
-        <div className="svc-legal-tabs">
-          {["서비스 이용약관", "개인정보 처리방침", "문의"].map((t) => (
-            <button
-              className={tab === t ? "active" : ""}
-              onClick={() => setTab(t)}
-              key={t}
+        <nav className="svc-legal-tabs" aria-label="약관과 고객센터">
+          {tabs.map(({ id, label }) => (
+            <Link
+              href={"/legal/privacy?tab=" + id}
+              key={id}
+              scroll={false}
+              aria-current={current === id ? "page" : undefined}
+              className={current === id ? "active" : ""}
             >
-              {t}
-            </button>
+              {label}
+            </Link>
           ))}
-        </div>
-        {tab === "개인정보 처리방침" ? (
+        </nav>
+        {current === "privacy" ? (
           <div className="svc-legal-layout">
             <nav>
               <b>이 문서의 내용</b>
@@ -75,7 +80,7 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
                 <span>버전 0.1</span>
                 <span>예시 시행일 2026.12.01</span>
               </div>
-              <h2>{tab}</h2>
+              <h2>개인정보 처리방침</h2>
               <p>
                 바톤은 학원과 강사가 필요한 조건을 확인하고, 상호 동의에 따라
                 면접과 채용을 진행할 수 있도록 돕는 비공개 매칭 서비스입니다. 본
@@ -144,16 +149,22 @@ export function LegalPage({ tab: initial = "privacy" }: { tab?: string }) {
           </div>
         ) : (
           <section className="svc-panel svc-legal-body">
-            <h2>{tab}</h2>
-            {tab === "서비스 이용약관" ? (
-              <p>서비스 이용약관은 준비 중입니다.</p>
+            {current === "terms" ? (
+              <>
+                <h2>서비스 이용약관</h2>
+                <p>서비스 이용약관은 준비 중입니다.</p>
+              </>
             ) : (
-              <p>
-                고객센터 전화 <a href={support.phoneHref}>{support.phone}</a>
-                <br />
-                이메일 <a href={support.emailHref}>{support.email}</a>
-              </p>
+              <>
+                <h2>고객센터 문의</h2>
+                <p>궁금한 점을 전화나 이메일로 문의해 주세요.</p>
+                <div className="svc-legal-contact">
+                  <a href={support.phoneHref}>전화 {support.phone}</a>
+                  <a href={support.emailHref}>이메일 {support.email}</a>
+                </div>
+              </>
             )}
+            <BackButton />
           </section>
         )}
       </main>

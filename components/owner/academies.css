@@ -27,7 +27,7 @@
 .oa-trigger {
   max-width: min(42vw, 270px);
   padding: 7px 12px;
-  min-height: 36px;
+  min-height: 44px;
   background: white;
   border: 1px solid var(--s-border, #d6dfee);
   border-radius: 8px;
@@ -101,7 +101,7 @@
 }
 .oa-menu > a {
   padding: 10px;
-  min-height: 40px;
+  min-height: 44px;
   border-top: 1px solid var(--s-border, #d6dfee);
   color: #3759d2;
   font-size: 14px;
@@ -166,8 +166,25 @@
     grid-template-columns: minmax(0, 1fr);
     grid-auto-flow: row;
   }
-  .oa-trigger {
-    min-height: 40px;
+  .svc-mobile-menu-dialog .oa-switch {
+    margin-top: 18px;
+  }
+  .svc-mobile-menu-dialog .oa-trigger {
+    width: 100%;
+    max-width: none;
+  }
+  .svc-mobile-menu-dialog .oa-trigger span {
+    flex: 1;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .svc-mobile-menu-dialog .oa-menu {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+    max-height: none;
+    box-shadow: none;
   }
   .oa-save {
     padding: 10px;

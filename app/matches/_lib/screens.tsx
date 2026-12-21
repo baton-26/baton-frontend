@@ -3,7 +3,7 @@ import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 import { ownerWorkspace } from "@/app/owner/_lib/academy-store";
 import { mainAcademyId } from "@/components/owner/academy-types";
-import { InstructorFrame } from "@/components/member/ui";
+import { InterviewFrame } from "./interview-frame";
 import { MatchDetail } from "@/components/member/match-detail";
 import { AppFrame } from "@/components/owner/layout";
 import { Proposals } from "@/components/member/proposals";
@@ -56,12 +56,9 @@ export async function Inbox({
           {content}
         </AppFrame>
       ) : (
-        <InstructorFrame
-          current={role === "owner" ? "추천함" : "추천 공고함"}
-          role={role}
-        >
+        <InterviewFrame path="/proposals" role={role}>
           {content}
-        </InstructorFrame>
+        </InterviewFrame>
       )}
     </div>
   );
@@ -95,12 +92,9 @@ export async function DetailScreen({
           {content}
         </AppFrame>
       ) : (
-        <InstructorFrame
-          current={item.role === "owner" ? "추천함" : "추천 공고함"}
-          role={item.role}
-        >
+        <InterviewFrame path={"/matches/" + number} role={item.role}>
           {content}
-        </InstructorFrame>
+        </InterviewFrame>
       )}
     </div>
   );

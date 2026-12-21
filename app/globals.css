@@ -84,6 +84,7 @@ button {
 }
 .brand {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 9px;
   color: #182139;
@@ -115,6 +116,13 @@ button {
   color: #59647a;
   font-size: 14px;
   font-weight: 600;
+}
+.main-nav a,
+.login-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 .main-nav a:hover,
 .login-link:hover {
@@ -164,12 +172,15 @@ button {
   background: #f7f8ff;
 }
 .button-small {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 8px;
 }
 .menu-toggle {
   display: none;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   color: #182139;
   border: 0;
   background: transparent;
@@ -859,7 +870,6 @@ button {
     display: none;
   }
   .button-small {
-    min-height: 37px;
     padding: 0 11px;
     gap: 6px;
     font-size: 11px;
@@ -875,6 +885,8 @@ button {
   .main-nav {
     position: absolute;
     top: 63px;
+    max-height: calc(100dvh - 63px);
+    overflow-y: auto;
     left: 0;
     right: 0;
     display: none;
@@ -1163,4 +1175,16 @@ button {
 .missing-page a {
   color: var(--primary);
   text-decoration: underline;
+}
+.recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+.recovery-actions a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
 }

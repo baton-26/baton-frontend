@@ -31,6 +31,7 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
     <VerificationEntry>
       <WebSession
         restore={await hasWebSessionCookie()}
+        returnTo={returnTo}
         guest={
           <AuthPrototype
             initialMode={mode}

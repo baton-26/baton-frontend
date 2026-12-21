@@ -1,6 +1,7 @@
 "use client";
 import {
   ArrowRight,
+  Bell,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
@@ -70,12 +71,20 @@ const ownerNav = [
   { name: "학원 정보", href: "/owner/academy", icon: House },
   { name: "내 계정", href: "/account?role=owner", icon: Settings },
 ];
+const ownerMobileNav = [
+  ...ownerNav.map(({ name, href, icon }) => ({ label: name, href, icon })),
+  { label: "알림함", href: "/notifications?role=owner", icon: Bell },
+];
 /** 원장 화면에서 현재 활성화할 메뉴를 결정한다. */
 function ownerMenuPath(path: string) {
   if (path === "/account") return "/account?role=owner";
   if (path === "/notifications") return undefined;
   if (path === "/owner/academy") return path;
-  if (path.includes("/candidates") || path.startsWith("/matches/"))
+  if (
+    path === "/proposals" ||
+    path.includes("/candidates") ||
+    path.startsWith("/matches/")
+  )
     return "/proposals?role=owner";
   return "/owner";
 }
@@ -141,14 +150,12 @@ export function AppFrame({
       <div className="svc-main">
         <header className="svc-topbar oa-topbar">
           <MobileMenuDrawer
-            items={ownerNav.map(({ name, href, icon }) => ({
-              label: name,
-              href,
-              icon,
-            }))}
+            items={ownerMobileNav}
             current={current}
             title="원장 메뉴"
-          />
+          >
+            {(close) => <AcademySwitcher onNavigate={close} />}
+          </MobileMenuDrawer>
           {screenTitle && <b className="notice-mobile-title">{screenTitle}</b>}
           <div className="oa-switch-wrap">
             <span className="oa-crumb">원장 서비스　 /</span>
