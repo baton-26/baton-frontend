@@ -1,6 +1,5 @@
 import "server-only";
-import { publishedSummaries, instructorConditions } from "./fixtures";
-import { allRecruitments } from "./recruitment-store";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { publicNumber } from "@/components/job-identifiers";
 import { jobPay } from "@/components/job-conditions";
 import { closingTime } from "@/components/recruitment-time";
@@ -8,11 +7,36 @@ import { resolveWorkRegion } from "@/components/work-regions";
 import { effectiveState } from "@/components/recruitment";
 import type { BoardRole, BoardJob } from "./board-types";
 
-/** 공개를 선택한 모집 중 공고만 남기고, 조회 역할별로 허용한 필드를 직접 구성한다. */
+/** API 연결 전의 준비 안내와 조회에 성공한 빈 목록을 구분한다. */
+type BoardResult =
+  | { status: "preparing"; canPreview: boolean }
+  | { status: "preview"; jobs: BoardJob[] };
+
+/** 응답 상태를 정하는 프록시와 상세 화면이 동일한 공개 목록에서만 공고를 찾는다. */
+export function findPublishedJob(board: BoardResult, id: string) {
+  if (board.status === "preparing") return undefined;
+  return board.jobs.find((job) => job.id === id);
+}
+
+/** 목록, 상세와 접근 검사에서 같은 기준으로 개발용 공고를 격리한다. */
 export async function publishedJobs(
   role: BoardRole,
   now: number,
-): Promise<BoardJob[]> {
+  mode?: string | string[],
+): Promise<BoardResult> {
+  // 공개 공고 API 연결 전까지 운영 빌드와 실제 로그인 요청은 시연 저장소를 읽지 않는다.
+  if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
+    return { status: "preparing", canPreview: false };
+  // 원장·강사는 서버에서 확인한 시연 세션만 사용하고, 비회원은 직접 미리보기를 연다.
+  if (role === "guest" && mode !== "preview")
+    return { status: "preparing", canPreview: true };
+  return { status: "preview", jobs: await previewJobs(role, now) };
+}
+
+/** 개발용 모집 자료에서 공개를 선택한 모집 중 공고의 역할별 허용 필드만 구성한다. */
+async function previewJobs(role: BoardRole, now: number): Promise<BoardJob[]> {
+  const [{ publishedSummaries, instructorConditions }, { allRecruitments }] =
+    await Promise.all([import("./fixtures"), import("./recruitment-store")]);
   const { records, seeds } = await allRecruitments();
   const managed = Object.values({
     ...Object.fromEntries(seeds.map((row) => [row.id, row])),
