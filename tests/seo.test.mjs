@@ -202,6 +202,47 @@ test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원
   }
 });
 
+test("운영 게시판은 미리보기 주소와 쿠키에도 목록 HTML과 RSC에 예시를 보내지 않는다", async () => {
+  const preview = "/jobs?mode=preview&role=instructor";
+  for (const [path, headers] of [
+    ["/jobs", {}],
+    [preview, {}],
+    [preview, { Cookie: "baton-board-preview=" + "a".repeat(64) }],
+    [preview, { Cookie: "__Host-baton-refresh=test" }],
+  ]) {
+    const html = await request(path, headers);
+    const rscPath = path + (path.includes("?") ? "&" : "?") + "_rsc";
+    const rsc = await request(rscPath, { ...headers, RSC: "1" });
+    assert.match(rsc.headers.get("content-type"), /text\/x-component/);
+    for (const { body, headers } of [html, rsc]) {
+      assert.match(headers.get("cache-control"), /no-store/);
+      assert.match(body, /공고 둘러보기를 준비하고 있어요/);
+      assert.doesNotMatch(body, /BT-\d{4}|예시 공고 미리보기|모집 중인 공고|jb-row/);
+    }
+  }
+});
+
+test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 링크만 반환한다", async () => {
+  let first;
+  for (const id of ["BT-1048", "BT-1046", "BT-1042", "BT-1039", "BT-9999"]) {
+    const path = "/jobs/" + id;
+    const html = await request(path, {}, 404);
+    const main = html.body.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0] ?? "";
+    assert.match(main, /공고를 찾을 수 없어요/);
+    assert.match(main, /href="\/jobs"/);
+    first ??= main;
+    assert.equal(main, first, path);
+    const rsc = await request(path + "?mode=preview&_rsc", { RSC: "1" }, 404);
+    assert.match(rsc.headers.get("content-type"), /text\/x-component/);
+    for (const response of [html, rsc]) {
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      assert.match(response.body, /공고 목록으로/);
+      // Next.js 라우터가 요청 경로에 넣는 번호와 실제 공고 데이터는 구분한다.
+      assert.doesNotMatch(response.body, /익명 공고 ·|모집 조건|요일별 근무 시간|daysLeft/);
+    }
+  }
+});
+
 // 공용 푸터의 문의 주소는 허용하고, 회원용 예시 데이터만 검사한다.
 const privateFixtures = /한길학원|김하늘|익명 프로필 A|(?:owner|instructor|time|duties)@baton\.example|내 구인 현황|내 추천 현황|인증 검수 대기/;
 

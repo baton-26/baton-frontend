@@ -83,9 +83,10 @@ function readFilters(
   };
 }
 
-/** 선택된 조건만 주소에 담아 공유 및 뒤로 가기에서 복원할 수 있게 한다. */
-function queryString(filters: Filters) {
+/** 선택한 조건과 비회원 시연 여부를 상세 이동·필터 변경 후에도 유지한다. */
+function queryString(filters: Filters, guestPreview = false) {
   const params = new URLSearchParams();
+  if (guestPreview) params.set("mode", "preview");
   for (const key of ["q", "city", "locality"] as const)
     if (filters[key]) params.set(key, filters[key]);
   for (const subject of filters.subjects) params.append("subject", subject);
@@ -286,14 +287,15 @@ export function PublicJobBoard({
   );
   const full = role === "instructor";
   const filters = readFilters(new URLSearchParams(address), cities, full);
-  const suffix = queryString(filters);
+  const guestPreview = role === "guest" && routeParams.get("mode") === "preview";
+  const suffix = queryString(filters, guestPreview);
   const [expanded, setExpanded] = useState(false);
   /** URL 공유와 뒤로 가기에서 같은 목록을 복원한다. */
   function change(values: Partial<Filters>) {
     window.history.replaceState(
       null,
       "",
-      "/jobs" + queryString({ ...filters, ...values }),
+      "/jobs" + queryString({ ...filters, ...values }, guestPreview),
     );
     window.dispatchEvent(new Event(filterChange));
   }

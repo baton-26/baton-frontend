@@ -1,23 +1,40 @@
-import { BoardSessionRefresh } from "../_lib/session-refresh";
+import { FileQuestionMark } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import Loading from "@/app/loading";
-import { BoardHeader, PublicJobDetail } from "@/components/public-job-detail";
+import {
+  PreviewBoardHeader,
+  PublicJobDetail,
+} from "@/components/public-job-detail";
 import { currentBoardSession, visibleJobs } from "../_lib/board-server";
+import { findPublishedJob } from "../_lib/published-jobs";
 
-/** 시안의 공개 공고 경로로 동적 상세 셸을 검증한다. */
-export function generateStaticParams() {
-  return [{ jobId: "BT-1048" }];
+/** 프록시가 404로 응답한 공고에 같은 안내와 복귀 링크를 첫 HTML부터 제공한다. */
+function JobNotFound() {
+  return (
+    <main className="jb-inner jb-missing">
+      <div className="jb-empty">
+        <FileQuestionMark size={32} aria-hidden="true" />
+        <h1 className="text-balance">공고를 찾을 수 없어요</h1>
+        <p>목록으로 돌아가 다른 공고를 확인해 주세요.</p>
+        <Link className="svc-btn primary mt-6" href="/jobs" prefetch={false}>
+          공고 목록으로
+        </Link>
+      </div>
+    </main>
+  );
 }
 
 /** 서버의 게시 자격과 역할을 다시 확인하고 목록으로 돌아갈 필터만 전달한다. */
 async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
   const { jobId } = await params;
   const { role, validUntil } = await currentBoardSession();
-  const row = (await visibleJobs(role)).find((job) => job.id === jobId);
-  if (!row) notFound();
   const query = await searchParams;
+  const board = await visibleJobs(role, query.mode);
+  const row = findPublishedJob(board, jobId);
+  if (!row) return <JobNotFound />;
   const filters = new URLSearchParams();
+  if (role === "guest") filters.set("mode", "preview");
   const keys =
     role === "instructor"
       ? ["city", "subject", "sort", "locality", "day", "q"]
@@ -31,8 +48,11 @@ async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
   const suffix = filters.size ? "?" + filters.toString() : "";
   return (
     <>
-      <BoardSessionRefresh validUntil={validUntil} />
-      <BoardHeader role={role} path={"/jobs/" + jobId + suffix} />
+      <PreviewBoardHeader
+        role={role}
+        path={"/jobs/" + jobId + suffix}
+        validUntil={validUntil}
+      />
       <PublicJobDetail role={role} job={row} back={"/jobs" + suffix} />
     </>
   );

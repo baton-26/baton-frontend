@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,9 +27,12 @@ const hooks = registerHooks({
       return { url: "data:text/javascript,export {}", shortCircuit: true };
     if (specifier === "next/headers")
       return { url: headerModule, shortCircuit: true };
-    if (context.parentURL?.startsWith(base.href) && specifier.startsWith("./"))
-      specifier += ".ts";
-    if (context.parentURL?.startsWith(base.href) && specifier.startsWith("@/"))
+    // 외부 패키지 내부의 상대 경로에는 프로젝트의 .ts 확장자 규칙을 적용하지 않는다.
+    const local =
+      context.parentURL?.startsWith(base.href) &&
+      !context.parentURL.includes("/node_modules/");
+    if (local && specifier.startsWith("./")) specifier += ".ts";
+    if (local && specifier.startsWith("@/"))
       specifier = new URL(specifier.slice(2) + ".ts", base).href;
     const result = nextResolve(specifier, context);
     return result.url.startsWith(base.href) && result.url.endsWith(".ts")
@@ -138,7 +141,7 @@ test("외부 주소, 역할 위조, 미등록 경로와 당사자 전용 상세�
     assert.equal(returnPath(path), undefined, String(path));
 });
 
-test("실제 세션과 운영 빌드에서는 개발용 세션 발급과 조회를 모두 차단한다", async (t) => {
+test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고를 차단한다", async (t) => {
   // 쿠키 인터페이스만 대체하고 실제 세션 파일은 별도 임시 디렉터리에 만든다.
   const directory = await mkdtemp(join(tmpdir(), "baton-access-test-"));
   const env = {
@@ -162,21 +165,47 @@ test("실제 세션과 운영 빌드에서는 개발용 세션 발급과 조회�
     await import("../app/jobs/_lib/actions.ts");
   const { currentPreview, readSession, sessionCookie, boardPreviewRoot } =
     await import("../app/jobs/_lib/preview-store.ts");
+  const { publishedJobs } = await import("../app/jobs/_lib/published-jobs.ts");
   assert.ok(boardPreviewRoot.startsWith(directory));
   const jar = cookies();
+  const now = Date.now();
+  const preparing = { status: "preparing", canPreview: false };
+
+  await t.test("개발 서버의 비회원은 미리보기를 직접 열어야 공개 요약만 받는다", async () => {
+    assert.deepEqual(await publishedJobs("guest", now), {
+      status: "preparing",
+      canPreview: true,
+    });
+    const preview = await publishedJobs("guest", now, "preview");
+    assert.equal(preview.status, "preview");
+    assert.ok(preview.jobs.some((job) => job.id === "BT-1046"));
+    assert.ok(preview.jobs.every((job) => !("teaching" in job)));
+    for (const id of ["BT-1042", "BT-1041", "BT-1040", "BT-1039", "BT-1038"])
+      assert.ok(!preview.jobs.some((job) => job.id === id), id);
+  });
+
   assert.equal(await signInBoardExample("admin"), null);
   assert.equal(await signInBoardExample("constructor"), null);
   assert.equal(await signInBoardExample("owner"), "owner");
   const first = jar.get(sessionCookie);
   assert.equal(first.httpOnly, true);
   assert.equal((await currentPreview()).role, "owner");
+  const owner = await publishedJobs("owner", now);
+  assert.ok(owner.jobs.length > 0);
+  assert.ok(owner.jobs.every((job) => !("teaching" in job)));
   for (const key of ["__Host-baton-access", "__Host-baton-refresh"]) {
     jar.set(key, "example");
     assert.equal((await currentPreview()).role, "guest");
     assert.equal(await signInBoardExample("operator"), null);
+    for (const role of ["guest", "owner", "instructor"])
+      assert.deepEqual(await publishedJobs(role, now, "preview"), preparing);
     jar.delete(key);
   }
   process.env.NODE_ENV = "production";
+  for (const role of ["guest", "owner", "instructor"]) {
+    assert.deepEqual(await publishedJobs(role, now), preparing);
+    assert.deepEqual(await publishedJobs(role, now, "preview"), preparing);
+  }
   assert.equal((await currentPreview()).role, "guest");
   assert.equal(await signInBoardExample("operator"), null);
   process.env.NODE_ENV = "development";
@@ -187,7 +216,18 @@ test("실제 세션과 운영 빌드에서는 개발용 세션 발급과 조회�
   assert.equal(await signInBoardExample("time"), "instructor");
   const last = jar.get(sessionCookie);
   assert.equal((await currentPreview()).accountId, "instructor-time");
+  const instructor = await publishedJobs("instructor", now);
+  assert.ok(instructor.jobs.find((job) => job.id === "BT-1046")?.teaching);
   await signOutBoardExample();
   assert.equal(jar.has(sessionCookie), false);
   assert.equal((await readSession(last.value)).role, "guest");
+
+  await t.test("시연 저장소의 오류를 빈 결과나 예시 공고로 대체하지 않는다", async () => {
+    const catalog = join(boardPreviewRoot, "recruitment");
+    await mkdir(catalog, { recursive: true });
+    await writeFile(join(catalog, "1.json"), "{");
+    await assert.rejects(publishedJobs("guest", now, "preview"), SyntaxError);
+    process.env.NODE_ENV = "production";
+    assert.deepEqual(await publishedJobs("guest", now, "preview"), preparing);
+  });
 });
