@@ -1,3 +1,4 @@
+import { safetyView, reportTargets } from "@/app/account/safety";
 import { redirect } from "next/navigation";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 import {
@@ -61,12 +62,21 @@ export async function MemberPages({
       ? "내 계정"
       : accountTab
     : "알림함";
-  const content = account ? (
+  const saved = account ? await memberState(member.accountId) : null;
+  const content = saved ? (
     <Account
       key={member.profile.email}
       role={member.role}
-      profile={member.profile}
-      preferences={(await memberState(member.accountId)).preferences}
+      profile={{ ...member.profile, ...saved.details }}
+      preferences={saved.preferences}
+      safety={
+        accountTab === "차단·신고"
+          ? {
+              ...safetyView(member, saved),
+              targets: await reportTargets(member),
+            }
+          : null
+      }
       tab={accountTab}
     />
   ) : (

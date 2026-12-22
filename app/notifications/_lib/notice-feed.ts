@@ -1,5 +1,10 @@
 import "server-only";
-import { readCatalog } from "@/app/jobs/_lib/recruitment-store";
+import { currentResult } from "@/app/matches/_lib/interview-result";
+import { reviewStatus } from "@/app/matches/_lib/hiring-review";
+import {
+  readCatalog,
+  type RecruitmentCatalog,
+} from "@/app/jobs/_lib/recruitment-store";
 import { recommendations } from "@/app/matches/_lib/match-store";
 import {
   recommendationUrl,
@@ -75,10 +80,17 @@ function enabledAt(
 
 /** 회원에게 전달된 알림을 새것부터 읽는다. 조회와 미리 읽기는 읽음 기록을 남기지 않는다. */
 export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
-  const catalog = await readCatalog();
+  return noticesFromCatalog(member, await readCatalog(), Date.now());
+}
+
+/** 한 번 읽은 스냅샷과 시각으로 수신자와 처리 상태를 일관되게 판단한다. */
+export async function noticesFromCatalog(
+  member: Member,
+  catalog: RecruitmentCatalog,
+  now: number,
+): Promise<MemberNotice[]> {
   const items = await recommendations(member, undefined, catalog);
   const state = catalog.noticeStates?.[member.accountId] ?? defaultNoticeState;
-  const now = Date.now();
   const notices: MemberNotice[] = [];
   const owner = member.role === "owner";
   /** 지정된 시각이 된 예시 발송만 노출하고 서버에서 읽은 개별 읽음 상태를 적용한다. */
@@ -131,7 +143,7 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
   ]) {
     if (event.recipient !== member.accountId) continue;
     const item = items.find((row) => row.number === event.number);
-    if (!item) continue;
+    if (!item || !enabledAt(state, "interviews", event.sentAt)) continue;
     add(
       {
         id: event.id,
@@ -143,17 +155,66 @@ export async function noticeFeed(member: Member): Promise<MemberNotice[]> {
             ? item.publicTitle + " · 후보 시간을 확인해 주세요"
             : anonymousTitle(item) + " · " + item.posting,
         sentAt: event.sentAt,
-        href:
-          "/matches/" +
-          item.number +
-          (["confirmed", "venue", "disclosed"].includes(event.stage)
-            ? "/disclosure"
-            : "/schedule"),
+        href: item.resultStatus
+          ? "/matches/" + item.number + "/result"
+          : "/matches/" +
+            item.number +
+            (["confirmed", "venue", "disclosed"].includes(event.stage)
+              ? "/disclosure"
+              : "/schedule"),
       },
       event.id === "confirmed-482510",
     );
   }
   for (const item of items) {
+    // 채용 사실 확인과 이의 처리는 당사자의 필수 알림이다. 처리 근거와 상대 신원은 담지 않는다.
+    const interview = catalog.rounds?.[item.number]?.interview;
+    const review = interview?.hiringReview;
+    const entry = interview && currentResult(interview);
+    if (review && entry && item.status === "matched") {
+      const status = reviewStatus(review, now);
+      const summary = anonymousTitle(item) + " · " + item.posting;
+      const href = "/matches/" + item.number + "/result";
+      if (!owner && status === "pending")
+        add({
+          id: "hiring-request-" + item.number + "-" + entry.reportedAt,
+          kind: "면접",
+          icon: "clock",
+          title: "채용 사실을 확인해 주세요",
+          summary: summary + " · " + formatMatchDeadline(review.dueAt),
+          sentAt: entry.reportedAt,
+          href,
+        });
+      if (owner && review.disputedAt)
+        add({
+          id: "hiring-dispute-" + item.number + "-" + review.disputedAt,
+          kind: "면접",
+          icon: "file",
+          title: "채용 기록에 이의가 접수됐어요",
+          summary:
+            summary +
+            (review.decision ? " · 처리 완료" : " · 운영자 확인 중") +
+            " · 정보 공개 종료",
+          sentAt: review.disputedAt,
+          href,
+        });
+      if (status === "hired" || status === "not-hired") {
+        const sentAt =
+          review.decision?.reviewedAt ?? review.confirmedAt ?? review.dueAt;
+        add({
+          id: "hiring-final-" + item.number + "-" + sentAt,
+          kind: "면접",
+          icon: "confirmed",
+          title:
+            status === "hired"
+              ? "채용이 확정됐어요"
+              : "미채용으로 최종 확정됐어요",
+          summary,
+          sentAt,
+          href,
+        });
+      }
+    }
     for (const change of catalog.rounds?.[item.number]?.conditionEvents ?? []) {
       if (
         change.actor === member.role ||

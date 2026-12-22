@@ -57,7 +57,7 @@ export async function currentMember() {
 export type Member = { accountId: string; role: MatchRole };
 
 /** 회원별 읽음 시각과 선택 가능한 알림 설정만 저장한다. */
-export type NoticeState = {
+export type NoticeState = import("@/app/account/safety").SafetyRecord & {
   readAt: Record<string, string>;
   preferences: NoticePreferences;
   changes?: { at: string; preferences: NoticePreferences }[];
