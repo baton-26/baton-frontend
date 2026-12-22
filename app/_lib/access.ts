@@ -27,6 +27,7 @@ export const privatePages = {
   "/instructor/profile": ["내 프로필", "INSTRUCTOR"],
   "/admin": ["운영자 홈", "OPERATOR"],
   "/admin/verifications/verification-101": ["학원 인증 검수", "OPERATOR"],
+  "/admin/matches": ["채용 이의 확인", "OPERATOR"],
   "/admin/matches/match-101": ["구인·매칭 조율", "OPERATOR"],
   "/admin/matches/482131/result": ["면접 결과 대리 기록", "OPERATOR"],
   "/admin/reports/report-101": ["공고 신고 관리", "OPERATOR"],

@@ -1,8 +1,8 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
-  ArrowRight,
   Bell,
   BriefcaseBusiness,
   Clock3,
@@ -16,34 +16,6 @@ import { useAdminPreview } from "./preview";
 import { pendingPosting, queueItems } from "./queue-items";
 import { useSearchParams } from "next/navigation";
 
-const screenLinks = [
-  ["바톤 홈", "/"],
-  ["이용 안내", "/guide"],
-  ["로그인·가입", "/auth"],
-  ["약관 안내", "/legal/privacy"],
-  ["원장 홈", "/owner"],
-  ["학원 인증", "/owner/academy"],
-  ["구인 작성", "/owner/jobs/new"],
-  ["구인 상세", "/owner/jobs/job-101"],
-  ["추천된 익명 강사", "/owner/jobs/job-101/candidates"],
-  ["강사 상세", "/owner/jobs/job-101/candidates/teacher-482131"],
-  ["강사 홈", "/instructor"],
-  ["희망 조건", "/instructor/profile"],
-  ["추천 공고함", "/proposals"],
-  ["매칭 상세", "/matches/482131"],
-  ["면접 일정", "/matches/482131/schedule"],
-  ["정보 공개", "/matches/482131/disclosure"],
-  ["알림", "/notifications"],
-  ["계정", "/account"],
-  ["업무 현황", "/admin"],
-  ["인증 검수", "/admin/verifications/verification-101"],
-  ["매칭 조율", "/admin/matches/match-101"],
-  ["공고 내용 신고", "/admin/reports/report-101"],
-  ["프로필 내용 신고", "/admin/reports/report-102"],
-  ["면접 결과 대리 기록", "/admin/matches/482131/result?state=operator-past"],
-  ["공고 둘러보기", "/jobs"],
-  ["익명 공고 상세", "/jobs/BT-1048"],
-];
 /** 업무 목록에서 검색·유형 필터·상세 이동과 알림 재시도를 제공한다. */
 export function AdminHome() {
   const params = useSearchParams();
@@ -53,6 +25,22 @@ export function AdminHome() {
   const query = params.get("q") ?? "";
   const { state, record, error } = useAdminPreview();
   const retried = !!state.retried;
+  const [retrying, setRetrying] = useState(false);
+  /** 전송 완료로 간주하지 않고 운영자의 재시도 요청만 접수한다. */
+  async function retry() {
+    if (retrying || retried) return;
+    setRetrying(true);
+    try {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+      record("delivery", "알림 재시도 요청", "예시 일정 알림", {
+        retried: true,
+      });
+    } finally {
+      setRetrying(false);
+    }
+  }
   const recommendationSent = state.sentPairs?.some((pair) =>
     pair.startsWith(pendingPosting + "-"),
   );
@@ -109,6 +97,9 @@ export function AdminHome() {
           </Chip>
         }
       />
+      <Link className="svc-btn outline" href="/admin/matches">
+        채용 이의 확인 · 면접 결과 대리 기록
+      </Link>
       <section className="admin-metrics" aria-label="업무 요약">
         <article>
           <span>
@@ -146,8 +137,10 @@ export function AdminHome() {
           <span>
             <Bell size={16} /> 알림 발송 실패
           </span>
-          <b>{retried ? "0" : "1"}</b>
-          <small>{retried ? "재시도 요청 완료" : "10분 전 실패"}</small>
+          <b>1</b>
+          <small>
+            {retried ? "재시도 요청 접수 · 발송 결과 대기" : "10분 전 실패"}
+          </small>
         </article>
       </section>
       <section id="queue" className="svc-panel admin-queue-panel">
@@ -250,18 +243,15 @@ export function AdminHome() {
                       <button
                         type="button"
                         className="admin-retry"
-                        disabled={retried}
-                        onClick={() =>
-                          record(
-                            "delivery",
-                            "알림 재시도 요청",
-                            "예시 일정 알림",
-                            { retried: true },
-                          )
-                        }
+                        disabled={retried || retrying}
+                        onClick={retry}
                       >
                         <RotateCw size={14} />
-                        {retried ? "재시도 요청됨" : "재시도"}
+                        {retried
+                          ? "재시도 요청됨"
+                          : retrying
+                            ? "요청 중"
+                            : "재시도"}
                       </button>
                     ) : (
                       <PageTitleLink
@@ -276,7 +266,10 @@ export function AdminHome() {
           </table>
           {filtered.length === 0 && (
             <div className="admin-no-results">
-              검색 조건에 맞는 업무가 없습니다.
+              검색 조건에 맞는 업무가 없습니다.{" "}
+              <Link className="svc-btn outline" href="/admin">
+                검색 초기화
+              </Link>
             </div>
           )}
         </div>
@@ -285,18 +278,6 @@ export function AdminHome() {
             <AlertCircle size={15} /> 개인정보는 필요한 운영 화면에서만 확인할
             수 있습니다.
           </span>
-          <details className="admin-directory">
-            <summary>
-              전체 화면 목록 <ArrowRight size={14} />
-            </summary>
-            <nav aria-label="화면 목록">
-              {screenLinks.map(([label, href]) => (
-                <Link href={href} key={href}>
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          </details>
         </div>
       </section>
       {error && <p role="alert">{error}</p>}

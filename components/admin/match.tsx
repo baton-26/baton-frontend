@@ -107,6 +107,9 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
         title="구인·매칭 조율"
         description="공고와 익명 프로필의 조건을 비교하고 양쪽에 동시에 추천합니다."
       />
+      <Link href="/admin/matches" className="svc-btn outline">
+        채용 이의 확인 · 면접 결과 대리 기록
+      </Link>
       <div className="admin-match-layout">
         <div className="admin-stack">
           <section className="svc-panel admin-direct">
@@ -317,6 +320,7 @@ export function MatchManagement({ openings }: { openings: DirectOpening[] }) {
           confirmLabel={action === "send" ? "추천 보내기" : "안내 전송"}
           disabled={action === "send" ? blocked : !message.trim()}
         >
+          {error && <p role="alert">{error}</p>}
           {action === "send" ? (
             <>
               <p>
