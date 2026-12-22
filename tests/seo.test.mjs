@@ -418,3 +418,35 @@ test("운영 인증 화면은 이메일 우선이며 준비 중인 간편 로그
     }
   }
 });
+
+test("회원·운영자의 하위 경로도 운영 빌드에서 시연용 기록과 개인정보가 내려가지 않는다", async () => {
+  const Cookie = "baton-board-preview=" + "a".repeat(64);
+  const restricted =
+    /QA-근거|강사 확인 대기|양측 열람 종료|010-0000-1042|연락처 복사|운영자 전용 이력|history@baton\.example|신고 사유를 적어 주세요/;
+  for (const path of [
+    "/account?state=safety",
+    "/account?state=alerts",
+    "/notifications?tab=interview",
+    "/admin/matches/482131/result?state=operator-past",
+    "/admin/reports/report-101",
+    "/admin/reports/report-102",
+  ]) {
+    const { body, head } = await request(path, { Cookie });
+    assert.match(head, /name="robots" content="noindex/, path);
+    assert.doesNotMatch(body, restricted, path);
+    assert.doesNotMatch(body, privateFixtures, path);
+  }
+  for (const suffix of ["result", "schedule", "disclosure"]) {
+    const visible = [];
+    for (const id of ["482131", "482510", "999999"]) {
+      const path = "/matches/" + id + "/" + suffix;
+      const { body, head } = await request(path, { Cookie }, 404);
+      assert.match(head, /name="robots" content="noindex/, path);
+      assert.doesNotMatch(body, restricted, path);
+      const notice = body.match(/<main class="missing-page">.*?<\/main>/s)?.[0];
+      assert.ok(notice, path);
+      visible.push(notice);
+    }
+    assert.equal(new Set(visible).size, 1, suffix);
+  }
+});
