@@ -25,6 +25,12 @@ const accounts: Record<string, AccountSummary> = {
     phone: "010-****-1042",
     provider: "Google",
   },
+  "instructor-history": {
+    name: "면접 결과 예시 강사",
+    email: "history@baton.example",
+    phone: "010-****-0510",
+    provider: "이메일",
+  },
   "instructor-time": {
     name: "시간 조건 예시 강사",
     email: conditionDemoAccounts.time,

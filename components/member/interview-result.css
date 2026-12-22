@@ -181,7 +181,7 @@
   margin-top: 8px;
 }
 .ir-page .svc-btn {
-  min-height: 46px;
+  min-height: 48px;
   white-space: normal;
 }
 @media (max-width: 480px) {
@@ -196,5 +196,77 @@
   }
   .ir-choice > span {
     padding-inline: 3px;
+  }
+}
+
+.ir-page .ir-review {
+  width: min(100%, 652px);
+  margin: 0 auto;
+  justify-items: stretch;
+  gap: 16px;
+  padding: clamp(16px, 4vw, 32px);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.ir-review > strong {
+  font-size: 14px;
+  color: var(--baton-blue);
+}
+.ir-review h1,
+.ir-page .ir-review h2 {
+  font-size: clamp(20px, 3vw, 26px);
+  line-height: 1.4;
+  margin: 0;
+}
+.ir-review .svc-btn {
+  width: 100%;
+  text-align: center;
+}
+.ir-summary,
+.ir-info,
+.ir-issue {
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.ir-summary {
+  background: #f5f7fb;
+  min-width: 0;
+}
+.ir-summary b {
+  display: block;
+  padding-bottom: 10px;
+}
+.ir-summary .ir-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  justify-content: space-between;
+  border: 0;
+  border-top: 1px solid var(--baton-border);
+  padding: 10px 0;
+}
+.ir-summary .ir-facts > div:last-child {
+  padding-bottom: 0;
+}
+.ir-info {
+  background: #eef2ff;
+  color: #2e48af;
+}
+.ir-issue {
+  background: #fff1f2;
+  color: var(--baton-danger);
+}
+.ir-issue button {
+  margin-top: 10px;
+}
+@media (max-width: 480px) {
+  .ir-page .ir-review {
+    font-size: 15px;
+    gap: 14px;
+  }
+  .ir-summary,
+  .ir-info {
+    padding: 14px;
   }
 }

@@ -32,6 +32,8 @@ export async function InterviewScreen({
   if (!access) notFound();
   const { role, state, match, now } = access;
   const result = resultStatus(state, now);
+  if (state.hiringReview?.disputedAt && !interviewOnHold(state))
+    redirect(match.path + "/result");
   const editable = canEditInterview(state, now);
   const closed =
     isFinalResult(result) && result !== "hired" && !state.cancelledBy;

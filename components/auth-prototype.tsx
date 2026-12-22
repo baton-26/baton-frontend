@@ -38,6 +38,7 @@ const previewChoices = [
   { account: "instructor", label: "강사" },
   { account: "operator", label: "운영자" },
   { account: "time", label: "강사 · 시간 변경" },
+  { account: "history", label: "강사 · 채용 확인" },
   { account: "duties", label: "강사 · 업무 변경" },
 ] as const;
 
