@@ -62,7 +62,12 @@ export async function InterviewScreen({
         title={title}
         now={now}
       >
-        <InterviewSync number={number} role={role} revision={state.revision}>
+        <InterviewSync
+          key={[number, role, state.revision].join(":")}
+          number={number}
+          role={role}
+          revision={state.revision}
+        >
           {state.cancelledBy || closed ? (
             <section className="svc-panel rec-stack">
               <p>
@@ -104,7 +109,6 @@ export async function InterviewScreen({
           ) : disclosure ? (
             <Disclosure
               editable={editable}
-              key={state.revision}
               match={match}
               role={role}
               view={disclosureView(state, role, access.fixture.instructor)}
@@ -114,7 +118,6 @@ export async function InterviewScreen({
           ) : (
             <Schedule
               editable={editable}
-              key={state.revision}
               match={match}
               role={role}
               progress={publicSchedule(state, role)}

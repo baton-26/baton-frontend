@@ -1,4 +1,6 @@
 import "server-only";
+import { nextSchedule } from "./schedule-transition";
+import { slotStart } from "@/components/member/interview-slots";
 import { initialWorkspace } from "@/app/owner/_lib/academy-fixtures";
 import { confirmedSlot } from "./interview-result";
 
@@ -33,12 +35,8 @@ export function canEditInterview(state: StoredInterview, now: number) {
   return (
     !interviewOnHold(state) &&
     !currentResult(state) &&
-    (!slot || futureSlot(slot, now))
+    (!slot || slotStart(slot) > now)
   );
-}
-/** 한국 시간으로 이미 시작한 후보는 발송·선택·확정에서 다시 사용하지 않는다. */
-function futureSlot(slot: Slot, now: number) {
-  return Date.parse(slot.date + "T" + slot.time + ":00+09:00") > now;
 }
 /** 시간 경과로 기본 후보가 모두 무효가 되지 않도록 예시 서버가 다음 세 날짜를 보낸다. */
 function suggestedSlots(now: number): Slot[] {
@@ -168,7 +166,7 @@ export function publicSchedule(
     stage,
     slots:
       role === "owner"
-        ? stage === "accepted"
+        ? stage === "accepted" || stage === "requested"
           ? suggestedSlots(Date.now())
           : slots
         : slots.filter((slot) => slot.enabled),
@@ -178,22 +176,7 @@ export function publicSchedule(
     selection,
   };
 }
-/** 자유 입력 내용을 포함할 수 없도록 시각·날짜·식별자가 유효한 후보만 허용한다. */
-function validSlot(slot: Slot) {
-  return (
-    !!slot &&
-    typeof slot.id === "string" &&
-    /^(?:slot-\d+|[a-f\d-]{36})$/.test(slot.id) &&
-    typeof slot.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(slot.date) &&
-    Number.isFinite(Date.parse(slot.date)) &&
-    new Date(slot.date).toISOString().slice(0, 10) === slot.date &&
-    typeof slot.time === "string" &&
-    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot.time) &&
-    typeof slot.enabled === "boolean"
-  );
-}
-/** 기존 일정 선택 동작을 그 단계의 당사자만 제출할 수 있게 하고 최신 버전에 한 번만 적용한다. */
+/** 최신 회차 검증과 시간·알림 저장을 한 번에 처리한다. */
 export async function changeInterview(
   number: string,
   role: MatchRole,
@@ -204,68 +187,8 @@ export async function changeInterview(
   return updateInterview(
     number,
     role,
-    (state) => {
-      if (
-        state.revision !== revision ||
-        state.stage === "confirmed" ||
-        interviewOnHold(state)
-      )
-        return null;
-      if (
-        role === "owner" &&
-        change.stage === "offered" &&
-        typeof change.venue === "string" &&
-        change.venue.length <= 200 &&
-        Array.isArray(change.slots) &&
-        change.slots.every(validSlot) &&
-        change.slots.some((s) => s.enabled) &&
-        change.slots.every((s) => !s.enabled || futureSlot(s, Date.now())) &&
-        new Set(change.slots.map((s) => s.date + "T" + s.time)).size ===
-          change.slots.length &&
-        new Set(change.slots.map((s) => s.id)).size === change.slots.length
-      ) {
-        return {
-          ...state,
-          stage: "offered",
-          venue: change.venue.trim() || defaultVenue,
-          slots: change.slots.map(({ id, date, time, enabled }) => ({
-            id,
-            date,
-            time,
-            enabled,
-          })),
-          selection: undefined,
-        };
-      }
-      if (role === "instructor" && state.stage === "offered") {
-        if (
-          change.stage === "selected" &&
-          state.slots.some(
-            (s) =>
-              s.enabled &&
-              s.id === change.selection &&
-              futureSlot(s, Date.now()),
-          )
-        ) {
-          return { ...state, stage: "selected", selection: change.selection };
-        }
-        if (change.stage === "requested") {
-          return { ...state, stage: "requested", selection: undefined };
-        }
-      }
-      if (
-        role === "owner" &&
-        state.stage === "selected" &&
-        change.stage === "confirmed" &&
-        state.slots.some(
-          (s) =>
-            s.enabled && s.id === state.selection && futureSlot(s, Date.now()),
-        )
-      ) {
-        return { ...state, stage: "confirmed" };
-      }
-      return null;
-    },
+    (state) =>
+      nextSchedule(state, role, revision, change, Date.now(), defaultVenue),
     true,
   );
 }
@@ -275,10 +198,7 @@ export function disclosureView(
   role: MatchRole,
   instructor: string,
 ): DisclosureView {
-  const slot =
-    state.stage === "confirmed" && !interviewOnHold(state)
-      ? (state.slots.find((s) => s.id === state.selection) ?? null)
-      : null;
+  const slot = interviewOnHold(state) ? null : (confirmedSlot(state) ?? null);
   const allowed = hasDisclosure(state);
   const place = state.venue || defaultVenue;
   const owner = { name: academy.name, phone: academy.phone, place };

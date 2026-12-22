@@ -6,7 +6,6 @@ import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { saveConsent } from "@/app/matches/_lib/interview-actions";
 import { CancelInterview, VenueEditor } from "./interview-controls";
 import { Heading, Action, Pill } from "./ui";
-import { slotLabels } from "./match-preview";
 import type {
   DisclosureView,
   InterviewChangeView,
@@ -14,7 +13,8 @@ import type {
   ReleasedContact,
 } from "./interview-types";
 import { InterviewNotice, interviewLabel } from "./interview-condition";
-import { useContactVisibility } from "./interview-sync";
+import { useInterviewStatus } from "./interview-sync";
+import { InterviewStep, InterviewTime } from "./interview-step";
 import type { MatchRole } from "./recommendations";
 
 /** 동의할 당사자와 상대의 정보를 명확하게 구분하고 실제 공개 항목만 나열한다. */
@@ -22,19 +22,21 @@ function ContactFields({
   data,
   academy,
   place,
+  peer = false,
 }: {
   data: ReleasedContact;
   academy: boolean;
   place?: string;
+  peer?: boolean;
 }) {
   return (
     <dl className="iv-details">
       <div>
-        <dt>{academy ? "학원명" : "이름"}</dt>
+        <dt>{academy ? "학원명" : peer ? "강사 이름" : "이름"}</dt>
         <dd>{data.name}</dd>
       </div>
       <div>
-        <dt>{academy ? "담당자 연락처" : "연락처"}</dt>
+        <dt>{academy ? "담당자 연락처" : peer ? "강사 연락처" : "연락처"}</dt>
         <dd>
           <a href={"tel:" + data.phone.replaceAll("-", "")}>{data.phone}</a>
         </dd>
@@ -70,8 +72,12 @@ export function Disclosure({
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
   const owner = role === "owner";
-  const visible = useContactVisibility();
-  const contact = visible ? view.contact : null;
+  const { status, check } = useInterviewStatus();
+  const [rechecked, setRechecked] = useState(false);
+  const [copyResult, setCopyResult] = useState<"done" | "failed" | null>(null);
+  const [copying, setCopying] = useState(false);
+  const label = interviewLabel(match, role);
+  const contact = status === "public" ? view.contact : null;
   const place = owner ? view.mine?.place : contact?.place;
   const expected = owner
     ? "강사 이름 · 강사 연락처"
@@ -99,11 +105,142 @@ export function Disclosure({
       }
     });
   }
+  /** 이미 동의한 뒤에는 상태만 조회한다. 상대 동의를 추정하거나 다시 제출하지 않는다. */
+  function recheck() {
+    if (pending) return;
+    setMessage("");
+    start(async () => {
+      const result = await check();
+      if (result === "private" && !view.contact) setRechecked(true);
+      else if (result === "error" || result === "checking")
+        setMessage(
+          "동의 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+        );
+      else if (result === "public" && view.contact) {
+        router.refresh();
+        setMessage("면접 진행 상태를 다시 확인했어요.");
+      } else if (result !== "changed" || status === "changed") router.refresh();
+    });
+  }
+
+  /** 복사 직전에도 권한이 유효한지 확인하고 결과에는 전화번호를 남기지 않는다. */
+  async function copyPhone() {
+    if (!contact || copying) return;
+    setCopying(true);
+    try {
+      if ((await check()) !== "public") return;
+      await navigator.clipboard.writeText(contact.phone);
+      setCopyResult("done");
+    } catch {
+      setCopyResult("failed");
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  const back = (
+    <Link href={match.path + "/schedule"} className="svc-back">
+      ← 면접 일정으로
+    </Link>
+  );
+  const changes = change?.status === "notice" && (
+    <InterviewNotice change={change} />
+  );
+  const checkButton = (
+    <Action disabled={pending} onClick={recheck}>
+      {pending ? "확인 중…" : "동의 상태 다시 확인"}
+    </Action>
+  );
+  // 기존 공개 응답이 있어도 현재 권한이 확인되지 않은 탭에서는 이전 연락처와 장소를 사용하지 않는다.
+  if ((view.contact && !contact) || status === "changed") {
+    return (
+      <div className="rec-page iv-page">
+        {back}
+        <section className="svc-panel rec-stack" role="status">
+          <h1>
+            {status === "error"
+              ? "공개 상태를 확인하지 못했어요"
+              : "공개 상태를 확인하고 있어요"}
+          </h1>
+          <p>현재 열람 권한을 확인할 때까지 상대 정보는 표시하지 않아요.</p>
+          {checkButton}
+        </section>
+      </div>
+    );
+  }
+  if (copyResult && contact) {
+    const done = copyResult === "done";
+    return (
+      <div className="rec-page iv-page">
+        <InterviewStep
+          icon="contact"
+          label={label}
+          title={done ? "연락처를 복사했어요" : "연락처를 복사하지 못했어요"}
+          description={
+            done
+              ? "이 면접을 위한 연락에만 사용해 주세요."
+              : "브라우저 권한을 확인하거나 면접 정보에서 번호를 직접 선택해 주세요."
+          }
+        >
+          <p className="iv-tip">
+            면접이 취소되거나 매칭이 종료되면 상대 정보는 다시 보이지 않아요.
+          </p>
+          <div className="iv-actions">
+            {!done && (
+              <Action disabled={copying} onClick={copyPhone}>
+                {copying ? "복사 중…" : "다시 복사"}
+              </Action>
+            )}
+            <Action
+              disabled={copying}
+              variant={done ? "primary" : "outline"}
+              onClick={() => setCopyResult(null)}
+            >
+              면접 정보로 돌아가기
+            </Action>
+          </div>
+        </InterviewStep>
+      </div>
+    );
+  }
+  if (rechecked && view.consented && view.slot && !view.contact) {
+    return (
+      <div className="rec-page iv-page">
+        {back}
+        {changes}
+        <InterviewStep
+          icon="shield"
+          label={label}
+          title="아직 공개 대기 중이에요"
+          description="내 동의가 저장됐어요. 양측의 동의가 확인되면 상대 정보를 볼 수 있어요."
+          slot={view.slot}
+        >
+          <p className="iv-tip" role="status">
+            {pending
+              ? "동의 상태를 확인하고 있어요."
+              : message ||
+                "동의 상태를 다시 확인했어요. 상대 정보는 계속 비공개예요."}
+          </p>
+          <div className="iv-actions">
+            {checkButton}
+            {editable && (
+              <CancelInterview
+                compact
+                disabled={pending}
+                match={match}
+                role={role}
+                revision={view.revision}
+              />
+            )}
+          </div>
+          {editor}
+        </InterviewStep>
+      </div>
+    );
+  }
   return (
     <div className="rec-page iv-page">
-      <Link href={match.path + "/schedule"} className="svc-back">
-        ← 면접 일정으로
-      </Link>
+      {back}
       <Heading
         eyebrow={interviewLabel(match, role)}
         title={contact ? "양측 동의가 완료됐어요" : "면접 정보 공개 동의"}
@@ -112,7 +249,9 @@ export function Disclosure({
             ? "아래 정보는 이 매칭의 상대에게만 표시돼요."
             : view.consented
               ? "상대의 동의를 기다리고 있어요."
-              : "공개할 정보를 확인하고 한 번에 동의해 주세요."
+              : view.slot && view.mine
+                ? "공개할 정보를 확인하고 한 번에 동의해 주세요."
+                : "일정을 확정한 뒤에 공개할 정보를 확인할 수 있어요."
         }
         action={
           <Pill tone={contact ? "green" : "blue"}>
@@ -126,7 +265,7 @@ export function Disclosure({
           </Pill>
         }
       />
-      {change?.status === "notice" && <InterviewNotice change={change} />}
+      {changes}
       {contact && view.previousVenue && (
         <section className="iv-stamp">
           <h2>{owner ? "면접 장소를 변경했어요" : "면접 장소가 변경됐어요"}</h2>
@@ -153,21 +292,25 @@ export function Disclosure({
                 <h2>
                   {owner ? "강사 연락처와 면접 장소" : "학원과 면접 장소"}
                 </h2>
-                <ContactFields data={contact} academy={!owner} place={place} />
+                <ContactFields
+                  data={contact}
+                  academy={!owner}
+                  place={place}
+                  peer
+                />
                 {editor}
-                <Action
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(contact.phone);
-                      setMessage("연락처를 복사했어요.");
-                    } catch {
-                      setMessage("표시된 전화번호를 직접 선택해 주세요.");
-                    }
-                  }}
-                >
-                  연락처 복사
-                </Action>
+                <div className="iv-actions">
+                  <Action
+                    variant="outline"
+                    disabled={copying}
+                    onClick={copyPhone}
+                  >
+                    {copying ? "복사 중…" : "연락처 복사"}
+                  </Action>
+                  <Action href={"tel:" + contact.phone.replaceAll("-", "")}>
+                    전화
+                  </Action>
+                </div>
               </>
             ) : view.consented ? (
               <>
@@ -178,7 +321,9 @@ export function Disclosure({
                 </p>
                 <div className="iv-stamp">공개 예정 · {expected}</div>
                 {editor}
-                <Action onClick={() => router.refresh()}>면접 정보 확인</Action>
+                <Action disabled={pending} onClick={recheck}>
+                  {pending ? "확인 중…" : "면접 정보 확인"}
+                </Action>
               </>
             ) : (
               <>
@@ -203,13 +348,14 @@ export function Disclosure({
                 <label className="iv-check">
                   <input
                     type="checkbox"
+                    disabled={pending}
                     checked={checked}
                     onChange={(event) => setChecked(event.target.checked)}
                   />
                   위의 내 정보 전체를 이번 면접 상대에게 공개하는 데 동의합니다.
                 </label>
                 <Action disabled={!checked || pending} onClick={consent}>
-                  정보 공개에 동의
+                  {pending ? "동의 저장 중…" : "정보 공개에 동의"}
                 </Action>
               </>
             )}
@@ -218,19 +364,31 @@ export function Disclosure({
           <aside className="svc-panel rec-stack">
             <h2>확정된 면접</h2>
             <b>
-              {slotLabels(view.slot).date} {slotLabels(view.slot).time}
+              <InterviewTime slot={view.slot} />
             </b>
             <p>{interviewLabel(match, role)}</p>
             {showResult ? (
               <Action href={match.path + "/result"}>면접 결과 확인</Action>
             ) : (
-              <p>확정한 시간에 면접을 진행해 주세요.</p>
+              <>
+                <p>확정한 시간에 면접을 진행해 주세요.</p>
+                {contact && (
+                  <Action
+                    variant="outline"
+                    disabled={pending}
+                    onClick={recheck}
+                  >
+                    {pending ? "확인 중…" : "면접 진행 상태 확인"}
+                  </Action>
+                )}
+              </>
             )}
             {editable && (
               <CancelInterview
                 match={match}
                 role={role}
                 revision={view.revision}
+                disabled={pending}
               />
             )}
           </aside>
