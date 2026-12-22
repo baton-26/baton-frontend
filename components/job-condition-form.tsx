@@ -51,6 +51,7 @@ import {
   OTHER_SUBJECT,
   SAMPLE_DRAFT,
   jobRows,
+  jobChanges,
   readStoredJob,
   type JobConditions,
 } from "./job-conditions";
@@ -72,7 +73,7 @@ export function JobConditionForm({
   initialChange?: ChangeReview | null;
 }) {
   const router = useRouter();
-  const { academy, academies, jobs, now } = useOwnerAcademy();
+  const { academy, academies, jobs, now, setPublished } = useOwnerAcademy();
   const [academyId, setAcademyId] = useState(record?.academyId ?? academy.id);
   const school = academies.find((a) => a.id === academyId) ?? academy;
   const postingRegion =
@@ -130,6 +131,9 @@ export function JobConditionForm({
     ...(state === "review" ? { deadlineTime: "18:00" } : {}),
   };
   const job = edited ?? initial;
+  const changes = editing ? jobChanges(record.job, job) : [];
+  const schoolInput = useRef<HTMLSelectElement>(null);
+  const [showStatus, setShowStatus] = useState(false);
   const otherSubjectInput = useRef<HTMLInputElement>(null);
   const hasOtherSubject = job.subjects.includes(OTHER_SUBJECT);
   const [errors, setErrors] = useState<Record<string, string>>(
@@ -331,7 +335,8 @@ export function JobConditionForm({
         );
       } else {
         setReview(false);
-        router.push("/owner/jobs/" + saved.id);
+        if (!editing) setPublished({ id: saved.id, version: saved.version });
+        router.replace("/owner/jobs/" + saved.id);
       }
       announceAcademyChange();
     } catch {
@@ -347,8 +352,8 @@ export function JobConditionForm({
 
   return (
     <div className="cf-form-page">
-      <a className="cf-back" href="/owner">
-        <ArrowLeft size={15} /> 내 구인으로
+      <a className="cf-back" href={editing ? "/owner/jobs/" + jobId : "/owner"}>
+        <ArrowLeft size={15} /> {editing ? "수정 취소" : "내 구인으로"}
       </a>
       <div className="svc-page-heading">
         <div>
@@ -356,7 +361,13 @@ export function JobConditionForm({
             구인 관리 / {editing ? "구인 수정" : "새 구인"}
           </div>
           <h1>{editing ? "구인 조건 수정" : "구인 조건 작성"}</h1>
-          <p>조건을 선택하면 미리보기에 바로 반영돼요.</p>
+          <p>
+            {editing
+              ? "기존 공고에 저장된 조건을 불러왔어요. 변경할 내용을 확인해 주세요."
+              : activeDraft
+                ? "임시 저장한 근무 지역과 구인 조건을 불러왔어요."
+                : "조건을 선택하면 미리보기에 바로 반영돼요."}
+          </p>
         </div>
         <span className="cf-draft-badge">{recruitmentLabels[stage]}</span>
       </div>
@@ -369,15 +380,75 @@ export function JobConditionForm({
           {statusLabel[school.status]}
         </span>
       </div>
-      {school.status !== "approved" && (
-        <p className="cf-draft-notice">
-          이 학원은 초안을 저장할 수 있어요. 인증이 완료되면 모집을 시작할 수
-          있어요.
-        </p>
+      {!editing && school.status !== "approved" && (
+        <section
+          className="svc-panel jr-verification"
+          aria-label="모집 시작 제한"
+        >
+          <h2>
+            {school.status === "pending"
+              ? "학원 인증을 기다리고 있어요"
+              : "학원 인증이 필요해요"}
+          </h2>
+          <p>
+            인증이 끝난 뒤 모집을 시작할 수 있어요. 작성 중인 공고는 임시 저장할
+            수 있어요.
+          </p>
+          <div className="jr-next-actions">
+            <button
+              type="button"
+              className="cf-button outline"
+              onClick={() => setShowStatus(true)}
+            >
+              인증 상태 확인
+            </button>
+            {academies.length > 1 && (
+              <button
+                type="button"
+                className="cf-button outline"
+                onClick={() => schoolInput.current?.focus()}
+              >
+                다른 학원 선택
+              </button>
+            )}
+            <button
+              type="button"
+              className="cf-button primary"
+              disabled={busy}
+              onClick={() => save(true)}
+            >
+              초안 임시 저장
+            </button>
+          </div>
+          <ConditionDialog
+            open={showStatus}
+            onClose={() => setShowStatus(false)}
+            title={school.label + " 인증 상태"}
+          >
+            <p className="cf-review-description">
+              {statusLabel[school.status]} · 신청 {school.submissions.length}회
+            </p>
+            <p>
+              인증 정보 변경과 보완 신청은 해당 학원의 학원 정보에서 할 수
+              있어요.
+            </p>
+            <button
+              type="button"
+              className="cf-button primary"
+              onClick={() => setShowStatus(false)}
+            >
+              구인 초안 작성
+            </button>
+          </ConditionDialog>
+        </section>
       )}
       {draft && (
         <div className="cf-draft-notice">
-          <span>이어서 작성할 초안이 있어요.</span>
+          <span>
+            {remoteDraft
+              ? `임시 저장한 공고 · ${remoteDraft.job.title || "제목 미입력"} · ${remoteDraft.job.region || "지역 미선택"} · ${remoteDraft.job.board ? "게시판 공개" : "비공개"}`
+              : "이어서 작성할 초안이 있어요."}
+          </span>
           <button type="button" disabled={busy} onClick={restoreDraft}>
             이어서 작성
           </button>
@@ -401,6 +472,7 @@ export function JobConditionForm({
             </p>
             <div className="cf-select">
               <select
+                ref={schoolInput}
                 id="jr-academy"
                 value={school.id}
                 disabled={editing || busy}
@@ -418,6 +490,28 @@ export function JobConditionForm({
               <ChevronDown size={17} />
             </div>
           </section>
+          {editing && (
+            <section className="svc-panel jr-edits">
+              <h2>변경 내용</h2>
+              {changes.length ? (
+                <dl>
+                  {changes.map(({ label, from, to }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        <span>변경 전</span> {from}
+                      </dd>
+                      <dd>
+                        <span>변경 후</span> {to}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>수정한 조건이 여기에 표시돼요.</p>
+              )}
+            </section>
+          )}
           <ConditionSection
             number={1}
             title="담당 수업"
@@ -787,7 +881,8 @@ export function JobConditionForm({
               disabled={busy}
               onClick={openReview}
             >
-              입력 내용 검토 <ArrowRight size={16} />
+              {editing ? "변경 내용 검토" : "입력 내용 검토"}{" "}
+              <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -821,6 +916,16 @@ export function JobConditionForm({
         }
       >
         <p className="cf-review-description">{job.title}</p>
+        {editing && changes.length > 0 && (
+          <div className="cf-review-notes">
+            <b>기존 공고에서 달라지는 내용</b>
+            {changes.map(({ label, from, to }) => (
+              <p key={label}>
+                {label} · {from} → {to}
+              </p>
+            ))}
+          </div>
+        )}
         <dl className="cf-review-rows">
           {[
             ["공고를 등록할 학원", school.label],

@@ -187,3 +187,34 @@ export function jobRows(job: JobConditions): [string, string][] {
     ["모집 마감", deadlineLabel(job.deadline, job.deadlineTime)],
   ];
 }
+
+/** 화면에 표시할 값으로 비교해 학년, 요일별 시간, 단기 종료일의 추가·삭제도 표시한다. */
+export function jobChanges(before: JobConditions, after: JobConditions) {
+  /** 익명 미리보기와 구분되는 원장 본인의 검토 항목이다. */
+  function fields(job: JobConditions) {
+    return new Map<string, string>([
+      ["구인 제목", job.title],
+      ...jobRows(job),
+      ["필요 경력", job.experience],
+      ["수업 외 업무", job.duties.join(" · ")],
+      ["담당 수업·필수 조건", job.description],
+      ["추가 안내", job.note],
+      [
+        "협의 가능한 조건",
+        Object.entries(job.flexibility)
+          .filter(([, value]) => value === "협의 가능")
+          .map(([label]) => label)
+          .join(" · "),
+      ],
+    ]);
+  }
+  const original = fields(before);
+  const current = fields(after);
+  return [...new Set([...original.keys(), ...current.keys()])].flatMap(
+    (label) => {
+      const from = original.get(label) || "없음";
+      const to = current.get(label) || "없음";
+      return from === to ? [] : [{ label, from, to }];
+    },
+  );
+}

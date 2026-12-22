@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ACADEMY_REGION_KEY, resolveWorkRegion } from "../work-regions";
 import { usePreviewValue, ownerWorkspaceChangeKey } from "../preview-storage";
@@ -13,7 +13,16 @@ type OwnerData = {
   jobs: OwnerRecruitment[];
   now: number;
 };
-const AcademyContext = createContext<OwnerData | null>(null);
+/** 등록 응답을 받은 탭에서만 같은 버전의 모집 시작 안내를 보여 준다. */
+type Published = Pick<OwnerRecruitment, "id" | "version"> | null;
+
+const AcademyContext = createContext<
+  | (OwnerData & {
+      published: Published;
+      setPublished: (value: Published) => void;
+    })
+  | null
+>(null);
 
 /** 다른 탭에는 학원 정보 대신 다시 조회해야 한다는 신호만 보낸다. */
 export function announceAcademyChange() {
@@ -40,6 +49,7 @@ export function AcademyProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const [published, setPublished] = useState<Published>(null);
   useEffect(() => {
     /** 학원 또는 로그인 상태가 바뀌면 현재 요청의 권한으로 다시 조회한다. */
     function sync(event: StorageEvent) {
@@ -65,7 +75,9 @@ export function AcademyProvider({
     return () => clearTimeout(timer);
   }, [jobs, now, router]);
   return (
-    <AcademyContext.Provider value={{ workspace, jobs, now }}>
+    <AcademyContext.Provider
+      value={{ workspace, jobs, now, published, setPublished }}
+    >
       {children}
     </AcademyContext.Provider>
   );
@@ -84,5 +96,12 @@ export function useOwnerAcademy() {
     active.id === mainAcademyId && !active.basicSaved && legacy !== null
       ? { ...active, region: resolveWorkRegion(legacy).full || "" }
       : active;
-  return { academy, academies: workspace.academies, jobs, now };
+  return {
+    academy,
+    academies: workspace.academies,
+    jobs,
+    now,
+    published: data.published,
+    setPublished: data.setPublished,
+  };
 }
