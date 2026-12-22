@@ -9,6 +9,7 @@ import {
 } from "../condition-controls";
 import { AUDIENCES, SUBJECTS } from "../job-options";
 import { OtherSubjectField } from "../other-subject-field";
+import { academyMunicipalities } from "./profile";
 import type { ExcludedAcademy, ProfileErrors, Teaching } from "./profile";
 
 /** 과목별 담당 대상을 편집하고 이미 추가한 과목은 다음 행에서 제외한다. */
@@ -143,10 +144,18 @@ export function TeachingFields({
 
 /** 이름과 선택 입력 전화번호로 여러 학원을 편집한다. 회원 조회나 자동 완성을 실행하지 않는다. */
 export function ExcludedSchools({
+  onSave,
+  saving,
+  saved,
+  locked,
   rows,
   errors,
   onChange,
 }: {
+  onSave: () => void;
+  saving: boolean;
+  saved: boolean;
+  locked: boolean;
   rows: ExcludedAcademy[];
   errors: ProfileErrors;
   onChange: (rows: ExcludedAcademy[], clear: string[]) => void;
@@ -156,7 +165,12 @@ export function ExcludedSchools({
 
   /** 추가한 학원 이름에 바로 입력할 수 있게 한다. */
   function add() {
-    const row = { id: "new-school-" + ++sequence.current, name: "", phone: "" };
+    const row = {
+      id: "new-school-" + ++sequence.current,
+      name: "",
+      municipality: "",
+      phone: "",
+    };
     flushSync(() => onChange([...rows, row], []));
     section.current
       ?.querySelector<HTMLInputElement>('[data-row="' + row.id + '"] input')
@@ -164,10 +178,19 @@ export function ExcludedSchools({
   }
 
   /** 편집한 행과 필드만 교체한다. */
-  function edit(index: number, field: "name" | "phone", value: string) {
+  function edit(
+    index: number,
+    field: "name" | "municipality" | "phone",
+    value: string,
+  ) {
     onChange(
       rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
-      ["excluded." + index + "." + field],
+      field === "phone"
+        ? ["excluded." + index + ".phone"]
+        : [
+            "excluded." + index + ".name",
+            "excluded." + index + ".municipality",
+          ],
     );
   }
 
@@ -182,10 +205,10 @@ export function ExcludedSchools({
         제외할 학원 <small>선택</small>
       </h2>
       <p>
-        등록한 학원에는 내 프로필이 보이지 않고, 그 학원의 공고도 나에게 보이지
-        않아요.
+        등록한 학원과는 서로 추천되지 않아요. 공개 게시판의 공고는 계속 확인할
+        수 있어요.
         <br />
-        전화번호를 함께 적으면 더 정확하게 숨겨져요.
+        학원 이름과 소재 지역은 필수이며 전화번호는 선택이에요.
       </p>
       {rows.map((row, i) => (
         <div className="ip-row" key={row.id} data-row={row.id}>
@@ -199,9 +222,24 @@ export function ExcludedSchools({
               type="text"
               autoComplete="off"
               required
+              placeholder="학원 이름 입력"
+              maxLength={120}
               value={row.name}
               aria-invalid={Boolean(errors["excluded." + i + ".name"])}
               onChange={(e) => edit(i, "name", e.target.value)}
+            />
+          </ConditionField>
+          <ConditionField
+            label="학원 소재 지역"
+            required
+            error={errors["excluded." + i + ".municipality"]}
+          >
+            <ConditionSelect
+              label={"제외할 학원 소재 지역 " + (i + 1)}
+              value={row.municipality ?? ""}
+              options={academyMunicipalities}
+              placeholder="시·군·구 선택"
+              onChange={(value) => edit(i, "municipality", value)}
             />
           </ConditionField>
           <ConditionField
@@ -210,6 +248,8 @@ export function ExcludedSchools({
           >
             <input
               type="tel"
+              maxLength={30}
+              placeholder="전화번호 입력"
               autoComplete="off"
               aria-label={"제외할 학원 전화번호 " + (i + 1)}
               value={row.phone}
@@ -235,6 +275,22 @@ export function ExcludedSchools({
       <button type="button" className="cf-button outline" onClick={add}>
         + 학원 추가
       </button>
+      <div className="ip-privacy-note">
+        이 학원과 진행 중인 추천과 예정된 면접이 있다면 함께 종료돼요. 이미
+        진행한 면접 기록은 남고, 서로의 개인정보는 더 볼 수 없어요.
+      </div>
+      <button
+        type="button"
+        className="cf-button primary"
+        disabled={locked}
+        onClick={onSave}
+      >
+        {saving ? "제외 목록 저장 중…" : "제외 목록 저장"}
+      </button>
+      <div role="status">
+        {saved &&
+          "제외 목록을 저장했어요. 다른 희망 조건은 따로 저장해 주세요."}
+      </div>
     </section>
   );
 }

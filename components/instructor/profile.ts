@@ -14,6 +14,7 @@ import {
   type DayTimes,
 } from "../weekly-hours";
 import {
+  SERVICE_REGIONS,
   preferredRegionSummary,
   readPreferredRegions,
   resolveWorkRegion,
@@ -33,7 +34,17 @@ export const PAY_UNITS = ["월급", "시급", "회당"];
 /** 과목 한 개와 이 과목에서 가르칠 수 있는 대상이다. */
 export type Teaching = { id: string; subject: string; grades: string[] };
 /** 강사 본인만 관리하는 등록 정보다. 학원 회원 식별자와 연결하지 않는다. */
-export type ExcludedAcademy = { id: string; name: string; phone: string };
+export type ExcludedAcademy = {
+  id: string;
+  name: string;
+  municipality: string;
+  phone: string;
+};
+
+/** 희망 근무지와 관계없이 서비스 지역의 시·군·구를 선택할 수 있다. */
+export const academyMunicipalities = SERVICE_REGIONS.flatMap(
+  ({ municipalities }) => municipalities.map(({ name }) => name),
+);
 /** 희망 조건 편집용 자료다. 익명 화면에는 이 객체를 전달하지 않는다. */
 export type InstructorProfile = {
   teaching: Teaching[];
