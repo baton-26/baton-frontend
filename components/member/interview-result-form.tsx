@@ -62,6 +62,8 @@ export function InterviewResultForm({
     undecided ? "undecided" : null,
   );
   const [reason, setReason] = useState<AbsenceReason | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [retry, setRetry] = useState<ResultDecision | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const saving = useRef(false);
@@ -69,6 +71,7 @@ export function InterviewResultForm({
   const when = slotLabels(slot);
   /** 다른 진행 여부로 전환하면 화면에서 사라지는 선택값도 함께 비운다. */
   function chooseHeld(next: boolean) {
+    setRetry(null);
     setHeld(next);
     setHiring(null);
     setReason(null);
@@ -78,6 +81,7 @@ export function InterviewResultForm({
   function save(decision: ResultDecision) {
     if (saving.current) return;
     saving.current = true;
+    setRetry(null);
     setError("");
     startTransition(async () => {
       try {
@@ -95,12 +99,98 @@ export function InterviewResultForm({
         if (!decision.held && decision.next === "reschedule")
           router.replace("/matches/" + number + "/schedule");
       } catch {
-        setError("결과를 저장하지 못했어요. 다시 시도해 주세요.");
+        setRetry(decision);
+        setError(
+          "결과를 저장하지 못했어요. 선택한 내용은 그대로예요. 다시 시도해 주세요.",
+        );
       } finally {
         saving.current = false;
       }
     });
   }
+  const issue = error && (
+    <div className="ir-issue" role="alert">
+      <p>{error}</p>
+      {retry && (
+        <button
+          type="button"
+          className="svc-btn outline"
+          disabled={pending}
+          onClick={() => save(retry)}
+        >
+          다시 시도
+        </button>
+      )}
+    </div>
+  );
+  if (choosing)
+    return (
+      <section
+        className="svc-panel ir-panel ir-review"
+        aria-busy={pending}
+        aria-labelledby="ir-recruit"
+      >
+        <strong>면접 결과 / 채용 기록</strong>
+        <h2 id="ir-recruit">이 공고의 모집을 종료할까요?</h2>
+        <p>
+          모집을 계속해도 채용 결과는 기록돼요. 강사에게는 채용 사실 확인을
+          요청해요.
+        </p>
+        <div className="ir-summary">
+          <b>
+            TC-{number} · {posting}
+          </b>
+          <dl className="ir-facts">
+            <div>
+              <dt>면접 진행 여부</dt>
+              <dd>진행함</dd>
+            </div>
+            <div>
+              <dt>채용 결과</dt>
+              <dd>채용</dd>
+            </div>
+          </dl>
+        </div>
+        <p className="ir-info">
+          공고를 종료하면 새 추천이 멈추고 진행 중인 추천은 유지돼요.
+          <br />
+          모집을 종료하면 채용 결과가 달라져도 공고를 다시 열 수 없어요.
+        </p>
+        {issue}
+        <button
+          type="button"
+          className="svc-btn primary"
+          disabled={pending}
+          onClick={() =>
+            save({ held: true, hiring: "hired", recruitment: "keep" })
+          }
+        >
+          모집 계속하고 채용 기록
+        </button>
+        <button
+          type="button"
+          className="svc-btn outline"
+          disabled={pending}
+          onClick={() =>
+            save({ held: true, hiring: "hired", recruitment: "close" })
+          }
+        >
+          모집 종료하고 채용 기록
+        </button>
+        <button
+          type="button"
+          className="svc-btn outline"
+          disabled={pending}
+          onClick={() => {
+            setChoosing(false);
+            setError("");
+            setRetry(null);
+          }}
+        >
+          결과 선택으로 돌아가기
+        </button>
+      </section>
+    );
   return (
     <section
       className="svc-panel ir-panel"
@@ -161,7 +251,11 @@ export function InterviewResultForm({
                   name="hiring"
                   label={hiringLabels[value]}
                   checked={hiring === value}
-                  onChange={() => setHiring(value)}
+                  onChange={() => {
+                    setHiring(value);
+                    setError("");
+                    setRetry(null);
+                  }}
                 />
               ))}
             </div>
@@ -177,7 +271,10 @@ export function InterviewResultForm({
             disabled={
               pending || !hiring || (undecided && hiring === "undecided")
             }
-            onClick={() => hiring && save({ held: true, hiring })}
+            onClick={() => {
+              if (hiring === "hired" && !onOperatorSave) setChoosing(true);
+              else if (hiring) save({ held: true, hiring });
+            }}
           >
             결과 저장
           </button>
@@ -194,7 +291,11 @@ export function InterviewResultForm({
                   name="reason"
                   label={absenceLabels[value]}
                   checked={reason === value}
-                  onChange={() => setReason(value)}
+                  onChange={() => {
+                    setReason(value);
+                    setError("");
+                    setRetry(null);
+                  }}
                 />
               ))}
             </div>
@@ -224,11 +325,7 @@ export function InterviewResultForm({
           )}
         </>
       )}
-      {error && (
-        <p className="cf-error-summary" role="alert">
-          {error}
-        </p>
-      )}
+      {issue}
     </section>
   );
 }

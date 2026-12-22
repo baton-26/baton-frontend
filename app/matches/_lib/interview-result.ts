@@ -1,4 +1,5 @@
 import "server-only";
+import { requestConfirmation, reviewStatus } from "./hiring-review";
 import type { StoredInterview } from "./interview-change";
 import {
   INTERVIEW_MINUTES,
@@ -7,7 +8,6 @@ import {
 import {
   absenceLabels,
   hiringLabels,
-  isFinalResult,
   type ResultDecision,
   type ResultStatus,
 } from "@/components/member/interview-result-types";
@@ -51,6 +51,8 @@ export function resultStatus(
   now: number,
 ): ResultStatus | undefined {
   const decision = currentResult(state)?.decision;
+  if (decision?.held && decision.hiring === "hired" && state.hiringReview)
+    return reviewStatus(state.hiringReview, now);
   if (decision) return decision.held ? decision.hiring : "not-held";
   const slot = confirmedSlot(state);
   if (slot && now >= interviewEndsAt(slot)) return "recordable";
@@ -88,10 +90,10 @@ export function recordResult(
   const decision = checkedDecision(input);
   if (
     !slot ||
-    !status ||
+    (status !== "recordable" && status !== "undecided") ||
     !decision ||
     state.revision !== revision ||
-    isFinalResult(status)
+    state.hiringReview
   )
     return null;
   if (
@@ -128,5 +130,13 @@ export function recordResult(
     };
   if (!decision.held || decision.hiring === "not-hired")
     return { ...next, consents: {}, lastConsentChange: undefined };
+  if (decision.hiring === "hired") {
+    const choice = input.held ? input.recruitment : undefined;
+    // 대리 기록은 기존 모집 상태만 유지한다.
+    if (choice === undefined)
+      return { ...next, hiringReview: requestConfirmation(now, "unchanged") };
+    if (choice !== "keep" && choice !== "close") return null;
+    return { ...next, hiringReview: requestConfirmation(now, choice) };
+  }
   return next;
 }

@@ -6,6 +6,7 @@ import {
   changeConsent,
   changeInterview,
   changeResult,
+  answerHiring,
 } from "./interview-access";
 import type { ScheduleChange } from "@/components/member/interview-types";
 import type { MatchRole } from "@/components/member/recommendations";
@@ -18,7 +19,23 @@ export async function saveInterviewResult(
   decision: ResultDecision,
 ) {
   const ok = await changeResult(number, revision, decision);
-  if (ok) revalidatePath("/matches/" + number + "/result");
+  if (ok) {
+    revalidatePath("/matches/" + number + "/result");
+    revalidatePath("/matches/" + number + "/disclosure");
+    revalidatePath("/owner");
+    revalidatePath("/jobs");
+  }
+  refresh();
+  return ok;
+}
+/** 응답 전에 권한과 기한을 다시 확인하고 양측의 공개 화면을 무효화한다. */
+export async function saveHiringAnswer(
+  number: string,
+  revision: number,
+  answer: "confirm" | "dispute",
+) {
+  const ok = await answerHiring(number, revision, answer);
+  if (ok) revalidatePath("/matches/" + number + "/disclosure");
   refresh();
   return ok;
 }

@@ -14,6 +14,7 @@ export const previewAccounts = {
   instructor: { role: "instructor", accountId: "instructor-main" },
   operator: { role: "operator", accountId: "operator-main" },
   time: { role: "instructor", accountId: "instructor-time" },
+  history: { role: "instructor", accountId: "instructor-history" },
   duties: { role: "instructor", accountId: "instructor-duties" },
 } as const;
 /** 개발용 화면에서 선택할 수 있는 예시 계정 식별자다. */
