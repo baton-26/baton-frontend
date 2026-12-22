@@ -5,6 +5,7 @@ import {
 } from "@/app/_lib/identifying-text";
 import { AUDIENCES, DUTIES, LESSONS, SUBJECTS } from "@/components/job-options";
 import {
+  academyMunicipalities,
   DURATIONS,
   FLEXIBILITY,
   PAY_UNITS,
@@ -137,15 +138,46 @@ export function checkProfile(raw: InstructorProfile) {
       errors.flexibility = "다섯 조건의 협의 여부를 확인해 주세요.";
     else value.flexibility[key] = choice;
   }
-  value.excluded = raw.excluded.map((school, i) => {
+  value.excluded = checkedExclusions(raw.excluded, errors);
+  return { value, errors: { ...errors, ...profileContactErrors(value) } };
+}
+
+/** 본인이 입력한 이름과 시·군만 비교하며 실제 학원이나 가입 여부는 조회하지 않는다. */
+export function checkedExclusions(
+  rows: InstructorProfile["excluded"],
+  errors: ProfileErrors,
+) {
+  const seen = new Set<string>();
+  return rows.map((school, i) => {
     const name = school.name.trim();
     const phone = school.phone.trim();
-    if (!name) errors["excluded." + i + ".name"] = "학원 이름을 입력해 주세요.";
-    if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || !/\d/.test(phone)))
-      errors["excluded." + i + ".phone"] = "전화번호를 확인해 주세요.";
-    return { id: "school-" + i, name, phone };
+    const municipality = school.municipality ?? "";
+    const field = "excluded." + i;
+    const normalized = name
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "")
+      .replace(/(학원|교습소)$/, "");
+    if (!normalized || name.length > 120)
+      errors[field + ".name"] = "학원 이름을 입력해 주세요.";
+    if (!academyMunicipalities.includes(municipality)) {
+      errors[field + ".municipality"] = "학원 소재 시·군·구를 선택해 주세요.";
+    } else if (normalized) {
+      const key = municipality + ":" + normalized;
+      if (seen.has(key))
+        errors[field + ".name"] =
+          "같은 지역과 이름의 학원을 이미 목록에 입력했어요.";
+      seen.add(key);
+    }
+    if (
+      phone &&
+      (phone.length > 30 ||
+        !/^[0-9 ()-]+$/.test(phone) ||
+        !/^\d{8,11}$/.test(phone.replace(/\D/g, "")))
+    )
+      errors[field + ".phone"] = "전화번호를 확인해 주세요.";
+    return { id: "school-" + i, name, municipality, phone };
   });
-  return { value, errors: { ...errors, ...profileContactErrors(value) } };
 }
 
 /** 달력에 실제로 있는 연·월·일인지 확인한다. */

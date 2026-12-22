@@ -218,7 +218,12 @@ export function ChangePanel({
   }
   const Icon = change.ended ? Info : ArrowLeftRight;
   return (
-    <section className="svc-panel change-panel" aria-label="조건 변경 안내">
+    <section
+      id="match-condition-changes"
+      tabIndex={-1}
+      className="svc-panel change-panel"
+      aria-label="조건 변경 안내"
+    >
       <header>
         <span className="change-icon">
           <Icon size={19} aria-hidden="true" />

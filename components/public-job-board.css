@@ -369,9 +369,6 @@
   display: none;
 }
 .jb-detail,
-.jb-missing {
-  padding-block: 40px 70px;
-}
 .jb-back {
   display: inline-flex;
   min-height: 44px;

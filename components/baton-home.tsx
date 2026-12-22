@@ -37,7 +37,7 @@ const steps = [
     number: "03",
     title: "서로 동의하면 연결돼요",
     description:
-      "둘 다 면접을 희망하면 일정을 조율해요. 공개에 동의한 뒤에 이름과 연락처를 확인해요.",
+      "둘 다 면접을 희망하면 일정을 조율해요. 원장이 일정을 확정하고 양쪽이 공개에 동의하면 이름과 연락처를 확인해요.",
   },
 ];
 
@@ -54,8 +54,8 @@ function SampleProfile() {
             <Building2 size={18} />
           </span>
           <span>
-            <small>학원 구인 · 가상 예시</small>
-            <strong>AC-482131 · 구미시 인동동</strong>
+            <small>조건 매칭 예시 · 학원</small>
+            <strong>학원이 찾는 조건</strong>
           </span>
           <span className="condition-private">
             <LockKeyhole size={13} /> 비공개
@@ -63,8 +63,8 @@ function SampleProfile() {
         </div>
         <div className="condition-card-data">
           <span>
-            <small>과목</small>
-            <b>중등 수학</b>
+            <small>수업과 지역</small>
+            <b>중등 수학 · 구미시</b>
           </span>
           <span>
             <small>시간</small>
@@ -72,7 +72,7 @@ function SampleProfile() {
           </span>
           <span>
             <small>급여</small>
-            <b>월 220–250만 원 · 세전</b>
+            <b>월 220–250만 원</b>
           </span>
         </div>
       </article>
@@ -99,8 +99,8 @@ function SampleProfile() {
             <Users size={18} />
           </span>
           <span>
-            <small>강사 가능 조건 · 가상 예시</small>
-            <strong>TC-482131 · 중등 수학</strong>
+            <small>조건 매칭 예시 · 강사</small>
+            <strong>강사가 원하는 조건</strong>
           </span>
           <span className="condition-private">
             <ShieldCheck size={13} /> 익명
@@ -108,8 +108,8 @@ function SampleProfile() {
         </div>
         <div className="condition-card-data">
           <span>
-            <small>가능 지역</small>
-            <b>구미시</b>
+            <small>지역과 수업</small>
+            <b>구미시 · 중등 수학</b>
           </span>
           <span>
             <small>가능 시간</small>
@@ -117,11 +117,11 @@ function SampleProfile() {
           </span>
           <span>
             <small>희망 급여</small>
-            <b>월 최소 240만 원</b>
+            <b>월 최소 230만 원</b>
           </span>
         </div>
         <div className="condition-overlap">
-          <Check size={14} /> 조건 일치 · 희망 급여가 공고 범위 안에 있어요
+          <Check size={14} /> 조건 일치 · 지역, 시간, 급여가 맞아요
         </div>
       </article>
     </div>
@@ -210,10 +210,6 @@ function Hero({
           ) : (
             <SampleProfile />
           )}
-          <div className="visual-caption" hidden aria-hidden="true">
-            <span className="caption-line" /> 서로의 조건을 확인하는 익명 추천{" "}
-            <span>가상 예시</span>
-          </div>
         </div>
       </div>
       {!webMember && (
@@ -401,8 +397,8 @@ function TrustSection() {
           <span className="section-kicker">YOUR PRIVACY, FIRST</span>
           <h2>내 정보는 내가 공개할 때만.</h2>
           <p>
-            동시 추천 → 양측 면접 희망 → 일정 조율 → 양측 확정·공개 동의 → 면접
-            → 결과.
+            동시 추천 → 양측 면접 희망 → 일정 조율 → 원장 일정 확정 → 양측 정보
+            공개 동의 → 면접 → 결과.
             <br />
             면접 일정 확정과 양측 동의 후에만 상대에게 정보가 공개돼요.
           </p>

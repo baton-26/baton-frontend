@@ -15,6 +15,7 @@ import {
   type OwnerRecruitment,
 } from "../recruitment";
 import { useManagedJobs } from "../public-job-data";
+import { publicNumber } from "../job-identifiers";
 import { jobPay } from "../job-conditions";
 import { ServiceLink, ActionButton, Status, PageHeading } from "./layout";
 
@@ -156,6 +157,9 @@ function JobCard({
         <ArrowRight size={17} />
       </div>
       <div className="svc-job-meta">
+        {state !== "draft" && publicNumber(jobId).startsWith("BT-") && (
+          <span>{publicNumber(jobId)}</span>
+        )}
         <span>{weeklySummary(job.days, job.dayTimes, " / ")}</span>
         <i />
         <span>
