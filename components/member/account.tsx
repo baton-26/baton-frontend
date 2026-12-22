@@ -1,4 +1,6 @@
 "use client";
+import { AccountSafety, type SafetyProps } from "./account-safety";
+import { saveDetails } from "@/app/account/actions";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { signOutBoardExample } from "@/app/jobs/_lib/actions";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
@@ -10,18 +12,20 @@ import type { MatchRole } from "./recommendations";
 import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import { Action, Heading, Pill } from "./ui";
 
 /** 회원 정보와 보안 및 알림 설정을 관리하는 시안을 표시한다. */
 export function Account({
   role,
   profile,
+  safety,
   preferences,
   tab,
 }: {
   role: MatchRole;
   profile: AccountSummary;
+  safety: SafetyProps | null;
   preferences: NoticePreferences;
   tab: string;
 }) {
@@ -33,10 +37,8 @@ export function Account({
     email: profile.email,
     phone: profile.phone,
   });
-  const [feedback, setFeedback] = useState("");
-  const [blocked, setBlocked] = useState(true);
-  const [report, setReport] = useState("");
-  const [reports, setReports] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [editingPhone, setEditingPhone] = useState(false);
   /** 새 탭을 열면 이전 탭의 저장 메시지를 닫는다. */
   function changeTab(next: string) {
@@ -50,31 +52,49 @@ export function Account({
             : "";
     router.replace("/account?role=" + role + state, { scroll: false });
     setSaved(false);
-    setFeedback("");
+    setError("");
   }
-  /** 취소 시 신고 입력을 메모리에서 지운다. */
-  function closeModal() {
-    setModal("");
-    setReport("");
-  }
-  /** 계정 시안에서 확인한 동작에 맞춰 현재 화면 상태를 갱신한다. */
+  /** 로그인 종료와 탈퇴 안내를 구분한다. 실제 회원 탈퇴를 요청하지 않는다. */
   async function confirmAction() {
-    if (modal === "로그아웃") {
+    if (modal === "회원 탈퇴") {
+      setModal("");
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
       await signOutBoardExample();
       announceBoardSessionChange();
       window.location.replace("/auth?mode=login");
-      return;
+    } catch {
+      setError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+      setBusy(false);
     }
-    if (modal === "차단 해제") setBlocked(false);
-    if (modal === "신고하기") setReports([...reports, report.trim()]);
-    setFeedback(
-      modal === "신고하기"
-        ? "새 신고를 접수했어요."
-        : modal === "차단 해제"
-          ? "차단을 해제했어요."
-          : modal + " 절차를 확인했어요. (화면 시안)",
-    );
-    closeModal();
+  }
+  /** 이메일은 그대로 두고 서버가 반환한 마스킹된 연락처만 다시 표시한다. */
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      const details = await saveDetails(
+        account.name,
+        editingPhone ? account.phone : null,
+      );
+      if (!details) throw new Error();
+      setAccount({ ...account, ...details });
+      setEditingPhone(false);
+      setSaved(true);
+    } catch {
+      setError(
+        "변경 내용을 저장하지 못했어요. 이름과 연락처를 확인한 뒤 다시 시도해 주세요.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   const tabs = ["기본 정보", "로그인·보안", "알림 설정", "차단·신고"];
   return (
@@ -107,21 +127,13 @@ export function Account({
           </button>
         </nav>
         <section className="svc2-account-content">
-          {feedback && (
-            <p className="svc-save-feedback" role="status">
-              {feedback}
-            </p>
-          )}
+          {!modal && error && <p role="alert">{error}</p>}
           {tab === "기본 정보" && (
             <>
               <form
                 className="svc-panel"
                 onChange={() => setSaved(false)}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setEditingPhone(false);
-                  setSaved(true);
-                }}
+                onSubmit={save}
               >
                 <div className="svc-panel-head">
                   <div>
@@ -135,6 +147,8 @@ export function Account({
                     <span>이름</span>
                     <input
                       required
+                      disabled={busy}
+                      maxLength={50}
                       value={account.name}
                       onChange={(event) =>
                         setAccount({ ...account, name: event.target.value })
@@ -153,6 +167,7 @@ export function Account({
                         id="account-phone"
                         type="tel"
                         required
+                        disabled={busy}
                         readOnly={!editingPhone}
                         value={account.phone}
                         autoComplete="off"
@@ -183,17 +198,29 @@ export function Account({
                     {editingPhone && (
                       <small>
                         새 연락처를 입력하고 변경 내용을 저장해 주세요.
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="svc2-text-link"
+                          onClick={() => {
+                            setEditingPhone(false);
+                            setAccount({ ...account, phone: profile.phone });
+                            setError("");
+                          }}
+                        >
+                          변경 취소
+                        </button>
                       </small>
                     )}
                   </div>
                 </div>
                 <div className="svc2-account-actions">
-                  <Action type="submit">
+                  <Action type="submit" disabled={busy}>
                     {saved ? "저장 완료" : "변경 내용 저장"}
                   </Action>
                   {saved && (
                     <span className="svc-save-feedback" role="status">
-                      계정 정보를 저장했어요. (화면 시안)
+                      계정 정보를 저장했어요.
                     </span>
                   )}
                 </div>
@@ -259,60 +286,8 @@ export function Account({
           {tab === "알림 설정" && (
             <NotificationSettings initial={preferences} />
           )}
-          {tab === "차단·신고" && (
-            <>
-              <div className="svc-panel">
-                <div className="svc-panel-head">
-                  <div>
-                    <h2>차단한 계정</h2>
-                    <p>차단한 상대와는 새 추천을 받지 않습니다.</p>
-                  </div>
-                </div>
-                {blocked ? (
-                  <div className="svc2-setting-row">
-                    <span>
-                      <b>구미 ○○학원</b>
-                      <small>2026.11.28 차단 · 익명 관계에서만 표시</small>
-                    </span>
-                    <button type="button" onClick={() => setModal("차단 해제")}>
-                      차단 해제
-                    </button>
-                  </div>
-                ) : (
-                  <p>차단한 계정이 없어요.</p>
-                )}
-                <p className="svc-muted">
-                  차단한 상대의 실제 신원 정보는 공개 동의 전 확인할 수
-                  없습니다.
-                </p>
-              </div>
-              <div className="svc-panel">
-                <h2>신고 처리 내역</h2>
-                <div className="svc2-setting-row">
-                  <span>
-                    <b>부정확한 구인 조건 신고</b>
-                    <small>접수 2026.11.25 · 담당자 확인 중</small>
-                  </span>
-                  <Pill tone="amber">검토 중</Pill>
-                </div>
-                {reports.map((reason, index) => (
-                  <div className="svc2-setting-row" key={index}>
-                    <span>
-                      <b>{reason}</b>
-                      <small>새 신고 · 담당자 확인 대기</small>
-                    </span>
-                    <Pill tone="amber">접수</Pill>
-                  </div>
-                ))}
-                <button
-                  className="svc2-text-link"
-                  type="button"
-                  onClick={() => setModal("신고하기")}
-                >
-                  새 신고 접수 <ArrowRight size={15} />
-                </button>
-              </div>
-            </>
+          {tab === "차단·신고" && safety && (
+            <AccountSafety owner={role === "owner"} data={safety} />
           )}
           {tab === "기본 정보" && (
             <div className="svc2-danger-zone">
@@ -329,27 +304,28 @@ export function Account({
       </div>
       {modal && (
         <ConfirmationDialog
-          title={modal + " 확인"}
-          onClose={closeModal}
+          title={
+            modal === "회원 탈퇴"
+              ? "회원 탈퇴 절차를 확인해 주세요"
+              : "로그아웃할까요?"
+          }
+          onClose={() => {
+            if (!busy) {
+              setModal("");
+              setError("");
+            }
+          }}
           onConfirm={confirmAction}
-          disabled={modal === "신고하기" && !report.trim()}
+          disabled={busy}
+          confirmLabel={modal === "회원 탈퇴" ? "확인" : "로그아웃"}
+          closeLabel={modal === "회원 탈퇴" ? "내 계정으로" : "취소"}
         >
-          {modal === "신고하기" ? (
-            <label className="svc-field">
-              신고 사유
-              <textarea
-                value={report}
-                onChange={(event) => setReport(event.target.value)}
-                maxLength={500}
-              />
-            </label>
-          ) : (
-            <p>
-              {modal === "회원 탈퇴"
-                ? "탈퇴 전 진행 중인 면접과 추천을 확인해야 해요. 현재 화면에서는 탈퇴 절차만 확인할 수 있습니다."
-                : modal + "을 진행할까요?"}
-            </p>
-          )}
+          <p>
+            {modal === "회원 탈퇴"
+              ? "탈퇴 전 진행 중인 면접과 추천을 확인해야 해요. 여기서는 탈퇴 절차만 확인할 수 있어요. 계정은 그대로 유지돼요."
+              : "로그아웃하면 다시 로그인해야 합니다."}
+          </p>
+          {error && <p role="alert">{error}</p>}
         </ConfirmationDialog>
       )}
     </>
