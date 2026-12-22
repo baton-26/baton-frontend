@@ -38,6 +38,7 @@ type AdminState = {
   verification?: {
     decision: string;
     reason: string;
+    note?: string;
     checks: VerificationChecks;
   };
   sentPairs?: string[];
@@ -84,6 +85,17 @@ export function useAdminPreview() {
   ) {
     try {
       const current = parse(localStorage.getItem(key));
+      if (
+        (patch.verification && current.verification) ||
+        (patch.retried && current.retried) ||
+        (["report", "profileReport"] as const).some(
+          (k) =>
+            patch[k] && JSON.stringify(current[k]) !== JSON.stringify(state[k]),
+        )
+      ) {
+        setError("다른 화면에서 이미 처리했어요. 최신 기록을 확인해 주세요.");
+        return false;
+      }
       if (
         patch.operatorResult &&
         current.operatorResult !== state.operatorResult

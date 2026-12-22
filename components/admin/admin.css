@@ -1589,3 +1589,48 @@
     padding: 12px;
   }
 }
+
+.admin-cases,
+.admin-cases .ir-panel,
+.admin-shell .member-dialog p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.admin-cases .ir-review .ir-facts > div {
+  align-items: baseline;
+}
+.admin-cases .ir-review dd {
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.admin-cases .case-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.admin-cases .case-confirm input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--baton-blue);
+}
+.admin-shell .member-dialog {
+  overflow: auto;
+  max-height: 90dvh;
+}
+.admin-cases .admin-field textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.admin-shell [role="alert"] {
+  color: var(--baton-danger);
+  overflow-wrap: anywhere;
+}
+.admin-no-results a {
+  margin: 8px;
+}

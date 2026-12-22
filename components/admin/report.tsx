@@ -273,7 +273,11 @@ export function ReportManagement({ profile = false }: { profile?: boolean }) {
             {action}
             {needsDuration ? " · " + duration : ""}
           </p>
+          <p>신고자에게 전달할 결과 · {userResult}</p>
+          <p>운영팀 전용 · 처리 근거 및 내부 기록</p>
           <p>{basis}</p>
+          <p>{internal.trim() || "입력한 내부 기록 없음"}</p>
+          {error && <p role="alert">{error}</p>}
         </ConfirmationDialog>
       )}
     </>
