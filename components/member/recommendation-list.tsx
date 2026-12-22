@@ -124,11 +124,29 @@ export function RecommendationRows({ items }: { items: Recommendation[] }) {
 export function EmptyRecommendations({
   role,
   past = false,
+  historyUrl,
 }: {
+  historyUrl?: string;
   role: MatchRole;
   past?: boolean;
 }) {
   const owner = role === "owner";
+  if (historyUrl)
+    return (
+      <section className="svc-panel rec-empty">
+        <span className="rec-icon" aria-hidden="true">
+          {owner ? <Users size={24} /> : <Building2 size={24} />}
+        </span>
+        <h2>진행 중인 추천이 없어요</h2>
+        <p>
+          조건에 맞는 {owner ? "강사를" : "공고를"} 찾고 있어요. 새로운 추천이
+          도착하면 알림으로 알려드려요.
+        </p>
+        <Link className="svc-btn outline" href={historyUrl} prefetch={false}>
+          지난 추천 보기
+        </Link>
+      </section>
+    );
   return (
     <section className="svc-panel rec-empty">
       <span className="rec-icon">
