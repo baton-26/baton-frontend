@@ -22,11 +22,11 @@ export type InterviewSchedule = {
   venue?: string;
   defaultVenue?: string;
 };
-/** 이전부터 제공하던 일정 화면의 명시적인 네 동작이다. */
+/** 일정 조율 화면에서 사용자가 제출할 수 있는 변경이다. */
 export type ScheduleChange =
   | { stage: "offered"; slots: Slot[]; venue: string }
   | { stage: "selected"; selection: string }
-  | { stage: "requested" | "confirmed" };
+  | { stage: "requested" | "confirmed" | "reschedule" };
 /** 면접 화면에 전달하는 공개 가능 조건이다. */
 export type InterviewSummary = {
   id: string;

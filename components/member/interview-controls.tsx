@@ -17,9 +17,11 @@ import "./interview-controls.css";
 export function VenueInput({
   value,
   address,
+  disabled = false,
   onChange,
 }: {
   value: string;
+  disabled?: boolean;
   address: string;
   onChange: (value: string) => void;
 }) {
@@ -31,12 +33,17 @@ export function VenueInput({
           type="text"
           value={value}
           placeholder={address}
+          disabled={disabled}
           maxLength={200}
           onChange={(event) => onChange(event.target.value)}
         />
       </label>
       {value !== address && (
-        <button type="button" onClick={() => onChange(address)}>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(address)}
+        >
           학원 주소로 되돌리기
         </button>
       )}
@@ -144,7 +151,11 @@ export function CancelInterview({
   match,
   role,
   revision,
+  compact = false,
+  disabled = false,
 }: {
+  compact?: boolean;
+  disabled?: boolean;
   match: InterviewSummary;
   role: MatchRole;
   revision: number;
@@ -173,12 +184,16 @@ export function CancelInterview({
     });
   }
   return (
-    <div className="iv-cancel">
-      <p>
-        면접 전까지 취소할 수 있어요. 취소하면 상대 정보를 다시 볼 수 없어요.
-      </p>
+    <div className={compact ? "iv-compact-cancel" : "iv-cancel"}>
+      {!compact && (
+        <p>
+          면접 전까지 취소할 수 있어요. 취소하면 상대 정보를 다시 볼 수 없어요.
+        </p>
+      )}
       <button
         type="button"
+        className={compact ? "svc-btn outline" : undefined}
+        disabled={disabled || busy}
         onClick={() => {
           setConfirm(true);
           setError("");

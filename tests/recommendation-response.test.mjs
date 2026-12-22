@@ -6,6 +6,11 @@ const root = new URL("../", import.meta.url);
 const hooks = registerHooks({
   /** 프로젝트의 경로 별칭과 확장자 없는 TypeScript 가져오기를 테스트에서 해석한다. */
   resolve(specifier, context, nextResolve) {
+    if (specifier === "next/server")
+      return {
+        url: "data:text/javascript,export const connection=async()=>{}",
+        shortCircuit: true,
+      };
     if (specifier === "next/headers")
       return {
         url: "data:text/javascript,export const cookies=()=>({has:()=>false})",
@@ -35,6 +40,12 @@ const { findParticipantMatch, matchDetail, submitIntent } =
   await import("../app/matches/_lib/match-store.ts");
 const { isPast, formatMatchDeadline, anonymousTitle } =
   await import("../components/member/recommendations.ts");
+const { nextSchedule } =
+  await import("../app/matches/_lib/schedule-transition.ts");
+const { disclosureView, publicSchedule, canEditInterview } =
+  await import("../app/matches/_lib/interview-access.ts");
+const { slotError, offerError, slotStart } =
+  await import("../components/member/interview-slots.ts");
 hooks.deregister();
 
 const match = { round: "first", deadline: "2026-12-09T06:00:00Z" };
@@ -133,4 +144,154 @@ test("공개 후 수정한 양측 필수가 충돌하면 동의를 지우고 기
   assert.deepEqual(ended.consents, {});
   assert.equal(hasDisclosure(ended), false);
   assert.equal(hasDisclosure({ ...state, consents: { owner: true } }), false);
+});
+
+const first = {
+  id: "slot-1",
+  date: "2030-01-01",
+  time: "15:00",
+  enabled: true,
+};
+const second = { ...first, id: "slot-2", time: "15:45" };
+const before = slotStart(first) - 1;
+const initial = { revision: 0, stage: "accepted", slots: [], consents: {} };
+const offer = {
+  stage: "offered",
+  slots: [first, second],
+  venue: "테스트 장소",
+};
+const select = { stage: "selected", selection: second.id };
+const confirm = { stage: "confirmed" };
+const reschedule = { stage: "reschedule" };
+
+/** 저장소와 동일하게 수락한 일정 변경에만 새 버전을 부여한다. */
+function submit(state, role, action, now = before, revision = state.revision) {
+  const next = nextSchedule(state, role, revision, action, now, "기본 장소");
+  return next && { ...next, revision: state.revision + 1 };
+}
+const offered = submit(initial, "owner", offer);
+const chosen = submit(offered, "instructor", select);
+const confirmed = submit(chosen, "owner", confirm);
+const shared = {
+  ...confirmed,
+  consents: { owner: true, instructor: true },
+  previousVenue: "이전 면접 장소",
+  lastConsentChange: { role: "owner", from: 2, through: 3 },
+};
+
+test("한국 시각·중복·겹치는 구간을 확인하고 직전 면접이 끝나는 시각은 허용한다", () => {
+  assert.equal(slotStart(first), Date.parse("2030-01-01T06:00:00Z"));
+  assert.equal(slotError(first, [first], before), "");
+  assert.equal(offerError(offer.slots, before), "");
+  assert.match(
+    offerError([{ ...first, enabled: false }], before),
+    /한 개 이상/,
+  );
+  assert.match(slotError(first, [], before + 1), /지난 시간/);
+  for (const time of ["15:00", "15:44", "14:16"]) {
+    const slots = [first, { ...second, time }];
+    assert.match(offerError(slots, before - 3600000), /이미 등록/);
+    assert.equal(
+      submit(initial, "owner", { ...offer, slots }, before - 3600000),
+      null,
+    );
+  }
+  assert.equal(submit(initial, "owner", { ...offer, slots: [] }), null);
+  assert.equal(submit(initial, "owner", offer, before + 1), null);
+});
+
+test("강사만 하나를 선택하고 원장만 그 시간으로 확정한다. 재전송·이전 회차는 거부한다", () => {
+  assert.equal(submit(initial, "instructor", offer), null);
+  assert.equal(submit(offered, "owner", select), null);
+  assert.equal(submit(offered, "owner", confirm), null);
+  assert.equal(submit(offered, "instructor", select, slotStart(second)), null);
+  assert.equal(submit(chosen, "instructor", confirm), null);
+  assert.equal(submit(chosen, "owner", confirm, slotStart(second)), null);
+  assert.equal(
+    submit(chosen, "owner", confirm, before, offered.revision),
+    null,
+  );
+  assert.equal(submit(chosen, "owner", offer), null);
+  assert.equal(confirmed.selection, second.id);
+  assert.equal(confirmed.stage, "confirmed");
+  assert.equal(submit(confirmed, "owner", confirm), null);
+  assert.equal(submit(confirmed, "instructor", select), null);
+});
+
+test("보내지 않은 후보·면접 장소는 강사의 일정 응답에 포함하지 않는다", () => {
+  const partial = submit(initial, "owner", {
+    ...offer,
+    slots: [first, { ...second, enabled: false }],
+  });
+  const summary = publicSchedule(partial, "instructor");
+  assert.deepEqual(summary.slots, [first]);
+  assert.equal("venue" in summary, false);
+  assert.equal("defaultVenue" in summary, false);
+  assert.equal(submit(partial, "instructor", select), null);
+  assert.equal(
+    submit(partial, "instructor", { ...select, selection: "slot-3" }),
+    null,
+  );
+});
+
+test("확정 전과 동의 대기 중 재조회에서는 상대 정보와 이전 장소가 전달되지 않는다", () => {
+  for (const role of ["owner", "instructor"]) {
+    for (const state of [
+      chosen,
+      confirmed,
+      { ...shared, consents: { [role]: true } },
+      { ...shared, cancelledBy: "owner" },
+    ]) {
+      const view = disclosureView(state, role, "instructor-main");
+      assert.equal(view.contact, null);
+      assert.equal(view.previousVenue, undefined);
+    }
+    assert.equal(disclosureView(chosen, role, "instructor-main").mine, null);
+  }
+  assert.equal(
+    disclosureView(shared, "instructor", "instructor-main").contact.place,
+    offer.venue,
+  );
+  assert.equal(
+    disclosureView(shared, "owner", "instructor-main").contact.place,
+    undefined,
+  );
+});
+
+test("다른 일정 요청과 재조율 시 이전 번호·장소·동의를 재사용하지 않고 새로 확정한다", () => {
+  const requested = submit(offered, "instructor", { stage: "requested" });
+  assert.equal(requested.stage, "requested");
+  assert.equal(requested.scheduleVersion, 2);
+  assert.equal(submit(requested, "instructor", { stage: "requested" }), null);
+  for (const role of ["owner", "instructor"]) {
+    const next = submit(shared, role, reschedule);
+    assert.equal(next.scheduleVersion, 2);
+    assert.equal(next.selection, undefined);
+    assert.deepEqual(next.slots, []);
+    assert.deepEqual(next.consents, {});
+    assert.equal(next.venue, undefined);
+    assert.equal(next.previousVenue, undefined);
+    assert.equal(next.lastConsentChange, undefined);
+    assert.equal(submit(next, role, reschedule), null);
+    const fresh = submit(
+      submit(submit(next, "owner", offer), "instructor", select),
+      "owner",
+      confirm,
+    );
+    assert.equal(hasDisclosure(fresh), false);
+    assert.equal(disclosureView(fresh, role, "instructor-main").contact, null);
+  }
+});
+
+test("면접 시작·취소·조건 충돌로 종료되면 재조율할 수 없다", () => {
+  assert.equal(canEditInterview(shared, slotStart(second)), false);
+  assert.equal(submit(shared, "owner", reschedule, slotStart(second)), null);
+  assert.equal(
+    submit({ ...shared, cancelledBy: "owner" }, "instructor", reschedule),
+    null,
+  );
+  assert.equal(
+    submit({ ...shared, change: { mode: "ended" } }, "owner", reschedule),
+    null,
+  );
 });
