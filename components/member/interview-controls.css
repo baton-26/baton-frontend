@@ -111,9 +111,15 @@
   cursor: pointer;
   flex: 1;
 }
-.iv-page .svc2-date-edit > label span {
-  display: grid;
-  gap: 3px;
+.iv-page .iv-time {
+  min-width: 0;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.iv-page .iv-time > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
   .iv-details > div {
@@ -123,5 +129,223 @@
   .iv-page .svc2-schedule-actions {
     display: grid;
     grid-template-columns: 1fr;
+  }
+}
+
+/* 상태 안내는 기기 너비에 맞게 줄바꿈하고 첫 동작을 모바일에서 위에 배치한다. */
+.iv-page .iv-step,
+.iv-page .iv-choices {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+  line-height: 1.6;
+}
+.iv-page .iv-step {
+  width: min(100%, 716px);
+  padding: clamp(20px, 3vw, 32px);
+  margin-inline: auto;
+  border-radius: 16px;
+}
+.iv-step h1 {
+  margin: 0;
+  font-size: clamp(20px, 2.1vw, 28px);
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--s-ink, #18243c);
+  word-break: keep-all;
+}
+.iv-step h1:focus {
+  outline: none;
+}
+.iv-page .iv-step p,
+.iv-page .iv-choices p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #56627a;
+}
+.iv-page .iv-label,
+.iv-page .iv-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.iv-page .iv-label {
+  color: var(--baton-blue, #3e60da);
+  font-size: 13px;
+  font-weight: 700;
+}
+.iv-page .iv-contact {
+  color: #14735d;
+}
+.iv-label::before,
+.iv-lock::before {
+  content: "";
+  display: block;
+  flex: 0 0 20px;
+  height: 20px;
+  background: center no-repeat;
+}
+.iv-calendar::before {
+  background-image: url("/interview/calendar.svg");
+}
+.iv-shield::before {
+  background-image: url("/interview/shield.svg");
+}
+.iv-contact::before {
+  background-image: url("/interview/contact.svg");
+}
+.iv-lock::before {
+  background-image: url("/interview/lock.svg");
+}
+.iv-summary,
+.iv-offered {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.iv-summary > div {
+  display: grid;
+  grid-template-columns: minmax(72px, 21%) minmax(0, 1fr);
+  gap: 10px;
+}
+.iv-summary dt {
+  color: #56627a;
+}
+.iv-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+.iv-page .iv-tip,
+.iv-offered {
+  padding: 14px;
+  border-radius: 10px;
+  background: #f5f7fb;
+  color: #344463;
+  font-size: 14px;
+}
+.iv-actions {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: 12px;
+}
+.iv-actions > * {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.iv-page .svc-btn {
+  min-height: 48px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.iv-page .iv-compact-cancel > button {
+  width: 100%;
+  color: #b23544;
+  border-color: #f4c8ce;
+}
+.iv-page .svc2-date-edit {
+  cursor: default;
+  padding: 6px 8px 6px 14px;
+}
+.iv-page .svc2-date-edit > label,
+.iv-page .svc2-date-edit button {
+  min-height: 44px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.iv-page .svc2-date-edit button {
+  flex: none;
+  min-width: 44px;
+  padding-inline: 8px;
+}
+.iv-page .svc2-date-edit input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--baton-blue, #3e60da);
+}
+.iv-page .svc2-radio {
+  flex: none;
+}
+.iv-page .svc2-date-option {
+  font-size: 14px;
+  min-height: 60px;
+}
+.iv-page .svc2-date-option:focus-within {
+  outline: 2px solid var(--baton-blue, #3e60da);
+  outline-offset: 2px;
+}
+.iv-page .svc2-date-options,
+.iv-page .svc2-owner-dates {
+  margin: 0;
+}
+.iv-page .iv-venue {
+  margin: 0;
+  padding-bottom: 0;
+}
+.iv-page .iv-warning,
+.iv-page .member-dialog .iv-warning {
+  color: #a32839;
+  background: #fff3f4;
+  border-radius: 10px;
+  padding: 12px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.iv-warning button {
+  display: block;
+  min-height: 44px;
+  text-decoration: underline;
+  font-weight: 700;
+}
+.iv-page .member-dialog {
+  width: min(100% - 32px, 560px);
+  padding: clamp(20px, 4vw, 32px);
+  max-inline-size: calc(100% - 32px);
+  overflow-wrap: anywhere;
+}
+.iv-page .member-dialog::backdrop {
+  background: rgb(13 25 48 / 18%);
+}
+.iv-page .member-dialog .svc2-modal-close {
+  width: 44px;
+  height: 44px;
+  right: 10px;
+  top: 10px;
+}
+.iv-page .member-dialog h2 {
+  margin-right: 38px;
+}
+.iv-page .member-dialog input {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.iv-page .member-dialog-actions {
+  flex-direction: row-reverse;
+}
+.iv-page .member-dialog-actions .quiet {
+  border: 1px solid var(--border);
+}
+@media (max-width: 520px) {
+  .iv-page .iv-actions,
+  .iv-page .member-dialog-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iv-page .iv-choices,
+  .iv-page .iv-step {
+    gap: 14px;
+  }
+  .iv-page .svc2-date-edit,
+  .iv-page .svc2-date-edit > label {
+    gap: 8px;
+  }
+  .iv-page .iv-step {
+    padding: 20px;
   }
 }

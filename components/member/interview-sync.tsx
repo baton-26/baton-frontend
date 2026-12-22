@@ -1,16 +1,25 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MatchRole } from "./recommendations";
 
-const ContactVisible = createContext(true);
+/** 연락처 원문 대신 현재 화면의 버전과 공개 가능 여부만 비교한 결과다. */
+type CheckResult = "checking" | "private" | "public" | "changed" | "error";
+/** 자동 조회와 버튼 재확인은 같은 읽기 전용 요청을 공유한다. */
+type InterviewStatus = {
+  status: CheckResult;
+  check: () => Promise<CheckResult>;
+};
+const Status = createContext<InterviewStatus | null>(null);
 
-/** 다른 기기에서 면접이 취소되면 이미 열린 연락처도 다음 권한 확인에서 지운다. */
-export function useContactVisibility() {
-  return useContext(ContactVisible);
+/** 버전이 다르거나 확인하지 못한 동안에는 이전 화면의 정보를 열지 않는다. */
+export function useInterviewStatus() {
+  const value = useContext(Status);
+  if (!value) throw new Error("면접 상태 확인 영역이 필요합니다.");
+  return value;
 }
 
-/** 화면이 보이는 동안 버전·권한만 조회하고 실제 변화가 있을 때만 화면을 갱신한다. */
+/** 재확인 버튼과 정기 조회가 겹쳐도 같은 응답을 쓰고, 숨긴 탭의 늦은 응답은 폐기한다. */
 export function InterviewSync({
   number,
   revision,
@@ -23,67 +32,96 @@ export function InterviewSync({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [visible, setVisible] = useState(true);
+  const [status, setStatus] = useState<CheckResult>("checking");
+  const verify = useRef<InterviewStatus["check"] | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController();
-    let busy = false;
+    let controller: AbortController | undefined;
+    let pending: Promise<CheckResult> | undefined;
     let lastRefresh: string | undefined;
-    /** 다른 탭과 기기에서 바뀐 상태를 읽는다. 실패하거나 계정이 달라지면 연락처를 가린다. */
-    async function check() {
-      if (document.hidden || busy) return;
-      busy = true;
+    /** 같은 참여자·회차에 대한 명시적인 허용 응답만 유효하다. */
+    async function read(signal: AbortSignal): Promise<CheckResult> {
       try {
-        const result = await fetch("/matches/" + number + "/interview-status", {
-          cache: "no-store",
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(5000),
-          ]),
-        });
-        if (!result.ok && result.status !== 404)
+        const response = await fetch(
+          "/matches/" + number + "/interview-status",
+          {
+            cache: "no-store",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+          },
+        );
+        if (!response.ok && response.status !== 404)
           throw new Error("권한 조회 실패");
-        const status = result.ok ? await result.json() : null;
-        if (controller.signal.aborted) return;
-        const current = status?.role === role && status?.revision === revision;
-        setVisible(!document.hidden && current && status.contact === true);
-        const key = status ? status.role + ":" + status.revision : "gone";
-        if (!current && lastRefresh !== key) {
-          lastRefresh = key;
-          router.refresh();
+        const data = response.ok ? await response.json() : null;
+        if (signal.aborted || document.hidden) return "checking";
+        if (data === null || data.role !== role || data.revision !== revision) {
+          setStatus("changed");
+          const key = data ? data.role + ":" + data.revision : "gone";
+          if (lastRefresh !== key) {
+            lastRefresh = key;
+            router.refresh();
+          }
+          return "changed";
         }
+        const next = data.contact === true ? "public" : "private";
+        setStatus(next);
+        return next;
       } catch {
-        if (!controller.signal.aborted) setVisible(false);
+        if (!signal.aborted) setStatus("error");
+        return "error";
       } finally {
-        busy = false;
+        if (!signal.aborted) pending = undefined;
       }
     }
-    /** 숨겨진 문서에서는 개인정보를 가린 후, 돌아올 때 현재 권한을 확인한다. */
+    /** 현재 탭에서 진행 중인 확인이 있으면 새 요청을 만들지 않는다. */
+    function check() {
+      if (document.hidden) return Promise.resolve<CheckResult>("checking");
+      if (!pending) {
+        controller = new AbortController();
+        pending = read(controller.signal);
+      }
+      return pending;
+    }
+    /** 화면을 벗어나는 순간 공개를 중단하고 복귀 시 새로 검사한다. */
+    function hide() {
+      controller?.abort();
+      pending = undefined;
+      setStatus("checking");
+    }
+    /** 연결이 끊기면 자동 갱신 전에도 수동 재시도를 제공한다. */
+    function offline() {
+      hide();
+      setStatus("error");
+    }
+    /** 백그라운드에서 돌아온 탭만 최신 상태를 조회한다. */
     function visibilityChanged() {
-      if (document.hidden) setVisible(false);
+      if (document.hidden) hide();
       else void check();
     }
-    /** 연결이 끊긴 동안에는 전에 보았던 연락처를 재사용하지 않는다. */
-    function offline() {
-      setVisible(false);
-    }
+    verify.current = check;
     void check();
     const timer = window.setInterval(check, 3000);
     document.addEventListener("visibilitychange", visibilityChanged);
+    window.addEventListener("pagehide", hide);
     window.addEventListener("focus", check);
     window.addEventListener("online", check);
     window.addEventListener("offline", offline);
     return () => {
-      controller.abort();
+      controller?.abort();
+      verify.current = null;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("pagehide", hide);
       window.removeEventListener("focus", check);
       window.removeEventListener("online", check);
       window.removeEventListener("offline", offline);
     };
   }, [number, revision, role, router]);
+
+  /** 사용자가 누른 재확인은 동의를 제출하거나 상대의 상태를 변경하지 않는다. */
+  async function check(): Promise<CheckResult> {
+    return verify.current ? verify.current() : "checking";
+  }
   return (
-    <ContactVisible.Provider value={visible}>
-      {children}
-    </ContactVisible.Provider>
+    <Status.Provider value={{ status, check }}>{children}</Status.Provider>
   );
 }

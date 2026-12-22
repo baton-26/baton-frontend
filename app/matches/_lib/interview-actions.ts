@@ -30,6 +30,8 @@ export async function saveSchedule(
   change: ScheduleChange,
 ) {
   const ok = await changeInterview(number, role, revision, change);
+  if (ok && change.stage === "reschedule")
+    revalidatePath("/matches/" + number + "/disclosure");
   refresh();
   return ok;
 }
