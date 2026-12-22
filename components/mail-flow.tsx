@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, CircleAlert, KeyRound, Mail } from "lucide-react";
+import { CheckCircle2, ShieldAlert, KeyRound, Mail } from "lucide-react";
 import { passwordHint, type MailChallenge } from "@/app/_lib/api/auth-input";
 import { requestPasswordReset } from "@/app/_lib/api/password-reset";
 import { resendVerification } from "@/app/_lib/api/signup";
@@ -147,7 +147,7 @@ function ResetCard({
   const Icon = {
     request: Mail,
     reset: KeyRound,
-    "reset-invalid": CircleAlert,
+    "reset-invalid": ShieldAlert,
     changed: CheckCircle2,
   }[step];
   return (
@@ -156,7 +156,11 @@ function ResetCard({
         <BatonBrand href="/" service />
       </header>
       <main className="mail-stage">
-        <section className="mail-card" aria-labelledby="reset-title">
+        <section
+          className="mail-card"
+          data-invalid={step === "reset-invalid"}
+          aria-labelledby="reset-title"
+        >
           <div className="mail-label">
             <Icon size={21} aria-hidden="true" />
             비밀번호 재설정

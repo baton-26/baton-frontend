@@ -1,41 +1,13 @@
 import Link from "next/link";
-import { BriefcaseBusiness } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
+import { ServiceNotice } from "@/components/service-notice";
 import { Suspense } from "react";
 import { PublicSession } from "@/app/_lib/public-session";
 import Loading from "@/app/loading";
 import { PublicJobBoard } from "@/components/public-job-board";
-import { BoardHeader, PreviewBoardHeader } from "@/components/public-job-detail";
+import { PreviewBoardHeader } from "@/components/public-job-detail";
 import { SERVICE_REGIONS } from "@/components/work-regions";
 import { currentBoardSession, visibleJobs } from "./_lib/board-server";
-
-/** 게시판 준비 중에는 검색이나 주기적인 목록 갱신 없이 이용 안내로 연결한다. */
-function PreparingBoard({ canPreview }: { canPreview: boolean }) {
-  return (
-    <main className="jb-inner jb-missing">
-      <div className="jb-empty">
-        <BriefcaseBusiness size={32} aria-hidden="true" />
-        <h1 className="text-balance">공고 둘러보기를 준비하고 있어요</h1>
-        <p className="text-balance">
-          게시판이 열리면 학원이 공개한 강사 채용공고를 이곳에서 확인할 수 있어요.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link className="svc-btn primary" href="/guide?role=instructor">
-            강사 이용 안내
-          </Link>
-          {canPreview && (
-            <Link
-              className="svc-btn outline"
-              href="/jobs?mode=preview"
-              prefetch={false}
-            >
-              예시 공고 미리보기
-            </Link>
-          )}
-        </div>
-      </div>
-    </main>
-  );
-}
 
 /** 익명 응답에는 동 목록도 포함하지 않고 강사 세션에만 동네 필터를 제공한다. */
 async function Listings({ searchParams }: PageProps<"/jobs">) {
@@ -43,10 +15,40 @@ async function Listings({ searchParams }: PageProps<"/jobs">) {
   const board = await visibleJobs(role, (await searchParams).mode);
   if (board.status === "preparing")
     return (
-      <>
-        <BoardHeader role={role} path="/jobs" />
-        <PreparingBoard canPreview={board.canPreview} />
-      </>
+      <ServiceNotice
+        section="공고 둘러보기"
+        title="공고 둘러보기를 준비하고 있어요"
+        icon={<ClipboardCheck size={32} />}
+        destination="/guide?role=instructor"
+        action="강사 이용 안내"
+        extra={
+          board.canPreview && (
+            <Link
+              className="svc-btn outline"
+              href="/jobs?mode=preview"
+              prefetch={false}
+            >
+              예시 공고 미리보기
+            </Link>
+          )
+        }
+      >
+        게시판이 열리면 학원이 공개한 강사 채용공고를 이곳에서 확인할 수 있어요.
+      </ServiceNotice>
+    );
+
+  // 검색 전 전체가 비어 있을 때만 필터 없는 안내를 표시한다.
+  if (board.jobs.length === 0)
+    return (
+      <ServiceNotice
+        section="공고 둘러보기"
+        title="아직 등록된 공고가 없어요"
+        icon={<ClipboardCheck size={32} />}
+        destination="/"
+        action="메인으로"
+      >
+        학원이 게시판에 공개한 공고가 생기면 이곳에서 확인할 수 있어요.
+      </ServiceNotice>
     );
 
   const cities = SERVICE_REGIONS[0].municipalities.map(

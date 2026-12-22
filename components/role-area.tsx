@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock3 } from "lucide-react";
 import {
   canVisit,
   pageLabel,
@@ -10,6 +10,7 @@ import {
   type Role,
 } from "@/app/_lib/access";
 import { BatonBrand } from "./site-footer";
+import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
 
@@ -40,6 +41,38 @@ export function RoleArea({ path }: { path: PrivatePath }) {
   const { role } = user;
   if (!canVisit(role, path)) return <AccessDenied role={role} />;
   const home = roleHome[role];
+  if (path !== home && path !== "/account") {
+    const title =
+      path === "/proposals" && role === "INSTRUCTOR"
+        ? "추천 공고함"
+        : pageLabel(role, path);
+    return (
+      <ServiceNotice
+        section="서비스 안내"
+        eyebrow={
+          role === "OPERATOR"
+            ? "운영 관리"
+            : role === "OWNER"
+              ? "원장 서비스"
+              : "강사 서비스"
+        }
+        title={title}
+        icon={<Clock3 size={32} />}
+        destination={home}
+        action={pageLabel(role, home) + "으로"}
+        extra={
+          <Link className="svc-btn outline" href="/account">
+            내 계정
+          </Link>
+        }
+      >
+        {path === "/proposals" && role === "INSTRUCTOR"
+          ? "추천 공고를 확인하는 기능을 준비하고 있어요."
+          : `${title} 기능을 준비하고 있어요.`}{" "}
+        준비가 끝나면 이곳에서 확인할 수 있어요.
+      </ServiceNotice>
+    );
+  }
   const menu: PrivatePath[] = [
     "/owner/academy",
     "/owner/jobs/new",
@@ -66,37 +99,24 @@ export function RoleArea({ path }: { path: PrivatePath }) {
                   : "원장 서비스"}
             </span>
             <h1>{pageLabel(role, path)}</h1>
-            {path !== home || role === "OPERATOR" ? (
-              <p>
-                {role === "OPERATOR"
-                  ? "학원 인증 검수와 운영 업무는 준비 중이에요."
-                  : "이 기능은 준비 중이에요. 내 계정에서 로그인 상태를 확인할 수 있어요."}
-              </p>
-            ) : null}
-            {path === home ? (
-              <nav aria-label="회원 메뉴" className="role-menu">
-                {menu
-                  .filter((item) => canVisit(role, item))
-                  .map((item) => (
-                    <Link key={item} href={item} prefetch={false}>
-                      {pageLabel(role, item)}
-                      <ChevronRight size={17} aria-hidden="true" />
-                    </Link>
-                  ))}
-                {role !== "OPERATOR" && (
-                  <Link href="/jobs">
-                    공고 둘러보기 <ArrowRight size={17} aria-hidden="true" />
-                  </Link>
-                )}
-              </nav>
-            ) : (
-              <>
-                <Link href={home} className="auth-submit">
-                  {pageLabel(role, home)}으로 이동
-                </Link>
-                <Link href="/account">내 계정</Link>
-              </>
+            {role === "OPERATOR" && (
+              <p>학원 인증 검수와 운영 업무는 준비 중이에요.</p>
             )}
+            <nav aria-label="회원 메뉴" className="role-menu">
+              {menu
+                .filter((item) => canVisit(role, item))
+                .map((item) => (
+                  <Link key={item} href={item} prefetch={false}>
+                    {pageLabel(role, item)}
+                    <ChevronRight size={17} aria-hidden="true" />
+                  </Link>
+                ))}
+              {role !== "OPERATOR" && (
+                <Link href="/jobs">
+                  공고 둘러보기 <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              )}
+            </nav>
           </section>
         )}
       </main>

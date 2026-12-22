@@ -394,3 +394,27 @@ test("회원용 응답은 검색에서 제외하고 비회원의 매칭 조회�
   assert.ok(unknown.body.includes(notice));
   assert.doesNotMatch(notice, /482131|권한|추천|매칭/);
 });
+
+test("운영 소개에는 조건 예시만 표시하고 양측 동의와 원장 일정 확정을 구분한다", async () => {
+  const { body } = await request("/");
+  assert.match(body, /조건 매칭 예시/);
+  assert.doesNotMatch(body, /(?:TC|AC)-\d{6}|양측 확정/);
+  for (const path of ["/guide?role=owner", "/guide?role=instructor"]) {
+    const guide = await request(path);
+    assert.match(guide.body, /원장 일정 확정 → 양측 정보 공개 동의/);
+  }
+});
+
+test("운영 인증 화면은 이메일 우선이며 준비 중인 간편 로그인은 동작하지 않는다", async () => {
+  for (const mode of ["login", "signup"]) {
+    const { body } = await request("/auth?mode=" + mode);
+    const social = body.match(/<div class="auth-social-grid"[\s\S]*?<\/button>\s*<\/div>/)?.[0];
+    assert.ok(social);
+    assert.equal((social.match(/<button[^>]*disabled/g) ?? []).length, 3);
+    if (mode === "login") assert.ok(body.indexOf('type="email"') < body.indexOf(social));
+    if (mode === "signup" && process.env.BATON_SIGNUP_ENABLED !== "true") {
+      assert.match(body, /기존 계정으로 로그인/);
+      assert.doesNotMatch(body, /<input[^>]*type="(?:email|password)"/);
+    }
+  }
+});
