@@ -21,6 +21,7 @@ const hooks = registerHooks({
   },
 });
 const { apiRequest } = await import("../app/_lib/api/client.ts");
+const { listRegions } = await import("../app/_lib/api/regions.ts");
 const { login, logout, currentSession, memberRequest } =
   await import("../app/_lib/api/session.ts");
 const { signUp, resendVerification, confirmEmail } =
@@ -276,6 +277,79 @@ test("서버 렌더링, 외부 경로, 앱 인증에는 요청을 보내지 않�
 });
 
 const owner = { id: "ea17cf2a-d61e-4e11-97e7-f61ff80deb53", role: "OWNER" };
+
+const province = { id: "4700000000", name: "경상북도", level: "SIDO", parentId: null };
+const city = { id: "4719000000", name: "구미시", level: "SIGUNGU", parentId: province.id };
+const town = { id: "4719010900", name: "형곡동", level: "EUPMYEONDONG", parentId: city.id };
+
+test("지역은 최상위부터 바로 위 코드로만 조회하고 서버 순서와 공개 필드를 유지한다", async (t) => {
+  const second = { ...town, id: "4719010100", name: "원평동" };
+  const requests = mockApi(
+    t,
+    Response.json({ items: [province], nextCursor: null }),
+    Response.json({ items: [city], nextCursor: null }),
+    Response.json({ items: [{ ...town, ignored: true }, second], nextCursor: null }),
+  );
+  assert.deepEqual(await listRegions(owner, null), [province]);
+  assert.deepEqual(await listRegions(owner, province), [city]);
+  assert.deepEqual(await listRegions(owner, city), [town, second]);
+  assert.deepEqual(calls(requests), [
+    "GET /regions",
+    "GET /regions?parentId=4700000000",
+    "GET /regions?parentId=4719000000",
+  ]);
+  assert.ok(requests.every((request) => request.cache === "no-store" && !request.body));
+});
+
+test("지원 지역이 없는 경우와 서버 장애를 구분하고 예시 지역으로 대체하지 않는다", async (t) => {
+  mockApi(t, Response.json({ items: [], nextCursor: null }), problem(503, "UNAVAILABLE"));
+  assert.deepEqual(await listRegions(owner, city), []);
+  await assert.rejects(listRegions(owner, city), { status: 503 });
+});
+
+test("중복 코드, 잘못된 단계·부모·형식과 불완전한 지역 응답을 거부한다", async (t) => {
+  const invalid = [
+    null,
+    { items: [town] },
+    { items: [town], nextCursor: "next" },
+    { items: {}, nextCursor: null },
+    ...[
+      [town, town],
+      [{ ...town, id: 4719010900 }],
+      [{ ...town, id: "47190109ab" }],
+      [{ ...town, parentId: province.id }],
+      [{ ...town, level: "SIGUNGU" }],
+      [{ ...town, name: " " }],
+    ].map((items) => ({ items, nextCursor: null })),
+  ];
+  mockApi(t, ...invalid.map((value) => Response.json(value)));
+  for (const value of invalid)
+    await assert.rejects(listRegions(owner, city), { code: "INVALID_RESPONSE" }, JSON.stringify(value));
+});
+
+test("잘못된 부모와 취소된 지역 요청은 서버에 보내지 않는다", async (t) => {
+  const requests = mockApi(t);
+  await assert.rejects(listRegions(owner, town), TypeError);
+  await assert.rejects(listRegions(owner, { ...city, id: 4719000000 }), TypeError);
+  await assert.rejects(listRegions(owner, { ...city, id: "구미시" }), TypeError);
+  await assert.rejects(listRegions(owner, city, AbortSignal.abort()), { name: "AbortError" });
+  assert.equal(requests.length, 0);
+});
+
+test("세션이 만료되면 지역 조회도 기존 회원 확인 절차를 거쳐 같은 부모만 재조회한다", async (t) => {
+  const requests = mockApi(
+    t,
+    expired(),
+    Response.json(owner),
+    Response.json({ items: [town], nextCursor: null }),
+  );
+  assert.deepEqual(await listRegions(owner, city), [town]);
+  assert.deepEqual(calls(requests), [
+    "GET /regions?parentId=4719000000",
+    "GET /auth/me",
+    "GET /regions?parentId=4719000000",
+  ]);
+});
 
 /** 재발급이 허용된 유일한 오류다. */
 function expired() {

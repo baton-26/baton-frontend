@@ -43,6 +43,20 @@ const hooks = registerHooks({
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
 const { DEFAULT_JOB, jobChanges } = await import("../components/job-conditions.ts");
+const { selectLocalities } = await import("../components/member/region-selection.ts");
+
+test("이름이 같은 읍·면·동도 코드로 구분하고 현재 시·군·구만 선택·해제한다", () => {
+  const province = { id: "4700000000", name: "경상북도" };
+  const city = { id: "4719000000", name: "구미시" };
+  const town = { id: "4719010900", name: "형곡동", parentId: city.id };
+  const other = { id: "9999910100", parentId: "9999900000", label: "테스트도 예시군 형곡동" };
+  const selected = selectLocalities([other], province, city, [town], [town.id, town.id, other.id]);
+  assert.deepEqual(selected, [
+    other,
+    { id: town.id, parentId: city.id, label: "경상북도 구미시 형곡동" },
+  ]);
+  assert.deepEqual(selectLocalities(selected, province, city, [town], []), [other]);
+});
 
 test("구인 검토에는 저장한 공고와 달라진 조건만 남고 단기 종료일 삭제도 표시한다", () => {
   const original = { ...DEFAULT_JOB, duration: "단기 근무", endDate: "2027-03-31" };
