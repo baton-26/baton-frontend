@@ -67,10 +67,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .member-notice-pages .svc2-account-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+    padding: 8px;
+    gap: 4px;
     max-width: 100%;
   }
   .member-notice-pages .svc2-account-nav button {
-    flex: none;
+    min-width: 0;
+    white-space: normal;
+    justify-content: center;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .member-notice-pages .svc2-account-nav button:not(.svc2-logout) svg {
+    display: none;
+  }
+  .member-notice-pages .svc2-account-nav button.svc2-logout {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--baton-border);
   }
   .member-notice-pages .svc2-tabs {
     flex-wrap: wrap;
@@ -82,4 +97,72 @@
   .member-notice-pages .oa-switch-wrap {
     display: none;
   }
+}
+
+.member-safety,
+.member-report-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.member-safety .svc2-setting-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.member-report-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--baton-border);
+  padding: 16px 0;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.member-report-row small {
+  display: block;
+  margin-top: 4px;
+  color: var(--baton-muted);
+}
+.member-report-body {
+  display: grid;
+  gap: 12px;
+}
+.member-report-body .svc-field,
+.member-report-body select,
+.member-report-body textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.member-report-body select {
+  min-height: 44px;
+  border: 1px solid var(--baton-border);
+  background: white;
+  border-radius: 8px;
+  color: inherit;
+  padding: 8px;
+}
+.member-report-body .member-report-reason {
+  white-space: pre-wrap;
+  max-height: 30vh;
+  overflow: auto;
+  padding: 14px;
+  background: #f5f7fb;
+  border-radius: 12px;
+}
+.member-notice-pages [role="alert"] {
+  color: var(--baton-danger);
+}
+.member-notice-pages .member-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.member-notice-pages .member-dialog-actions {
+  flex-wrap: wrap;
 }

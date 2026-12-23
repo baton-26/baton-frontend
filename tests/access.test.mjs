@@ -249,3 +249,24 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
     assert.deepEqual(await publishedJobs("guest", now, "preview"), preparing);
   });
 });
+
+test("개인 화면의 탭만 복원하며 외부 역할과 매칭·운영 기록 식별자를 복귀 링크로 신뢰하지 않는다", () => {
+  for (const tab of ["safety", "alerts", "security"]) {
+    const account = "/account?state=" + tab;
+    assert.equal(returnPath(account, "INSTRUCTOR"), account);
+    assert.equal(returnPath(account + "&role=operator", "OWNER"), undefined);
+  }
+  for (const tab of ["unread", "interview", "recommendation", "account"]) {
+    const notifications = "/notifications?tab=" + tab;
+    assert.equal(returnPath(notifications, "OWNER"), notifications);
+    assert.equal(returnPath(notifications, "OPERATOR"), "/admin");
+  }
+  for (const path of [
+    "/matches/482131/result",
+    "/matches/482131/disclosure",
+    "/admin/matches?review=482131",
+    "/admin/matches/482131/result?state=operator-past",
+  ]) {
+    assert.equal(returnPath(path, "INSTRUCTOR"), undefined);
+  }
+});

@@ -19,6 +19,7 @@ const adminNav = [
     icon: FileCheck2,
   },
   { label: "매칭 관리", href: "/admin/matches/match-101", icon: Users },
+  { label: "채용 이의 확인", href: "/admin/matches", icon: ShieldCheck },
   { label: "신고·제재", href: "/admin/reports/report-101", icon: ShieldAlert },
 ];
 

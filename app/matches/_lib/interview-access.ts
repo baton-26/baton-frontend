@@ -6,7 +6,12 @@ import { confirmedSlot } from "./interview-result";
 
 import { withScheduleDelivery } from "@/app/notifications/_lib/schedule-delivery";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
-import { readCatalog, saveCatalog } from "@/app/jobs/_lib/recruitment-store";
+import { respondToHiring } from "./hiring-review";
+import {
+  readCatalog,
+  saveCatalog,
+  recruitmentExamples,
+} from "@/app/jobs/_lib/recruitment-store";
 import { findParticipantMatch } from "./match-store";
 import { legacyRound, type MatchRound } from "./condition-round";
 import {
@@ -96,10 +101,15 @@ async function updateInterview(
   role: MatchRole,
   update: (state: StoredInterview, account: string) => StoredInterview | null,
   scheduleAction = false,
+  closePosting = false,
 ) {
   const access = await interviewAccess(number);
   if (!access || access.role !== role || !access.accountId) return false;
   const account = access.accountId;
+  const jobId = access.fixture.jobId;
+  const seed = closePosting
+    ? (await recruitmentExamples()).find((row) => row.id === jobId)
+    : undefined;
   let applied = false;
   await saveCatalog((catalog) => {
     applied = false;
@@ -108,6 +118,17 @@ async function updateInterview(
     const state = round.interview ?? access.state;
     const next = update(state, account);
     if (!next) return catalog;
+    // 참여자 검사를 통과한 해당 공고만 닫는다. 기존 추천 회차는 그대로 유지한다.
+    const posting = catalog.records[jobId] ?? seed;
+    if (
+      closePosting &&
+      (role !== "owner" ||
+        !posting ||
+        posting.scope !== "example" ||
+        posting.state === "draft" ||
+        next.hiringReview?.recruitment !== "close")
+    )
+      return catalog;
     applied = true;
     if (next === state) return catalog;
     // 일정·장소·공개 변경을 알리는 기록에는 장소나 연락처를 복사하지 않는다.
@@ -131,6 +152,17 @@ async function updateInterview(
       : catalog;
     return {
       ...saved,
+      records:
+        closePosting && posting && posting.state !== "closed"
+          ? {
+              ...saved.records,
+              [jobId]: {
+                ...posting,
+                state: "closed" as const,
+                version: posting.version + 1,
+              },
+            }
+          : saved.records,
       rounds: {
         ...catalog.rounds,
         [number]: {
@@ -144,16 +176,43 @@ async function updateInterview(
 }
 
 /** 세션의 실제 공고 소유자만 해당 면접의 결과를 같은 저장 트랜잭션에 기록할 수 있다. */
-export function changeResult(
+export async function changeResult(
   number: string,
   revision: number,
   decision: ResultDecision,
 ) {
-  return updateInterview(number, "owner", (state, account) =>
-    interviewOnHold(state)
-      ? null
-      : recordResult(state, revision, decision, account, Date.now()),
+  if (
+    decision?.held === true &&
+    decision.hiring === "hired" &&
+    decision.recruitment !== "keep" &&
+    decision.recruitment !== "close"
+  )
+    return false;
+  return updateInterview(
+    number,
+    "owner",
+    (state, account) =>
+      interviewOnHold(state)
+        ? null
+        : recordResult(state, revision, decision, account, Date.now()),
+    false,
+    decision?.held === true &&
+      decision.hiring === "hired" &&
+      decision.recruitment === "close",
   );
+}
+/** 동일 회차의 당사자인 강사만 확인 또는 이의를 제출할 수 있다. */
+export function answerHiring(
+  number: string,
+  revision: number,
+  answer: "confirm" | "dispute",
+) {
+  return updateInterview(number, "instructor", (state) => {
+    const result = currentResult(state)?.decision;
+    if (interviewOnHold(state) || !result?.held || result.hiring !== "hired")
+      return null;
+    return respondToHiring(state, revision, answer, Date.now());
+  });
 }
 /** 렌더링 시 일정에 필요 없는 상대 동의는 전송하지 않는다. */
 export function publicSchedule(
@@ -268,6 +327,7 @@ export async function changeConsent(
   return updateInterview(number, role, (state) => {
     const last = state.lastConsentChange;
     const recorded = currentResult(state)?.decision;
+    if (state.hiringReview?.disputedAt) return null;
     if (recorded && (!recorded.held || recorded.hiring === "not-hired"))
       return null;
     const otherConsentOnly =

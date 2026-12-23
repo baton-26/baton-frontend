@@ -46,6 +46,7 @@ const { disclosureView, publicSchedule, canEditInterview } =
   await import("../app/matches/_lib/interview-access.ts");
 const { slotError, offerError, slotStart } =
   await import("../components/member/interview-slots.ts");
+const {recordResult,resultStatus,interviewEndsAt}=await import("../app/matches/_lib/interview-result.ts");
 hooks.deregister();
 
 const match = { round: "first", deadline: "2026-12-09T06:00:00Z" };
@@ -294,4 +295,31 @@ test("면접 시작·취소·조건 충돌로 종료되면 재조율할 수 없�
     submit({ ...shared, change: { mode: "ended" } }, "owner", reschedule),
     null,
   );
+});
+
+test("기한·면접 회차·이전 화면 제출을 구분하고 미진행 사유를 상대 공개 화면에 전달하지 않는다", () => {
+  const slot = { id: "1", date: "2026-12-06", time: "15:00", enabled: true };
+  const now = interviewEndsAt(slot);
+  const initial = {
+    revision: 4,
+    stage: "confirmed",
+    selection: "1",
+    slots: [slot],
+    consents: { owner: true, instructor: true },
+    scheduleVersion: 2,
+  };
+  assert.equal(resultStatus(initial, now - 1), undefined);
+  assert.equal(resultStatus(initial, now), "recordable");
+  const missed = { held: false, reason: "absent", next: "reschedule" };
+  assert.equal(recordResult(initial, 3, missed, "owner-main", now), null);
+  const next = recordResult(initial, 4, missed, "owner-main", now);
+  assert.equal(next.scheduleVersion, 3);
+  assert.equal(resultStatus(next, now), undefined);
+  assert.equal(recordResult(next, 4, missed, "owner-main", now), null);
+  for (const role of ["instructor", "owner"]) {
+    const view = disclosureView(next, role, "instructor-main");
+    assert.equal(view.contact, null);
+    assert.equal(view.slot, null);
+    assert.doesNotMatch(JSON.stringify(view), /absent|reportedBy|owner-main/);
+  }
 });

@@ -69,6 +69,7 @@ export function VerificationDetail() {
         verification: {
           decision: pendingDecision,
           reason: reason.trim(),
+          note: note.trim(),
           checks,
         },
       })
@@ -264,8 +265,11 @@ export function VerificationDetail() {
                 onConfirm={confirmDecision}
                 onClose={() => setPendingDecision("")}
               >
-                <p>{reason}</p>
-                <p>결정 사유와 체크 항목을 담당자 이력에 기록합니다.</p>
+                <p>신청자에게는 결정과 사유만 전달돼요.</p>
+                <p>신청자에게 전달할 사유 · {reason}</p>
+                <p>내부 메모 · 신청자에게 전달되지 않아요</p>
+                <p>{note.trim() || "입력한 메모 없음"}</p>
+                {error && <p role="alert">{error}</p>}
               </ConfirmationDialog>
             )}
             <div className="admin-public-badge">
@@ -304,24 +308,17 @@ export function VerificationDetail() {
               <HistoryEntries state={state} section="verification" />
             </div>
             <label className="admin-field">
-              <span>내부 기록</span>
+              <span>내부 메모 · 신청자에게 전달되지 않아요</span>
               <textarea
                 rows={3}
-                value={note}
+                disabled={complete}
+                maxLength={1000}
+                value={state.verification?.note ?? note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="다음 검수 담당자에게 남길 기록"
               />
             </label>
-            <AdminButton
-              variant="outline"
-              disabled={!note.trim()}
-              onClick={() => {
-                if (record("verification", "내부 기록", note.trim()))
-                  setNote("");
-              }}
-            >
-              기록 남기기
-            </AdminButton>
+            <p>내부 메모는 검수 결정과 함께 저장돼요.</p>
           </section>
         </aside>
       </div>

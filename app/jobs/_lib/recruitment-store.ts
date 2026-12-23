@@ -74,6 +74,17 @@ export function ownerView(stored: StoredRecruitment): OwnerRecruitment {
   return { id, academyId, job, state, version, publishedAt, ongoing };
 }
 
+/** 회원 저장 경로를 열지 않고 검증된 개발용 운영자의 명시적인 처리만 같은 버전에 반영한다. */
+export async function saveOperatorCatalog(
+  update: (catalog: RecruitmentCatalog, operator: string) => RecruitmentCatalog,
+) {
+  const session = await currentPreview();
+  if (session.role !== "operator")
+    throw new Error("운영 권한을 확인해 주세요.");
+  return updateRevision(directory, initial, (catalog) =>
+    update(catalog, session.accountId),
+  );
+}
 /** 요청과 버전 검사를 파일 반영과 함께 수행한다. */
 export async function saveCatalog(
   update: (catalog: RecruitmentCatalog) => RecruitmentCatalog,

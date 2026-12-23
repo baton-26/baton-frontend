@@ -5,6 +5,7 @@ import { Check, Clock3 } from "lucide-react";
 import Loading from "@/app/loading";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 import { Heading } from "@/components/member/ui";
+import { HiringCard } from "../../_lib/hiring-card";
 import { InterviewFrame } from "../../_lib/interview-frame";
 import { InterviewSync } from "@/components/member/interview-sync";
 import { InterviewResultForm } from "@/components/member/interview-result-form";
@@ -26,6 +27,8 @@ const resultMessages: Record<ResultStatus, string> = {
   recordable: "면접 진행 여부를 확인하고 있어요",
   undecided: "면접이 완료되었어요. 채용 결과를 기다리고 있어요",
   hired: "채용이 결정되었어요",
+  pending: "강사 확인 대기",
+  disputed: "운영자 확인 중",
   "not-hired": "이번 매칭이 종료되었습니다",
   "not-held": "면접이 진행되지 않아 종료되었습니다",
 };
@@ -84,44 +87,66 @@ async function Screen({ params }: PageProps<"/matches/[matchId]/result">) {
   const owner = role === "owner";
   const form = owner && (status === "recordable" || status === "undecided");
   const title = form ? "면접 결과 기록" : "면접 결과";
-  const decision = owner ? currentResult(state)?.decision : undefined;
+  const entry = currentResult(state);
+  const decision =
+    owner && entry?.reportedBy === access.accountId
+      ? entry?.decision
+      : undefined;
   const content = (
     <InterviewSync number={matchId} revision={state.revision} role={role}>
       <div className="rec-page ir-page">
-        <Heading
-          eyebrow={
-            (owner
-              ? "TC-" + matchId
-              : "AC-" + matchId + " · " + match.academy) +
-            " / " +
-            match.posting
-          }
-          title={title}
-          description={form ? "면접 진행 여부를 선택해 주세요." : undefined}
-        />
-        {form ? (
-          <InterviewResultForm
-            key={[matchId, state.scheduleVersion ?? 1, status].join(":")}
+        {state.hiringReview ? (
+          <HiringCard
+            owner={owner}
+            review={state.hiringReview}
+            now={now}
             number={matchId}
             posting={match.posting}
-            slot={slot}
+            area={match.academy}
             revision={state.revision}
-            undecided={status === "undecided"}
-            requested={state.resultRequested === true}
           />
         ) : (
-          <ResultNotice
-            status={status}
-            owner={owner}
-            reason={decision?.held === false ? decision.reason : undefined}
-          />
+          <>
+            <Heading
+              eyebrow={
+                (owner
+                  ? "TC-" + matchId
+                  : "AC-" + matchId + " · " + match.academy) +
+                " / " +
+                match.posting
+              }
+              title={title}
+              description={form ? "면접 진행 여부를 선택해 주세요." : undefined}
+            />
+            {form ? (
+              <InterviewResultForm
+                key={[matchId, state.scheduleVersion ?? 1, status].join(":")}
+                number={matchId}
+                posting={match.posting}
+                slot={slot}
+                revision={state.revision}
+                undecided={status === "undecided"}
+                requested={state.resultRequested === true}
+              />
+            ) : (
+              <ResultNotice
+                status={status}
+                owner={owner}
+                reason={decision?.held === false ? decision.reason : undefined}
+              />
+            )}
+          </>
         )}
       </div>
     </InterviewSync>
   );
   return (
     <div className="rec-private">
-      <BoardSessionRefresh area="matches" validUntil={access.validUntil} />
+      <BoardSessionRefresh
+        refreshAt={status === "pending" ? state.hiringReview?.dueAt : undefined}
+        area="matches"
+        validUntil={access.validUntil}
+      />
       <InterviewFrame
         role={role}
         path={match.path + "/result"}

@@ -1,4 +1,5 @@
 import "server-only";
+import type { HiringReview } from "./hiring-review";
 import { join } from "node:path";
 import { boardPreviewRoot } from "@/app/jobs/_lib/preview-store";
 import { latestRevision } from "@/app/owner/_lib/revision-store";
@@ -27,6 +28,7 @@ export type StoredInterview = InterviewSchedule & {
   cancelledBy?: MatchRole;
   previousVenue?: string;
   results?: ResultEntry[];
+  hiringReview?: HiringReview;
   resultRequested?: boolean;
   resultRequestedAt?: string;
   consents: Partial<Record<MatchRole, boolean>>;
@@ -58,6 +60,7 @@ export const interviewOnHold = interviewEnded;
 export function hasDisclosure(state: StoredInterview) {
   const decision = currentResult(state)?.decision;
   return (
+    !state.hiringReview?.disputedAt &&
     (!decision || (decision.held && decision.hiring !== "not-hired")) &&
     !interviewOnHold(state) &&
     state.stage === "confirmed" &&
