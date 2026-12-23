@@ -2,6 +2,7 @@
 import { useState } from "react";
 import {
   getProfile,
+  canAdoptVersion,
   saveProfile,
   changeSearch,
   type ProfileInput,
@@ -103,7 +104,7 @@ function ProfileEditor({
     action.run(
       (signal) => getProfile(user, signal),
       (fresh) => {
-        if (fresh.conditionVersion === 0) {
+        if (canAdoptVersion(saved, fresh)) {
           setSaved(fresh);
           setRefreshNeeded(false);
         }

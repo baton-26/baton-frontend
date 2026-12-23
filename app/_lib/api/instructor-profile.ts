@@ -166,6 +166,18 @@ export function readProfile(value: unknown): Profile {
     ] as const),
   };
 }
+/** 최초 제외가 만든 빈 프로필의 버전만 받아들인다. 다른 탭에서 저장한 조건은 덮어쓰지 않는다. */
+export function canAdoptVersion(initial: Profile, fresh: Profile) {
+  return (
+    initial.updatedAt === null &&
+    fresh.updatedAt !== null &&
+    initial.searchStatus === fresh.searchStatus &&
+    initial.intro === fresh.intro &&
+    initial.scheduleNote === fresh.scheduleNote &&
+    JSON.stringify(initial.preferences) === JSON.stringify(fresh.preferences)
+  );
+}
+
 /** 인증된 강사 본인 프로필만 가져온다. */
 export async function getProfile(user: WebMember, signal: AbortSignal) {
   return readProfile(

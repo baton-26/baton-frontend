@@ -36,6 +36,38 @@ const profile = {
   searchStatus: "PAUSED",
 };
 
+test("최초 제외가 만든 버전 1의 빈 프로필은 반영하고 다른 탭에서 수정한 내용은 보호한다", () => {
+  const initial = {
+    ...profile,
+    updatedAt: null,
+    conditionVersion: 0,
+    preferences: {
+      ...preferences,
+      teaching: [],
+      regions: [],
+      slots: [],
+      workTypes: [],
+      termType: null,
+      startNegotiable: false,
+      extraDuties: [],
+      minHourlyPay: null,
+      careerMonths: null,
+      adjustments: {},
+    },
+  };
+  const created = {
+    ...initial,
+    conditionVersion: 1,
+    updatedAt: profile.updatedAt,
+  };
+  assert.equal(api.canAdoptVersion(initial, created), true);
+  assert.equal(
+    api.canAdoptVersion(initial, { ...created, intro: "동시 수정" }),
+    false,
+  );
+  assert.equal(api.canAdoptVersion(initial, profile), false);
+});
+
 test("신입은 0개월로 구직할 수 있고 단기 종료일과 기타 과목은 구직 중에 검사한다", () => {
   assert.deepEqual(form.profileErrors(profile, true), {});
   const partial = {
