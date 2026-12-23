@@ -1,4 +1,6 @@
 "use client";
+import { previewProfile } from "@/app/_lib/api/condition-impact";
+import { ImpactList } from "../member/condition-review";
 import { useState } from "react";
 import {
   getProfile,
@@ -85,6 +87,8 @@ function ProfileEditor({
   const [input, setInput] = useState(editable(saved));
   const [places, setPlaces] = useState(initial.places);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [review, setReview] =
+    useState<Awaited<ReturnType<typeof previewProfile>>>();
   const [prompt, setPrompt] = useState<keyof typeof prompts>();
   const [refreshNeeded, setRefreshNeeded] = useState(false);
   const action = useMemberAction();
@@ -133,9 +137,17 @@ function ProfileEditor({
     return !Object.keys(next).length;
   }
   /** 프로필 저장 요청으로 구직 시작을 대신하지 않는다. */
-  function save() {
+  function save(preview?: typeof review) {
+    setReview(undefined);
     action.run(
-      (signal) => saveProfile(user, saved, input, signal),
+      (signal) =>
+        saveProfile(
+          user,
+          saved,
+          preview?.input ?? input,
+          signal,
+          preview?.impact.confirmation,
+        ),
       (next) => {
         setSaved(next);
         setInput(editable(next));
@@ -150,14 +162,21 @@ function ProfileEditor({
       saved.conditionVersion > 0 &&
       JSON.stringify(saved.preferences) !== JSON.stringify(input.preferences)
     )
-      setPrompt("save");
+      action.run(
+        (s) => previewProfile(user, saved, input, s),
+        (result) => {
+          setReview(result);
+          setPrompt("save");
+        },
+      );
     else save();
   }
   /** 사용자가 확인한 상태만 전송한다. */
   function confirm() {
     setPrompt(undefined);
     if (prompt === "reload") return reload();
-    if (prompt === "save") return save();
+    if (prompt === "save" && review) return save(review);
+    if (prompt === "save") return;
     if (!prompt) return;
     action.run(
       (signal) => changeSearch(user, saved, prompt, signal),
@@ -261,10 +280,14 @@ function ProfileEditor({
         <ConfirmationDialog
           title={prompts[prompt][0]}
           confirmLabel={prompts[prompt][2]}
-          onClose={() => setPrompt(undefined)}
+          onClose={() => {
+            setReview(undefined);
+            setPrompt(undefined);
+          }}
           onConfirm={confirm}
         >
           <p>{prompts[prompt][1]}</p>
+          {prompt === "save" && review && <ImpactList impact={review.impact} />}
         </ConfirmationDialog>
       )}
     </>

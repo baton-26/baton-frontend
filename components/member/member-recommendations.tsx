@@ -1,4 +1,5 @@
 "use client";
+import { ChangeNotice, localizeChange } from "./condition-review";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useWebMember } from "../web-session";
@@ -103,7 +104,11 @@ async function detail(user: WebMember, id: string, signal: AbortSignal) {
   const row = await recommendation(user, id, signal);
   if (!row) return null;
   const [region] = await resolveRegions(user, [row.item.workRegionId], signal);
-  return { ...row, place: region.label };
+  return {
+    ...row,
+    change: row.change ? await localizeChange(user, row.change, signal) : null,
+    place: region.label,
+  };
 }
 /** 경로가 바뀌면 이전 회차의 확인 상태를 제거한다. */
 export function RecommendationDetail({ id }: { id: string }) {
@@ -187,6 +192,7 @@ function ResponsePanel({
           }}
         />
       </section>
+      {data.change && <ChangeNotice change={data.change} />}
       <section className="cf-card member-stack">
         <h2>공고 조건</h2>
         <Facts

@@ -194,13 +194,21 @@ export async function saveProfile(
   previous: Profile,
   input: ProfileInput,
   signal: AbortSignal,
+  confirmation?: string,
 ) {
   const { conditionVersion, updatedAt } = previous;
   const { preferences, intro, scheduleNote } = input;
   return readProfile(
     await memberRequest(user, root + "/profile", {
       method: "PUT",
-      body: { conditionVersion, updatedAt, preferences, intro, scheduleNote },
+      body: {
+        conditionVersion,
+        updatedAt,
+        preferences,
+        intro,
+        scheduleNote,
+        confirmation,
+      },
       signal,
       expectedStatus: 200,
     }),

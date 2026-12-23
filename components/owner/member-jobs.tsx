@@ -1,5 +1,7 @@
 "use client";
 import { use, useCallback, useState } from "react";
+import { applyJob, previewJob } from "@/app/_lib/api/condition-impact";
+import { ImpactList, Differences } from "../member/condition-review";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -302,6 +304,10 @@ function JobPanel({
   const [details, setDetails] = useState(
     original?.details ?? freshJob(initial[0]?.id ?? null),
   );
+  const [editing, setEditing] = useState(false);
+  const [savedPlaces, setSavedPlaces] = useState(initial);
+  const [review, setReview] =
+    useState<Awaited<ReturnType<typeof previewJob>>>();
   const [command, setCommand] = useState<JobCommand>(),
     [deadline, setDeadline] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -325,6 +331,10 @@ function JobPanel({
       issues.workRegionId = "근무할 읍·면·동을 선택해 주세요.";
     setErrors(issues);
     if (Object.keys(issues).length) return;
+    if (editing && job) {
+      action.run((s) => previewJob(user, job, details, s), setReview);
+      return;
+    }
     action.run(
       (s) => saveDraft(user, school.id, details, job, s),
       (next) => {
@@ -390,10 +400,10 @@ function JobPanel({
           </button>
         )}
       </div>
-      {draft && (
+      {(draft || editing) && (
         <JobFields
           key={school.id}
-          draft
+          draft={draft}
           user={user}
           details={details}
           places={places}
@@ -431,7 +441,78 @@ function JobPanel({
           </p>
         )}
       </section>
-      {job && job.status !== "CLOSED" && (
+      {job && active && (
+        <div className="member-actions">
+          {!editing ? (
+            <button
+              className="svc-btn primary"
+              onClick={() => {
+                action.clear();
+                setEditing(true);
+              }}
+            >
+              구인 조건 수정
+            </button>
+          ) : (
+            <>
+              <button
+                className="svc-btn outline"
+                onClick={() => {
+                  setEditing(false);
+                  setDetails(job.details);
+                  setPlaces(savedPlaces);
+                  setErrors({});
+                  action.clear();
+                }}
+              >
+                수정 취소
+              </button>
+              <button
+                className="svc-btn primary"
+                disabled={!dirty}
+                onClick={() => save(true)}
+              >
+                변경 영향 확인
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {job && review && (
+        <ConfirmationDialog
+          title="구인 조건을 변경할까요?"
+          confirmLabel="변경 사항 저장"
+          onClose={() => setReview(undefined)}
+          onConfirm={() => {
+            setReview(undefined);
+            action.run(
+              (s) => applyJob(user, job, review, s),
+              (next) => {
+                setJob(next);
+                setDetails(next.details);
+                setSavedPlaces(places);
+                setEditing(false);
+              },
+              "구인 조건을 변경했어요.",
+            );
+          }}
+        >
+          <Differences
+            before={jobSummary(job.details, savedPlaces[0]?.label)}
+            after={jobSummary(details, places[0]?.label)}
+          />
+          <ImpactList impact={review.impact} />
+        </ConfirmationDialog>
+      )}
+      {action.error?.status === 409 && (
+        <button
+          className="svc-btn outline"
+          onClick={() => window.location.reload()}
+        >
+          입력 취소하고 최신 공고 다시 읽기
+        </button>
+      )}
+      {job && !editing && job.status !== "CLOSED" && (
         <section className="cf-card member-stack">
           <h2>모집 관리</h2>
           {school.status !== "APPROVED" && (
