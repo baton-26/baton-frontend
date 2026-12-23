@@ -124,7 +124,7 @@ export function MemberWorkspace<T>({
   if (!user) return null;
   return (
     <div className="member-workspace cf-form-page">
-      <header className="auth-topbar">
+      <header className="member-topbar">
         <BatonBrand href="/" service />
         <nav className="member-actions" aria-label="내 메뉴">
           {user.role !== "OPERATOR" && (
