@@ -142,6 +142,9 @@ export function MemberWorkspace<T>({
               <Link href="/admin" prefetch={false}>
                 인증 검수
               </Link>
+              <Link href="/admin/reports" prefetch={false}>
+                신고 관리
+              </Link>
               <Link href="/admin/matches" prefetch={false}>
                 채용 이의
               </Link>

@@ -2,6 +2,7 @@
 import { DisclosurePanel } from "./disclosure-panel";
 import { useRouter } from "next/navigation";
 import { AttendanceForm, HiringResults } from "./hiring-panel";
+import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { use, useCallback, useState } from "react";
 import { isMemberId } from "../job-identifiers";
@@ -216,6 +217,7 @@ function InterviewDetail({ id }: { id: string }) {
                   refresh={() => refresh((n) => n + 1)}
                 />
               )}
+              <MatchSafety id={id} user={user} />
             </>
           ) : (
             <p role="status">진행 중인 면접을 찾을 수 없어요.</p>
