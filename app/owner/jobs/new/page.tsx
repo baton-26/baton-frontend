@@ -1,3 +1,4 @@
+import { NewJob } from "@/components/owner/member-jobs";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { recruitmentAccess } from "@/app/owner/_lib/academy-store";
@@ -50,7 +51,7 @@ async function Screen({ searchParams }: PageProps<"/owner/jobs/new">) {
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
 export default function Page(props: PageProps<"/owner/jobs/new">) {
   return (
-    <PrivatePage path="/owner/jobs/new">
+    <PrivatePage member={<NewJob />} path="/owner/jobs/new">
       <Screen {...props} />
     </PrivatePage>
   );

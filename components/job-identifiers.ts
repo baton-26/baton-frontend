@@ -9,7 +9,8 @@ export function publicNumber(jobId: string) {
 export function isOwnerJobId(id: unknown): id is string {
   return (
     typeof id === "string" &&
-    (id === "job-101" ||
+    (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ||
+      id === "job-101" ||
       id === "job-102" ||
       /^(?:local|draft)-[a-f0-9]{32}$/.test(id) ||
       /^BT-(?:[0-9]{4}|[0-9A-F]{16})$/.test(id))

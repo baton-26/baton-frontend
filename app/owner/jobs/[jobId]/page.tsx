@@ -1,3 +1,4 @@
+import { SavedJob } from "@/components/owner/member-jobs";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { ownerRecommendations } from "@/app/matches/_lib/screens";
 import { OwnerPages } from "@/components/owner-pages";
@@ -22,7 +23,11 @@ async function Screen({
 /** URL별 화면이 준비될 때까지 공통 로딩 상태를 표시한다. */
 export default function Page(props: PageProps<"/owner/jobs/[jobId]">) {
   return (
-    <PrivatePage path="/owner/jobs/[jobId]" params={props.params}>
+    <PrivatePage
+      member={<SavedJob params={props.params} />}
+      path="/owner/jobs/[jobId]"
+      params={props.params}
+    >
       <Screen {...props} />
     </PrivatePage>
   );
