@@ -1,5 +1,7 @@
 "use client";
 import { DisclosurePanel } from "./disclosure-panel";
+import { useRouter } from "next/navigation";
+import { AttendanceForm, HiringResults } from "./hiring-panel";
 import Link from "next/link";
 import { use, useCallback, useState } from "react";
 import { isMemberId } from "../job-identifiers";
@@ -23,7 +25,8 @@ export function MemberInterviews({
 }: {
   search: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { match } = use(search);
+  const { match, tab } = use(search);
+  if (tab === "results") return <HiringResults />;
   if (typeof match === "string" && isMemberId(match))
     return <InterviewDetail key={match} id={match} />;
   return (
@@ -55,6 +58,15 @@ function InterviewList({
     action = useMemberAction();
   return (
     <div className="member-stack">
+      <div className="member-actions">
+        <Link
+          className="svc-btn primary"
+          prefetch={false}
+          href="/interviews?tab=results"
+        >
+          면접·채용 결과
+        </Link>
+      </div>
       {!data.items.length && (
         <p className="cf-card">진행 중인 면접이 없어요.</p>
       )}
@@ -100,6 +112,7 @@ function InterviewList({
 }
 /** 상태 변경 시 원문을 포함한 하위 화면을 먼저 버리고 현재 회차를 다시 조회한다. */
 function InterviewDetail({ id }: { id: string }) {
+  const router = useRouter();
   const [revision, refresh] = useState(0);
   const load = useCallback(
     async (user: WebMember, s: AbortSignal) => {
@@ -109,7 +122,11 @@ function InterviewDetail({ id }: { id: string }) {
       const changes = await Promise.all(
         data.changes.map((c) => localizeChange(user, c, s)),
       );
-      return { ...data, changes, place: place.label };
+      const confirmed = data.item.state === "CONFIRMED" && data.item.selected;
+      const started =
+        !!confirmed && Date.parse(confirmed.startAt) <= Date.now();
+      const ended = !!confirmed && Date.parse(confirmed.endAt) <= Date.now();
+      return { ...data, changes, place: place.label, started, ended };
     },
     [id],
   );
@@ -164,12 +181,34 @@ function InterviewDetail({ id }: { id: string }) {
               {data.changes.map((change, index) => (
                 <ChangeNotice key={index} change={change} />
               ))}
-              <ScheduleEditor
-                user={user}
-                item={data.item}
-                venue={data.venue}
-                refresh={() => refresh((n) => n + 1)}
-              />
+              {data.started && data.item.selected ? (
+                <section className="cf-card member-stack">
+                  <h2>확정 일정</h2>
+                  <p>{when(data.item.selected)}</p>
+                </section>
+              ) : (
+                <ScheduleEditor
+                  user={user}
+                  item={data.item}
+                  venue={data.venue}
+                  refresh={() => refresh((n) => n + 1)}
+                />
+              )}
+              {data.ended && user.role === "OWNER" && data.item.selected && (
+                <AttendanceForm
+                  user={user}
+                  meeting={{
+                    id,
+                    slotId: data.item.selected.id,
+                    scheduleVersion: data.item.scheduleVersion,
+                  }}
+                  onSaved={(held) =>
+                    held
+                      ? router.replace("/interviews?tab=results")
+                      : refresh((n) => n + 1)
+                  }
+                />
+              )}
               {data.item.review && (
                 <DisclosurePanel
                   user={user}
