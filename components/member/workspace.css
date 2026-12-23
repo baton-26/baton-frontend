@@ -5,14 +5,25 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.member-workspace .auth-topbar {
+.member-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   background: white;
   padding: 12px max(16px, calc((100% - 960px) / 2));
   border-bottom: 1px solid var(--cf-border);
+}
+.member-topbar nav {
+  gap: 18px;
+}
+.member-topbar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #4f5c73;
+  font-weight: 600;
 }
 .member-content {
   width: min(960px, 100% - 40px);
@@ -174,7 +185,7 @@
   .member-content .member-actions {
     gap: 8px;
   }
-  .member-workspace .auth-topbar {
+  .member-topbar {
     font-size: 13px;
   }
   .member-snapshot div {
