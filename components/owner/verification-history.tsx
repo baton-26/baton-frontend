@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { getSubmission, listResults } from "@/app/_lib/api/academies";
 import {
-  statusLabels,
+  roundLabel,
+  outcomeLabel,
   type AcademyDetails,
   type Outcome,
 } from "@/app/_lib/api/academy-data";
@@ -65,9 +66,7 @@ export function VerificationHistory({
       {page?.items.map((item) => (
         <div key={item.id} className="member-list-item member-stack">
           <div className="member-row">
-            <strong>
-              {item.roundNo}차 · {statusLabels[item.status]}
-            </strong>
+            <strong>{outcomeLabel(item)}</strong>
             <span className="cf-hint">{submittedTime(item.submittedAt)}</span>
             <button
               className="svc-btn outline"
@@ -76,7 +75,7 @@ export function VerificationHistory({
                 copy?.id === item.id ? setCopy(undefined) : view(item.id)
               }
             >
-              {item.roundNo}차 제출 사본{" "}
+              {roundLabel(item)} 제출 사본{" "}
               {copy?.id === item.id ? "닫기" : "보기"}
             </button>
           </div>

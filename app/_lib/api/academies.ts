@@ -10,6 +10,7 @@ import {
   uuid,
 } from "./member-data";
 import {
+  verificationType,
   academyStatus,
   detailLabels,
   readDetails,
@@ -135,6 +136,7 @@ export async function submitVerification(
   );
   return {
     id: uuid(data.id),
+    verificationType: verificationType(data.verificationType),
     roundNo: integer(data.roundNo, 1),
     submittedAt: str(data.submittedAt),
     academyVersion: integer(data.academyVersion),

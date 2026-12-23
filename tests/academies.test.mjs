@@ -114,3 +114,24 @@ test("선택한 학원과 다른 응답을 편집 폼에 사용하지 않는다"
     { code: "INVALID_RESPONSE" },
   );
 });
+
+test("인증 유형은 서버 값만 사용하고 구버전과 미지원 유형은 회차만 표시한다", async () => {
+  const { readRound, outcomeLabel } = await memberModule("academy-data");
+  for (const [verificationType, label] of [
+    ["INITIAL", "최초 인증 "],
+    ["REVERIFICATION", "재검수 "],
+    ["REAPPLICATION", "반려 후 재신청 "],
+    [undefined, ""],
+    [null, ""],
+    ["future", ""],
+  ]) {
+    const item = readRound({
+      id,
+      roundNo: 2,
+      verificationType,
+      submittedAt: "2026-01-01T00:00:00Z",
+      status: "APPROVED",
+    });
+    assert.equal(outcomeLabel(item), label + "2차 · 승인");
+  }
+});
