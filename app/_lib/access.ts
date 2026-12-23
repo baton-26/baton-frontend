@@ -33,6 +33,7 @@ export const privatePages = {
   "/admin/reports/report-101": ["공고 신고 관리", "OPERATOR"],
   "/admin/reports/report-102": ["프로필 신고 관리", "OPERATOR"],
   "/account": ["내 계정", "all"],
+  "/interviews": ["내 면접", "members"],
   "/proposals": ["추천함", "members"],
   "/notifications": ["알림함", "members"],
 } as const;

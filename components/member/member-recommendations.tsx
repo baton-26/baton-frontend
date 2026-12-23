@@ -165,7 +165,14 @@ function ResponsePanel({
   if (state === "INTERVIEWING")
     return (
       <p className="cf-card" role="status">
-        매칭 성사 · 면접 일정을 조율해 주세요.
+        매칭 성사 ·{" "}
+        <Link
+          className="svc-btn primary"
+          prefetch={false}
+          href={"/interviews?match=" + item.id}
+        >
+          면접 일정 조율
+        </Link>
       </p>
     );
   if (action.error?.status === 409 || action.error?.status === 404)

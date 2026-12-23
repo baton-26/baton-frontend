@@ -93,6 +93,7 @@ export function RoleArea({
     "/owner/jobs/new",
     "/instructor/profile",
     "/proposals",
+    "/interviews",
     "/notifications",
     "/account",
   ];

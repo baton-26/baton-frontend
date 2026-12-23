@@ -116,7 +116,7 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
         path.startsWith(home + "/") ||
         path === "/account" ||
         (role !== "OPERATOR" &&
-          ["/notifications", "/proposals"].includes(path));
+          ["/notifications", "/proposals", "/interviews"].includes(path));
       assert.equal(canVisit(role, path), permitted, role + " " + path);
     }
   }

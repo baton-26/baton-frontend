@@ -132,6 +132,11 @@ export function MemberWorkspace<T>({
               내 홈
             </Link>
           )}
+          {user.role !== "OPERATOR" && (
+            <Link href="/interviews" prefetch={false}>
+              내 면접
+            </Link>
+          )}
           <Link href="/account" prefetch={false}>
             내 계정
           </Link>
