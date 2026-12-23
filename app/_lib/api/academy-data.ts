@@ -55,6 +55,7 @@ export function readRound(value: unknown) {
   const data = record(value);
   return {
     id: uuid(data.id),
+    verificationType: verificationType(data.verificationType),
     roundNo: integer(data.roundNo, 1),
     submittedAt: str(data.submittedAt),
     status: choice(data.status, reviewStates),
@@ -67,3 +68,37 @@ export function readOutcome(value: unknown) {
 }
 /** 공개 사유가 포함된 한 회차의 결과다. */
 export type Outcome = ReturnType<typeof readOutcome>;
+
+/** 구버전과 새 유형은 회차만 표시한다. 학원의 현재 상태로 과거 유형을 추측하지 않는다. */
+export function verificationType(
+  value: unknown,
+): "INITIAL" | "REVERIFICATION" | "REAPPLICATION" | null {
+  if (
+    value === "INITIAL" ||
+    value === "REVERIFICATION" ||
+    value === "REAPPLICATION"
+  )
+    return value;
+  return null;
+}
+
+/** 접수증과 원장·운영자 이력에서 같은 이름으로 신청을 구별한다. */
+export function roundLabel(
+  item: Pick<Outcome, "roundNo" | "verificationType">,
+) {
+  const labels = {
+    INITIAL: "최초 인증",
+    REVERIFICATION: "재검수",
+    REAPPLICATION: "반려 후 재신청",
+  };
+  return (
+    (item.verificationType ? labels[item.verificationType] + " " : "") +
+    item.roundNo +
+    "차"
+  );
+}
+
+/** 신청 유형과 처리 결과는 별개의 응답값이다. */
+export function outcomeLabel(item: ReturnType<typeof readRound>) {
+  return roundLabel(item) + " · " + statusLabels[item.status];
+}

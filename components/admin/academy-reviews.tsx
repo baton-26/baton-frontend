@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {
   reviewStates,
+  roundLabel,
+  outcomeLabel,
   statusLabels,
   type Outcome,
   type readRound,
@@ -62,7 +64,7 @@ function SubmissionCard({ review }: { review: Submission }) {
   return (
     <section className="cf-card member-stack">
       <div className="member-row">
-        <h2>{review.roundNo}차 신청서</h2>
+        <h2>{roundLabel(review)} 신청서</h2>
         <span className="member-badge">{statusLabels[review.status]}</span>
       </div>
       <p className="cf-hint">{submittedTime(review.submittedAt)} 제출</p>
@@ -129,8 +131,8 @@ function ReviewQueue({
           items: queue.items.filter((row) => row.id !== item.id),
         });
       },
-      item.roundNo +
-        "차 신청을 " +
+      roundLabel(item) +
+        " 신청을 " +
         statusLabels[decision.status] +
         " 처리했어요.",
     );
@@ -164,9 +166,7 @@ function ReviewQueue({
           {queue.items.map((item) => (
             <div className="member-row member-list-item" key={item.id}>
               <div>
-                <strong>
-                  {item.roundNo}차 신청 · {statusLabels[item.status]}
-                </strong>
+                <strong>{outcomeLabel(item)}</strong>
                 <p className="cf-hint">
                   {submittedTime(item.submittedAt)} 제출
                 </p>
@@ -219,8 +219,7 @@ function ReviewQueue({
                 .map((item) => (
                   <div className="member-row" key={item.id}>
                     <span>
-                      {item.roundNo}차 · {statusLabels[item.status]} ·{" "}
-                      {submittedTime(item.submittedAt)}
+                      {outcomeLabel(item)} · {submittedTime(item.submittedAt)}
                     </span>
                     <button
                       className="svc-btn outline"
