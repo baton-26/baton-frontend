@@ -177,17 +177,23 @@ export function MemberRegionPicker({
   value: SelectedRegion[];
   onChange: (regions: SelectedRegion[]) => void;
 }) {
-  const [provinceId, setProvinceId] = useState("");
-  const [cityId, setCityId] = useState("");
+  const [provinceId, setProvinceId] = useState(
+    value[0]?.parentId.slice(0, 2).padEnd(10, "0") ?? "",
+  );
+  const [cityId, setCityId] = useState(value[0]?.parentId ?? "");
   const [error, setError] = useState("");
   const provinces = useRegionList(user, null);
   const province = selectedParent(provinces, provinceId);
   const cities = useRegionList(user, province);
   const city = selectedParent(cities, cityId);
   const towns = useRegionList(user, city);
-  const active = value
-    .filter((item) => item.parentId === city?.id)
-    .map((item) => item.id);
+  // 시·군·구 전체를 저장한 경우 개별 동을 편집할 때만 읍·면·동 목록으로 풀어 쓴다.
+  const active =
+    towns.status === "ready" && value.some((item) => item.id === city?.id)
+      ? towns.items.map((item) => item.id)
+      : value
+          .filter((item) => item.parentId === city?.id)
+          .map((item) => item.id);
 
   /** 단일 선택에서는 부모를 바꾸는 즉시 이전 근무지가 무효가 된다. */
   function changeCity(id: string) {
