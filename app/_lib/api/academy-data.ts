@@ -1,0 +1,67 @@
+import { choice, integer, nullable, record, str, uuid } from "./member-data";
+
+/** 원장과 운영자 화면에서 공통으로 사용하는 검수 상태의 표시 이름이다. */
+export const statusLabels = {
+  NOT_SUBMITTED: "미신청",
+  PENDING: "검수 대기",
+  SUPPLEMENT_REQUESTED: "보완 요청",
+  APPROVED: "승인",
+  REJECTED: "반려",
+};
+export type ReviewStatus = keyof typeof statusLabels;
+export const reviewStates = [
+  "PENDING",
+  "SUPPLEMENT_REQUESTED",
+  "APPROVED",
+  "REJECTED",
+] as const;
+
+/** 미제출 상태는 학원 자체에만 허용한다. */
+export function academyStatus(value: unknown) {
+  return choice(value, ["NOT_SUBMITTED", ...reviewStates] as const);
+}
+
+export const detailLabels = {
+  alias: "구분 이름",
+  name: "학원명",
+  regionId: "학원 소재지",
+  address: "상세 주소",
+  contact: "담당자 연락처",
+  businessId: "사업자등록번호",
+  representativeName: "대표자명",
+  openedOn: "개업일",
+};
+/** 초안의 각 값은 비어 있을 수 있다. */
+export type AcademyDetails = Record<keyof typeof detailLabels, string | null>;
+
+/** 검수 사본과 현재 정보에서 계약에 포함된 항목만 추린다. */
+export function readDetails(value: unknown): AcademyDetails {
+  const data = record(value);
+  return {
+    alias: nullable(data.alias),
+    name: nullable(data.name),
+    regionId: nullable(data.regionId),
+    address: nullable(data.address),
+    contact: nullable(data.contact),
+    businessId: nullable(data.businessId),
+    representativeName: nullable(data.representativeName),
+    openedOn: nullable(data.openedOn),
+  };
+}
+
+/** 목록에는 담당자나 내부 메모가 없다. */
+export function readRound(value: unknown) {
+  const data = record(value);
+  return {
+    id: uuid(data.id),
+    roundNo: integer(data.roundNo, 1),
+    submittedAt: str(data.submittedAt),
+    status: choice(data.status, reviewStates),
+  };
+}
+
+/** 원장이 열람할 수 있는 사유만 전달한다. */
+export function readOutcome(value: unknown) {
+  return { ...readRound(value), reason: nullable(record(value).reason) };
+}
+export type Outcome = ReturnType<typeof readOutcome>;
