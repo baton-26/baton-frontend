@@ -208,6 +208,7 @@ export async function recommendation(
       item,
       job: publicJob(d.job),
       teacher: publicTeacher(d.instructor),
+      change: d.change === null ? null : conditionNotice(d.change),
     };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
@@ -232,4 +233,33 @@ export async function respond(
   if (d.id !== item.id || d.roundId !== item.roundId || d.myIntent !== intent)
     throw invalidResponse(200);
   return choice(d.state, ["RESPONDING", "INTERVIEWING", "CLOSED"] as const);
+}
+/** 변경한 쪽의 공개 조건으로 한정한다. 변경 전·후 어느 경우에도 전체 희망 지역은 쓰지 않는다. */
+export function conditionNotice(value: unknown) {
+  const d = record(value),
+    owner = choice(d.changedSide, ["OWNER", "INSTRUCTOR"]) === "OWNER";
+  /** 상대에게 공개할 수 있는 키만 사용한다. */
+  function values(input: unknown) {
+    const v = record(input);
+    return owner
+      ? {
+          과목: codes(subjects, v.subjects),
+          "수강 대상": codes(grades, v.grades),
+          "근무 지역": str(v.workRegionId),
+          ...publicJob(v.job),
+        }
+      : {
+          "공고 지역": flag(v.acceptsWorkRegion)
+            ? "희망 지역에 포함"
+            : "희망 지역 외",
+          ...publicTeacher(v.instructor),
+        };
+  }
+  return {
+    owner,
+    before: values(d.before),
+    after: values(d.after),
+    regionsChanged: flag(d.regionsChanged),
+    payPreferencesChanged: flag(d.payPreferencesChanged),
+  };
 }
