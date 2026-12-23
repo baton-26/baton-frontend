@@ -37,7 +37,7 @@ export function requests(t, ...responses) {
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (url === "/api/v1/auth/csrf")
       return Response.json({ header: "X-CSRF", token: "test" });
-    if (init.method !== "GET") assert.equal(init.headers.get("X-CSRF"), "test");
+    if (init.method !== "GET") assert.equal(init.headers["X-CSRF"], "test");
     calls.push({
       url,
       method: init.method,
