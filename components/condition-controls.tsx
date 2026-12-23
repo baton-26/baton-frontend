@@ -142,12 +142,13 @@ export function toggleSelection(
   values: string[],
   option: string,
   options: string[],
+  exclusiveOption = "수업 외 업무 없음",
 ) {
-  if (option === "수업 외 업무 없음")
+  if (option === exclusiveOption)
     return values.includes(option) ? [] : [option];
   const next = values.includes(option)
     ? values.filter((value) => value !== option)
-    : [...values.filter((value) => value !== "수업 외 업무 없음"), option];
+    : [...values.filter((value) => value !== exclusiveOption), option];
   return options.filter((value) => next.includes(value));
 }
 
@@ -189,6 +190,7 @@ export function ChoicePopover({
   single = false,
   invalid = false,
   detailInput,
+  exclusiveOption = "수업 외 업무 없음",
 }: {
   label: string;
   options: string[];
@@ -200,6 +202,8 @@ export function ChoicePopover({
   single?: boolean;
   invalid?: boolean;
   detailInput?: { option: string; ref: RefObject<HTMLInputElement | null> };
+  /** 일괄 선택에서 제외하고 다른 항목과 함께 선택할 수 없는 값이다. */
+  exclusiveOption?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -313,7 +317,7 @@ export function ChoicePopover({
               label={label}
               onSelect={() =>
                 applySelection(
-                  options.filter((option) => option !== "수업 외 업무 없음"),
+                  options.filter((option) => option !== exclusiveOption),
                 )
               }
               onClear={() => applySelection([])}
@@ -345,7 +349,12 @@ export function ChoicePopover({
                     applySelection(
                       single
                         ? [option]
-                        : toggleSelection(values, option, options),
+                        : toggleSelection(
+                            values,
+                            option,
+                            options,
+                            exclusiveOption,
+                          ),
                     )
                   }
                 />
