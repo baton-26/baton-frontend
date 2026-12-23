@@ -92,7 +92,7 @@ export function matchNumber(user: WebMember, n: number) {
   );
 }
 /** 공개 코드의 번역만 허용한다. 알 수 없는 문자열을 그대로 노출하지 않는다. */
-function codes(map: Record<string, string>, v: unknown) {
+export function codes(map: Record<string, string>, v: unknown) {
   return array(v, (x) => label(map, choice(x, Object.keys(map)))).join(" · ");
 }
 /** 추천 순서와 판정, 본인의 응답만 사용한다. */
