@@ -1,5 +1,9 @@
+import { isMemberId } from "@/components/job-identifiers";
 import { NextRequest, NextResponse } from "next/server";
-import { findPublishedJob, publishedJobs } from "@/app/jobs/_lib/published-jobs";
+import {
+  findPublishedJob,
+  publishedJobs,
+} from "@/app/jobs/_lib/published-jobs";
 import { readSession, sessionCookie } from "@/app/jobs/_lib/preview-store";
 import {
   findParticipantMatch,
@@ -10,6 +14,11 @@ import {
 export async function proxy(request: NextRequest) {
   const [, section, id, step, , candidate] =
     request.nextUrl.pathname.split("/");
+  // 실제 회원의 상세는 API의 당사자 검사로만 공개한다.
+  if (section === "matches" && !step && isMemberId(id))
+    return NextResponse.next({
+      headers: { "Cache-Control": "private, no-store" },
+    });
   const session = await readSession(request.cookies.get(sessionCookie)?.value);
   if (section === "jobs") {
     const unavailablePath = "/jobs/unavailable";
@@ -56,7 +65,9 @@ export async function proxy(request: NextRequest) {
       { status: 404, headers: { "Cache-Control": "private, no-store" } },
     );
   }
-  return NextResponse.next({ headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.next({
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 export const config = {
   matcher: [
