@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -22,10 +23,20 @@ import { BatonBrand } from "./site-footer";
 
 const labels = { OWNER: "학원 원장", INSTRUCTOR: "강사", OPERATOR: "운영자" };
 const SessionContext = createContext<WebMember | null>(null);
+const SessionErrorContext = createContext<((error: unknown) => boolean) | null>(
+  null,
+);
 
 /** 로그인한 역할에 맞게 메뉴를 연결한다. 서버가 검증한 세션이 없는 동안은 비회원으로 본다. */
 export function useWebMember() {
   return useContext(SessionContext);
+}
+
+/** 업무 조회 중 확인된 인증 만료나 정지를 회원 화면 전체에 반영한다. */
+export function useSessionError() {
+  const handleError = useContext(SessionErrorContext);
+  if (!handleError) throw new Error("회원 화면에서만 사용할 수 있어요.");
+  return handleError;
 }
 
 /** 회원이 확인되기 전에는 계정용 콘텐츠를 렌더링하지 않는다. */
@@ -50,33 +61,53 @@ export function WebSession({
     status: restore ? "checking" : "guest",
   });
   const [attempt, setAttempt] = useState(0);
+  const version = useRef(0);
+  /** 인증 상태가 바뀌면 그보다 앞서 시작한 세션 확인 결과도 무효화한다. */
+  const handleError = useCallback((error: unknown) => {
+    if (!(error instanceof ApiError)) return false;
+    if (error.code === "ACCOUNT_SUSPENDED") {
+      version.current++;
+      setState({
+        status: "failed",
+        message: sessionMessage(error),
+        suspended: true,
+      });
+      return true;
+    }
+    if (
+      error.code === "AUTH_LOGIN_REQUIRED" ||
+      error.code === "AUTH_ACCESS_EXPIRED"
+    ) {
+      version.current++;
+      setState({ status: "guest" });
+      return true;
+    }
+    return false;
+  }, []);
 
   useEffect(() => {
-    let version = 0;
+    let disposed = false;
     /** 늦게 온 이전 조회 결과가 현재 계정 상태를 덮어쓰지 않게 한다. */
     async function verify() {
-      const request = ++version;
+      const request = ++version.current;
       try {
         const user = await currentSession();
-        if (request === version) setState({ status: "signed-in", user });
+        if (!disposed && request === version.current)
+          setState({ status: "signed-in", user });
       } catch (error) {
-        if (request !== version) return;
-        if (error instanceof ApiError && error.code === "AUTH_LOGIN_REQUIRED") {
-          setState({ status: "guest" });
-        } else {
-          setState({
-            status: "failed",
-            message: sessionMessage(error),
-            suspended:
-              error instanceof ApiError && error.code === "ACCOUNT_SUSPENDED",
-          });
-        }
+        if (disposed || request !== version.current || handleError(error))
+          return;
+        setState({
+          status: "failed",
+          message: sessionMessage(error),
+          suspended: false,
+        });
       }
     }
     /** 다른 탭의 인증 변경이나 뒤로 가기 복원 시 이전 문서와 라우터 캐시를 함께 비운다. */
     function replaceDocument(event: StorageEvent | PageTransitionEvent) {
       if ("key" in event ? event.key !== changeKey : !event.persisted) return;
-      version++;
+      version.current++;
       setState({ status: "checking" });
       window.location.reload();
     }
@@ -89,19 +120,21 @@ export function WebSession({
     window.addEventListener("storage", replaceDocument);
     window.addEventListener("pageshow", replaceDocument);
     return () => {
-      version++;
+      disposed = true;
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("storage", replaceDocument);
       window.removeEventListener("pageshow", replaceDocument);
     };
-  }, [attempt, restore]);
+  }, [attempt, restore, handleError]);
 
   if (state.status === "checking") return <Loading />;
   if (state.status === "guest" && guest) return guest;
   if (state.status === "signed-in" && children)
     return (
       <SessionContext.Provider key={state.user.id} value={state.user}>
-        {children}
+        <SessionErrorContext.Provider value={handleError}>
+          {children}
+        </SessionErrorContext.Provider>
       </SessionContext.Provider>
     );
 

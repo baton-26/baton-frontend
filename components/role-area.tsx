@@ -13,6 +13,7 @@ import { BatonBrand } from "./site-footer";
 import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
+import { MemberRegionPage } from "./member/region-page";
 
 /** 권한 밖의 URL로 이동했을 때 현재 계정으로 이용 가능한 홈을 안내한다. */
 export function AccessDenied({ role }: { role: Role }) {
@@ -40,6 +41,13 @@ export function RoleArea({ path }: { path: PrivatePath }) {
   if (!user) return null;
   const { role } = user;
   if (!canVisit(role, path)) return <AccessDenied role={role} />;
+  // 실제 업무 화면은 권한 확인 뒤에만 마운트한다. 미연동 경로는 준비 중 안내를 유지한다.
+  if (
+    path === "/owner/academy" ||
+    path === "/owner/jobs/new" ||
+    path === "/instructor/profile"
+  )
+    return <MemberRegionPage key={path} path={path} user={user} />;
   const home = roleHome[role];
   if (path !== home && path !== "/account") {
     const title =
