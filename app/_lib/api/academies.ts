@@ -1,4 +1,5 @@
 import { memberRequest, type WebMember } from "./session";
+import { invalidResponse } from "./problem";
 import {
   integer,
   nullable,
@@ -28,6 +29,7 @@ function summary(value: unknown) {
     rowVersion: integer(data.rowVersion),
   };
 }
+/** 학원 전환 목록에 표시하는 원장용 항목이다. */
 export type AcademySummary = ReturnType<typeof summary>;
 
 /** 조회·저장 응답의 최신 버전을 다음 요청에도 사용한다. */
@@ -41,6 +43,7 @@ export function readAcademy(value: unknown) {
     rowVersion: integer(data.rowVersion),
   };
 }
+/** 편집 대상 학원과 서버가 부여한 버전이다. */
 export type Academy = ReturnType<typeof readAcademy>;
 
 /** 원장 본인의 학원만 페이지별로 가져온다. */
@@ -58,12 +61,14 @@ export async function getAcademy(
   id: string,
   signal: AbortSignal,
 ) {
-  return readAcademy(
+  const current = readAcademy(
     await memberRequest(user, root + "/" + uuid(id), {
       expectedStatus: 200,
       signal,
     }),
   );
+  if (current.id !== id) throw invalidResponse(200);
+  return current;
 }
 
 /** 등록·수정의 본문과 성공 상태를 구분한다. 자동 재검수는 확인한 경우에만 허용한다. */
@@ -83,7 +88,7 @@ export async function saveAcademy(
         expectedStatus: 201,
       }),
     );
-  return readAcademy(
+  const updated = readAcademy(
     await memberRequest(user, root + "/" + uuid(previous.id), {
       method: "PUT",
       body: { rowVersion: previous.rowVersion, details, confirmReverification },
@@ -91,6 +96,8 @@ export async function saveAcademy(
       expectedStatus: 200,
     }),
   );
+  if (updated.id !== previous.id) throw invalidResponse(200);
+  return updated;
 }
 
 /** 다른 탭에서 공고나 검수 이력이 생긴 경우 서버가 삭제를 거절한다. */

@@ -76,7 +76,6 @@ export function ActionMessage({
     return (
       <p className="cf-error" role="alert">
         {error.message}
-        {error.status === 409 && " 최신 내용을 확인한 뒤 다시 시도해 주세요."}
       </p>
     );
   return busy || notice ? (

@@ -102,3 +102,15 @@ test("공개 결과에 원장용 사유 외의 운영 메모를 보관하지 않
   assert.equal("internalNote" in items[0], false);
   assert.match(calls[0].url, /cursor=next%2F1$/);
 });
+
+test("선택한 학원과 다른 응답을 편집 폼에 사용하지 않는다", async (t) => {
+  const other = { ...view, id: "22222222-1111-4111-8111-111111111111" };
+  requests(t, Response.json(other), Response.json(other));
+  await assert.rejects(api.getAcademy(user, id, signal), {
+    code: "INVALID_RESPONSE",
+  });
+  await assert.rejects(
+    api.saveAcademy(user, api.readAcademy(view), details, signal),
+    { code: "INVALID_RESPONSE" },
+  );
+});
