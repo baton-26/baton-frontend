@@ -207,7 +207,7 @@ function ProfileEditor({
               최신 프로필 불러오기
             </button>
           </div>
-          {Object.keys(errors).length > 0 && (
+          {!dirty && Object.keys(errors).length > 0 && (
             <p role="alert" className="cf-error">
               표시된 항목을 확인해 주세요.
             </p>
@@ -233,7 +233,7 @@ function ProfileEditor({
         />
         <section className="cf-card member-stack">
           {dirty && <ActionMessage action={action} />}
-          {Object.keys(errors).length > 0 && (
+          {dirty && Object.keys(errors).length > 0 && (
             <p role="alert" className="cf-error">
               표시된 항목을 확인해 주세요.
             </p>

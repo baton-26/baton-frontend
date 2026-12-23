@@ -87,6 +87,7 @@ export type ProfileInput = {
   intro: string | null;
   scheduleNote: string | null;
 };
+/** 조회 결과와 변경 충돌을 감지할 서버 발급 버전이다. */
 export type Profile = ProfileInput & {
   conditionVersion: number;
   updatedAt: string | null;
@@ -234,6 +235,7 @@ function exclusion(value: unknown) {
     phone: nullable(item.phone),
   };
 }
+/** 강사가 직접 추가한 제외 기준 한 건이다. */
 export type Exclusion = ReturnType<typeof exclusion>;
 /** 본인이 입력한 제외 목록을 읽는다. */
 export function getExcluded(
