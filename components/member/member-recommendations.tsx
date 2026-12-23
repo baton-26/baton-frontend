@@ -1,5 +1,6 @@
 "use client";
 import { ChangeNotice, localizeChange } from "./condition-review";
+import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useWebMember } from "../web-session";
@@ -234,6 +235,7 @@ function ResponsePanel({
         )}
       </div>
       <ActionMessage action={action} />
+      <MatchSafety user={user} id={item.id} roundId={item.roundId} />
       {intent && (
         <ConfirmationDialog
           title={name + " · 응답을 보낼까요?"}

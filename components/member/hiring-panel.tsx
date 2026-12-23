@@ -1,4 +1,5 @@
 "use client";
+import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
@@ -247,6 +248,7 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           </p>
         </ConfirmationDialog>
       )}
+      <MatchSafety user={user} id={row.id} />
     </section>
   );
 }

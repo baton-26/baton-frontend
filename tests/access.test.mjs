@@ -42,24 +42,42 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
-const { DEFAULT_JOB, jobChanges } = await import("../components/job-conditions.ts");
-const { selectLocalities } = await import("../components/member/region-selection.ts");
+const { DEFAULT_JOB, jobChanges } =
+  await import("../components/job-conditions.ts");
+const { selectLocalities } =
+  await import("../components/member/region-selection.ts");
 
 test("이름이 같은 읍·면·동도 코드로 구분하고 현재 시·군·구만 선택·해제한다", () => {
   const province = { id: "4700000000", name: "경상북도" };
   const city = { id: "4719000000", name: "구미시" };
   const town = { id: "4719010900", name: "형곡동", parentId: city.id };
-  const other = { id: "9999910100", parentId: "9999900000", label: "테스트도 예시군 형곡동" };
-  const selected = selectLocalities([other], province, city, [town], [town.id, town.id, other.id]);
+  const other = {
+    id: "9999910100",
+    parentId: "9999900000",
+    label: "테스트도 예시군 형곡동",
+  };
+  const selected = selectLocalities(
+    [other],
+    province,
+    city,
+    [town],
+    [town.id, town.id, other.id],
+  );
   assert.deepEqual(selected, [
     other,
     { id: town.id, parentId: city.id, label: "경상북도 구미시 형곡동" },
   ]);
-  assert.deepEqual(selectLocalities(selected, province, city, [town], []), [other]);
+  assert.deepEqual(selectLocalities(selected, province, city, [town], []), [
+    other,
+  ]);
 });
 
 test("구인 검토에는 저장한 공고와 달라진 조건만 남고 단기 종료일 삭제도 표시한다", () => {
-  const original = { ...DEFAULT_JOB, duration: "단기 근무", endDate: "2027-03-31" };
+  const original = {
+    ...DEFAULT_JOB,
+    duration: "단기 근무",
+    endDate: "2027-03-31",
+  };
   assert.deepEqual(jobChanges(original, structuredClone(original)), []);
   const changed = jobChanges(original, {
     ...DEFAULT_JOB,
@@ -67,11 +85,14 @@ test("구인 검토에는 저장한 공고와 달라진 조건만 남고 단기 
     region: "경상북도 칠곡군 왜관읍",
     dayTimes: { ...DEFAULT_JOB.dayTimes, 수: { start: "13:00", end: "17:00" } },
   });
-  assert.equal(changed.find(row => row.label === "종료일")?.to, "없음");
-  assert.equal(changed.find(row => row.label === "게시판 공개")?.to, "공개");
-  assert.match(changed.find(row => row.label === "일정").to, /13:00/);
-  assert.match(changed.find(row => row.label === "근무 지역").from, /인동동/);
-  assert.equal(changed.some(row => row.label === "급여"), false);
+  assert.equal(changed.find((row) => row.label === "종료일")?.to, "없음");
+  assert.equal(changed.find((row) => row.label === "게시판 공개")?.to, "공개");
+  assert.match(changed.find((row) => row.label === "일정").to, /13:00/);
+  assert.match(changed.find((row) => row.label === "근무 지역").from, /인동동/);
+  assert.equal(
+    changed.some((row) => row.label === "급여"),
+    false,
+  );
 });
 
 const { adminMatchPreview } =
@@ -116,7 +137,12 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
         path.startsWith(home + "/") ||
         path === "/account" ||
         (role !== "OPERATOR" &&
-          ["/notifications", "/proposals", "/interviews"].includes(path));
+          [
+            "/notifications",
+            "/proposals",
+            "/interviews",
+            "/account/protection",
+          ].includes(path));
       assert.equal(canVisit(role, path), permitted, role + " " + path);
     }
   }
@@ -203,18 +229,21 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
   const now = Date.now();
   const preparing = { status: "preparing", canPreview: false };
 
-  await t.test("개발 서버의 비회원은 미리보기를 직접 열어야 공개 요약만 받는다", async () => {
-    assert.deepEqual(await publishedJobs("guest", now), {
-      status: "preparing",
-      canPreview: true,
-    });
-    const preview = await publishedJobs("guest", now, "preview");
-    assert.equal(preview.status, "preview");
-    assert.ok(preview.jobs.some((job) => job.id === "BT-1046"));
-    assert.ok(preview.jobs.every((job) => !("teaching" in job)));
-    for (const id of ["BT-1042", "BT-1041", "BT-1040", "BT-1039", "BT-1038"])
-      assert.ok(!preview.jobs.some((job) => job.id === id), id);
-  });
+  await t.test(
+    "개발 서버의 비회원은 미리보기를 직접 열어야 공개 요약만 받는다",
+    async () => {
+      assert.deepEqual(await publishedJobs("guest", now), {
+        status: "preparing",
+        canPreview: true,
+      });
+      const preview = await publishedJobs("guest", now, "preview");
+      assert.equal(preview.status, "preview");
+      assert.ok(preview.jobs.some((job) => job.id === "BT-1046"));
+      assert.ok(preview.jobs.every((job) => !("teaching" in job)));
+      for (const id of ["BT-1042", "BT-1041", "BT-1040", "BT-1039", "BT-1038"])
+        assert.ok(!preview.jobs.some((job) => job.id === id), id);
+    },
+  );
 
   assert.equal(await signInBoardExample("admin"), null);
   assert.equal(await signInBoardExample("constructor"), null);
@@ -254,14 +283,17 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
   assert.equal(jar.has(sessionCookie), false);
   assert.equal((await readSession(last.value)).role, "guest");
 
-  await t.test("시연 저장소의 오류를 빈 결과나 예시 공고로 대체하지 않는다", async () => {
-    const catalog = join(boardPreviewRoot, "recruitment");
-    await mkdir(catalog, { recursive: true });
-    await writeFile(join(catalog, "1.json"), "{");
-    await assert.rejects(publishedJobs("guest", now, "preview"), SyntaxError);
-    process.env.NODE_ENV = "production";
-    assert.deepEqual(await publishedJobs("guest", now, "preview"), preparing);
-  });
+  await t.test(
+    "시연 저장소의 오류를 빈 결과나 예시 공고로 대체하지 않는다",
+    async () => {
+      const catalog = join(boardPreviewRoot, "recruitment");
+      await mkdir(catalog, { recursive: true });
+      await writeFile(join(catalog, "1.json"), "{");
+      await assert.rejects(publishedJobs("guest", now, "preview"), SyntaxError);
+      process.env.NODE_ENV = "production";
+      assert.deepEqual(await publishedJobs("guest", now, "preview"), preparing);
+    },
+  );
 });
 
 test("개인 화면의 탭만 복원하며 외부 역할과 매칭·운영 기록 식별자를 복귀 링크로 신뢰하지 않는다", () => {

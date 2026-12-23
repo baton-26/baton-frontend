@@ -239,6 +239,11 @@ export function WebMemberCard({
           이메일 계정 비밀번호 재설정
         </Link>
       )}
+      {showPasswordReset && user.role !== "OPERATOR" && (
+        <Link href="/account/protection" prefetch={false}>
+          차단·신고 관리 및 회원 탈퇴
+        </Link>
+      )}
       <LogoutButton />
     </section>
   );
