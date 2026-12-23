@@ -36,11 +36,18 @@ export function AccessDenied({ role }: { role: Role }) {
 }
 
 /** 예시 데이터 없이 실제 세션의 역할로 열 수 있는 메뉴만 표시한다. */
-export function RoleArea({ path }: { path: PrivatePath }) {
+export function RoleArea({
+  path,
+  children,
+}: {
+  path: PrivatePath;
+  children?: React.ReactNode;
+}) {
   const user = useWebMember();
   if (!user) return null;
   const { role } = user;
   if (!canVisit(role, path)) return <AccessDenied role={role} />;
+  if (children) return children;
   // 실제 업무 화면은 권한 확인 뒤에만 마운트한다. 미연동 경로는 준비 중 안내를 유지한다.
   if (
     path === "/owner/academy" ||
