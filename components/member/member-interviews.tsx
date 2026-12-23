@@ -1,4 +1,5 @@
 "use client";
+import { DisclosurePanel } from "./disclosure-panel";
 import Link from "next/link";
 import { use, useCallback, useState } from "react";
 import { isMemberId } from "../job-identifiers";
@@ -169,6 +170,13 @@ function InterviewDetail({ id }: { id: string }) {
                 venue={data.venue}
                 refresh={() => refresh((n) => n + 1)}
               />
+              {data.item.review && (
+                <DisclosurePanel
+                  user={user}
+                  id={id}
+                  refresh={() => refresh((n) => n + 1)}
+                />
+              )}
             </>
           ) : (
             <p role="status">진행 중인 면접을 찾을 수 없어요.</p>
