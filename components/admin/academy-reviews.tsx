@@ -40,7 +40,9 @@ export function AcademyReviews() {
   );
 }
 
+/** 원문을 포함하지 않는 목록 항목이다. */
 type Ticket = ReturnType<typeof readRound>;
+/** 운영자가 열람한 사본과 해당 시점 소재지의 표시 이름이다. */
 type Submission = Review & { region?: string };
 
 /** 상세나 사본을 읽는 경로를 이벤트 처리기에만 둔다. */

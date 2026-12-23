@@ -16,6 +16,7 @@ import {
 } from "./academy-data";
 import { invalidResponse } from "./problem";
 const root = "/admin/academy-verifications";
+/** 신청 전 초안은 운영자 검수 대기열에서 제외한다. */
 export type QueueStatus = (typeof reviewStates)[number];
 export const decisions = [
   "APPROVED",
@@ -108,6 +109,7 @@ export async function openReview(
     academyVersion: integer(data.academyVersion),
   };
 }
+/** 직접 열람한 신청서의 사본과 결정에 필요한 버전이다. */
 export type Review = Awaited<ReturnType<typeof openReview>>;
 
 /** 과거 이력도 별도 열람으로 감사 기록이 남는다. */

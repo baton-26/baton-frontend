@@ -8,6 +8,7 @@ export const statusLabels = {
   APPROVED: "승인",
   REJECTED: "반려",
 };
+/** 등록 전 초안을 포함한 학원 상태다. */
 export type ReviewStatus = keyof typeof statusLabels;
 export const reviewStates = [
   "PENDING",
@@ -64,4 +65,5 @@ export function readRound(value: unknown) {
 export function readOutcome(value: unknown) {
   return { ...readRound(value), reason: nullable(record(value).reason) };
 }
+/** 공개 사유가 포함된 한 회차의 결과다. */
 export type Outcome = ReturnType<typeof readOutcome>;
