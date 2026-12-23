@@ -5,9 +5,11 @@ import { BulkActions, ConditionField } from "../condition-controls";
 /** 선택한 요일마다 독립적으로 편집하며 기본값은 아직 입력하지 않은 시간을 뜻한다. */
 export function ProfileAvailability({
   slots,
+  label = "가능한 요일과 시간",
   onChange,
   error,
 }: {
+  label?: string;
   slots: Slot[];
   onChange: (next: Slot[]) => void;
   error: (key: string) => string | undefined;
@@ -29,12 +31,7 @@ export function ProfileAvailability({
     );
   }
   return (
-    <ConditionField
-      label="가능한 요일과 시간"
-      required
-      wide
-      error={error("slots")}
-    >
+    <ConditionField label={label} required wide error={error("slots")}>
       <div className="member-row">
         <div className="member-actions">
           {weekdays.map((label, index) => {
