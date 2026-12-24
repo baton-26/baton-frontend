@@ -1,0 +1,186 @@
+import {
+  array,
+  choice,
+  integer,
+  nullable,
+  record,
+  str,
+  uuid,
+} from "./member-data";
+import { type WebMember, memberRequest } from "./session";
+import { flag } from "./jobs";
+import { invalidResponse } from "./problem";
+const fields = {
+  NAME: "성명",
+  PHONE: "전화번호",
+  ACADEMY_NAME: "학원명",
+  ACADEMY_CONTACT: "학원 연락처",
+  VENUE: "면접 장소",
+};
+/** 이번 매칭의 정보 공개 요청 경로다. */
+function path(id: string) {
+  return "/interviews/" + uuid(id) + "/disclosure";
+}
+/** 연락처는 본인과 상대의 공개 범위에 따라 다른 필드만 읽는다. */
+function contact(value: unknown, academy: boolean) {
+  const d = record(value);
+  return academy
+    ? {
+        학원명: nullable(d.academyName),
+        "학원 연락처": nullable(d.academyContact),
+        "면접 장소": nullable(d.venue),
+      }
+    : { 성명: nullable(d.name), 전화번호: nullable(d.phone) };
+}
+/** 양쪽 동의가 모두 유효한 경우에만 열람 버튼을 표시한다. */
+function status(value: unknown) {
+  const d = record(value),
+    myConsent = flag(d.myConsent),
+    bothConsented = flag(d.bothConsented);
+  if (bothConsented && !myConsent) throw invalidResponse(200);
+  return { myConsent, bothConsented };
+}
+/** 원문과 동의에 쓰는 버전 정보를 분리한다. */
+export function readReview(user: WebMember, value: unknown) {
+  const d = record(value),
+    p = record(d.preview),
+    academy = user.role === "OWNER";
+  const ownFields = academy
+    ? ["ACADEMY_NAME", "ACADEMY_CONTACT", "VENUE"]
+    : ["NAME", "PHONE"];
+  const names = array(p.fields, (v) => choice(v, ownFields));
+  if (
+    names.length !== ownFields.length ||
+    new Set(names).size !== ownFields.length
+  )
+    throw invalidResponse(200);
+  const preview = {
+    scheduleVersion: integer(p.scheduleVersion, 1),
+    slotId: uuid(p.slotId),
+    fields: names,
+    noticeVersion: str(p.noticeVersion),
+    accountInfoVersion: integer(p.accountInfoVersion, 1),
+    academyInfoVersion:
+      p.academyInfoVersion === null ? null : integer(p.academyInfoVersion, 1),
+    venueVersion: p.venueVersion === null ? null : integer(p.venueVersion),
+    revision: integer(p.revision),
+  };
+  return {
+    preview,
+    complete: flag(d.complete),
+    notice: str(d.notice),
+    own: contact(d.own, academy),
+    status: status(d.status),
+    other: array(
+      d.counterpartFields,
+      (v) => fields[choice(v, Object.keys(fields) as (keyof typeof fields)[])],
+    ).join(" · "),
+  };
+}
+/** 확인한 미리보기의 버전만 제출할 수 있다. */
+export type Review = ReturnType<typeof readReview>;
+/** 동의 전 본인 정보와 안내만 읽는다. */
+export async function review(user: WebMember, id: string, signal: AbortSignal) {
+  return readReview(
+    user,
+    await memberRequest(user, path(id), { signal, expectedStatus: 200 }),
+  );
+}
+/** 열람 중 권한을 검사하되 감사 대상인 원문을 다시 요청하지 않는다. */
+export async function consentStatus(
+  user: WebMember,
+  id: string,
+  signal: AbortSignal,
+) {
+  return status(
+    await memberRequest(user, path(id) + "/status", {
+      signal,
+      expectedStatus: 200,
+    }),
+  );
+}
+/** 동의에 주소·전화번호 원문을 돌려보내지 않는다. */
+export async function consent(
+  user: WebMember,
+  id: string,
+  seen: Review,
+  signal: AbortSignal,
+) {
+  if (!seen.complete) throw invalidResponse(200);
+  return status(
+    await memberRequest(user, path(id) + "/consent", {
+      method: "POST",
+      body: { agree: true, preview: seen.preview },
+      signal,
+      expectedStatus: 200,
+    }),
+  );
+}
+/** 사용자의 열람 동작에서만 호출하는 감사 대상 요청이다. */
+export async function counterpart(
+  user: WebMember,
+  id: string,
+  signal: AbortSignal,
+) {
+  return contact(
+    await memberRequest(user, path(id) + "/counterpart", {
+      signal,
+      expectedStatus: 200,
+    }),
+    user.role === "INSTRUCTOR",
+  );
+}
+/** 장소가 바뀌어도 동의 유지 여부는 서버 재조회 결과로 결정한다. */
+export async function relocate(
+  user: WebMember,
+  id: string,
+  seen: Review,
+  venue: string,
+  signal: AbortSignal,
+) {
+  const { scheduleVersion, slotId, academyInfoVersion, venueVersion } =
+    seen.preview;
+  return readReview(
+    user,
+    await memberRequest(user, "/interviews/" + uuid(id) + "/venue", {
+      signal,
+      method: "PATCH",
+      body: {
+        scheduleVersion,
+        slotId,
+        academyInfoVersion,
+        venueVersion,
+        venue,
+      },
+      expectedStatus: 200,
+    }),
+  );
+}
+/** 강사 본인의 성명과 연락처를 조회한다. */
+export async function personal(user: WebMember, signal: AbortSignal) {
+  const d = record(
+    await memberRequest(user, "/accounts/me/contact", {
+      signal,
+      expectedStatus: 200,
+    }),
+  );
+  return {
+    name: nullable(d.name) ?? "",
+    phone: nullable(d.phone) ?? "",
+    infoVersion: integer(d.infoVersion, 1),
+  };
+}
+/** 바뀐 성명과 연락처를 저장하고 기존 동의 대신 새 미리보기를 요청하도록 한다. */
+export async function updateContact(
+  user: WebMember,
+  input: Awaited<ReturnType<typeof personal>>,
+  signal: AbortSignal,
+) {
+  const { name, phone, infoVersion } = input;
+  return memberRequest(user, "/accounts/me/contact", {
+    signal,
+    method: "PATCH",
+    body: { name, phone, infoVersion },
+    expectedStatus: 200,
+  });
+}

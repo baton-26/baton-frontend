@@ -1,3 +1,4 @@
+import { JobList } from "@/components/owner/member-jobs";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { ownerRecommendations } from "@/app/matches/_lib/screens";
 import { previewOptions } from "@/app/_preview";
@@ -18,7 +19,7 @@ async function OwnerHome({ searchParams }: PageProps<"/owner">) {
 /** 선택한 학원의 구인 현황을 표시한다. */
 export default function Page(props: PageProps<"/owner">) {
   return (
-    <PrivatePage path="/owner">
+    <PrivatePage path="/owner" member={<JobList />}>
       <OwnerHome {...props} />
     </PrivatePage>
   );

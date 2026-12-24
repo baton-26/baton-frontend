@@ -9,7 +9,8 @@ export function publicNumber(jobId: string) {
 export function isOwnerJobId(id: unknown): id is string {
   return (
     typeof id === "string" &&
-    (id === "job-101" ||
+    (isMemberId(id) ||
+      id === "job-101" ||
       id === "job-102" ||
       /^(?:local|draft)-[a-f0-9]{32}$/.test(id) ||
       /^BT-(?:[0-9]{4}|[0-9A-F]{16})$/.test(id))
@@ -26,4 +27,9 @@ export function newPostingRequestKey() {
 /** 예전 수정 URL과 공고별 수정 주소를 모두 지원한다. */
 export function editJobUrl(id: string) {
   return "/owner/jobs/new?state=edit&jobId=" + encodeURIComponent(id);
+}
+
+/** 서버 업무 ID와 미리보기 전용 번호를 분리한다. */
+export function isMemberId(id: string) {
+  return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
 }

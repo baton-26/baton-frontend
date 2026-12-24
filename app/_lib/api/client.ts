@@ -4,7 +4,7 @@ import { ApiError, invalidResponse, readProblem } from "./problem";
 /** 조회에는 본문을 허용하지 않고, 초안 삭제 등에는 버전을 JSON으로 보낼 수 있다. */
 export type ApiRequest = { signal?: AbortSignal; expectedStatus?: number } & (
   | { method?: "GET"; body?: never }
-  | { method: "POST" | "PUT" | "DELETE"; body?: unknown }
+  | { method: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown }
 );
 
 /** 본문이 없는 성공과 JSON을 구분하고 업무 오류는 그대로 전달한다. */

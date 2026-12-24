@@ -1,4 +1,5 @@
 import { PrivatePage } from "@/app/_lib/private-page";
+import { MemberProfile } from "@/components/instructor/member-profile";
 import { previewOptions } from "@/app/_preview";
 import { InstructorConditionForm } from "@/components/instructor-condition-form";
 import { InstructorFrame } from "@/components/member/ui";
@@ -53,7 +54,7 @@ async function Screen({ searchParams }: PageProps<"/instructor/profile">) {
 /** 권한과 상태에 맞는 프로필을 읽는 동안 공통 로딩 화면을 표시한다. */
 export default function Page(props: PageProps<"/instructor/profile">) {
   return (
-    <PrivatePage path="/instructor/profile">
+    <PrivatePage path="/instructor/profile" member={<MemberProfile />}>
       <Screen {...props} />
     </PrivatePage>
   );

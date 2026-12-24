@@ -10,6 +10,8 @@ import { hasWebSessionCookie } from "./session-cookie";
 /** 경로, 복귀에 필요한 주소 정보와 미리보기 전용 서버 콘텐츠다. */
 type PageAccess = {
   path: PrivatePath;
+  /** 역할 검사를 통과한 실제 회원용 클라이언트 화면만 전달한다. */
+  member?: ReactNode;
   children: ReactNode;
   params?: Promise<{ jobId: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -36,7 +38,7 @@ async function CheckAccess(props: PageAccess) {
     // 실제 쿠키는 조회 힌트다. /auth/me가 성공할 때까지 보호할 데이터는 내려보내지 않는다.
     return (
       <WebSession returnTo={await destination(props)}>
-        <RoleArea path={path} />
+        <RoleArea path={path}>{props.member}</RoleArea>
       </WebSession>
     );
   }

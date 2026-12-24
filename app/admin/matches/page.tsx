@@ -1,3 +1,4 @@
+import { MemberDecisions } from "@/components/admin/member-decisions";
 import Link from "next/link";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { operatorCases } from "./cases";
@@ -159,7 +160,7 @@ async function Cases({ searchParams }: PageProps<"/admin/matches">) {
 /** 운영자만 해당 경로를 사용할 수 있다. */
 export default function Page(props: PageProps<"/admin/matches">) {
   return (
-    <PrivatePage path="/admin/matches">
+    <PrivatePage path="/admin/matches" member={<MemberDecisions />}>
       <Cases {...props} />
     </PrivatePage>
   );

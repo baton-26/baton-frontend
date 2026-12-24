@@ -78,12 +78,14 @@ export function ConditionSelect({
   label,
   value,
   options,
+  optionLabels,
   onChange,
   placeholder,
 }: {
   label: string;
   value: string;
   options: string[];
+  optionLabels?: ReadonlyMap<string, string>;
   onChange: (value: string) => void;
   placeholder?: string;
 }) {
@@ -97,7 +99,9 @@ export function ConditionSelect({
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((option) => (
-          <option key={option}>{option}</option>
+          <option key={option} value={option}>
+            {optionLabels?.get(option) ?? option}
+          </option>
         ))}
       </select>
       <ChevronDown size={17} aria-hidden="true" />
@@ -138,12 +142,13 @@ export function toggleSelection(
   values: string[],
   option: string,
   options: string[],
+  exclusiveOption = "수업 외 업무 없음",
 ) {
-  if (option === "수업 외 업무 없음")
+  if (option === exclusiveOption)
     return values.includes(option) ? [] : [option];
   const next = values.includes(option)
     ? values.filter((value) => value !== option)
-    : [...values.filter((value) => value !== "수업 외 업무 없음"), option];
+    : [...values.filter((value) => value !== exclusiveOption), option];
   return options.filter((value) => next.includes(value));
 }
 
@@ -178,20 +183,27 @@ export function ChoicePopover({
   label,
   options,
   values,
+  optionLabels,
+  summary,
   onChange,
   search = false,
   single = false,
   invalid = false,
   detailInput,
+  exclusiveOption = "수업 외 업무 없음",
 }: {
   label: string;
   options: string[];
   values: string[];
+  optionLabels?: ReadonlyMap<string, string>;
+  summary?: string;
   onChange: (values: string[]) => void;
   search?: boolean;
   single?: boolean;
   invalid?: boolean;
   detailInput?: { option: string; ref: RefObject<HTMLInputElement | null> };
+  /** 일괄 선택에서 제외하고 다른 항목과 함께 선택할 수 없는 값이다. */
+  exclusiveOption?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -231,8 +243,13 @@ export function ChoicePopover({
       element.removeEventListener("keydown", escape);
     };
   }, [open]);
+  /** 코드는 선택에만 쓰고 화면 표시와 검색은 해당 이름으로 처리한다. */
+  function optionName(value: string) {
+    return optionLabels?.get(value) ?? value;
+  }
+  const keyword = query.replaceAll(" ", "").normalize("NFC");
   const filtered = options.filter((option) =>
-    option.replaceAll(" ", "").includes(query.replaceAll(" ", "")),
+    optionName(option).replaceAll(" ", "").includes(keyword),
   );
 
   /** 추가 입력이 필요한 항목만 목록을 닫고 같은 클릭 안에서 새 입력란으로 포커스를 옮긴다. */
@@ -275,7 +292,10 @@ export function ChoicePopover({
         }}
       >
         <span id={`${id}-value`}>
-          {values.length ? values.join(" · ") : `${label} 선택`}
+          {summary ??
+            (values.length
+              ? values.map(optionName).join(" · ")
+              : `${label} 선택`)}
         </span>
         <ChevronDown size={17} />
       </button>
@@ -297,7 +317,7 @@ export function ChoicePopover({
               label={label}
               onSelect={() =>
                 applySelection(
-                  options.filter((option) => option !== "수업 외 업무 없음"),
+                  options.filter((option) => option !== exclusiveOption),
                 )
               }
               onClear={() => applySelection([])}
@@ -309,7 +329,7 @@ export function ChoicePopover({
               <input
                 autoFocus
                 aria-label={`${label} 검색`}
-                placeholder="시·구·동으로 검색"
+                placeholder={`${label} 검색`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -329,17 +349,22 @@ export function ChoicePopover({
                     applySelection(
                       single
                         ? [option]
-                        : toggleSelection(values, option, options),
+                        : toggleSelection(
+                            values,
+                            option,
+                            options,
+                            exclusiveOption,
+                          ),
                     )
                   }
                 />
-                <span>{option}</span>
+                <span>{optionName(option)}</span>
                 {values.includes(option) && <Check size={14} />}
               </label>
             ))}
             {!filtered.length && (
-              <p className="cf-empty">
-                일치하는 지역이 없어요. 시·구·동 이름으로 다시 검색해 주세요.
+              <p className="cf-empty" role="status">
+                일치하는 지역이 없어요. 다른 이름으로 검색해 주세요.
               </p>
             )}
           </div>
