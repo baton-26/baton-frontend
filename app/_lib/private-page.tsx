@@ -13,17 +13,26 @@ type PageAccess = {
   /** 역할 검사를 통과한 실제 회원용 클라이언트 화면만 전달한다. */
   member?: ReactNode;
   children: ReactNode;
-  params?: Promise<{ jobId: string }>;
+  params?: Promise<{ jobId: string } | { matchId: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-/** 허용한 탭과 공고 번호만 로그인 후 복귀에 사용한다. */
+/** 화면에 필요한 탭 또는 식별자만 복원하고 나머지 요청 정보는 전달하지 않는다. */
 async function destination({ path, params, searchParams }: PageAccess) {
-  if (params)
-    return (
-      returnPath(path.replace("[jobId]", (await params).jobId)) ?? "/owner"
-    );
+  if (params) {
+    const route = await params;
+    if ("matchId" in route)
+      return returnPath("/matches/" + route.matchId) ?? "/proposals";
+    return returnPath(path.replace("[jobId]", route.jobId)) ?? "/owner";
+  }
   const query = await searchParams;
+  if (path === "/interviews") {
+    // 면접 화면과 같은 순서로 결과 탭을 먼저 확인한다.
+    if (query?.tab === "results") return "/interviews?tab=results";
+    return typeof query?.match === "string"
+      ? (returnPath("/interviews?match=" + query.match) ?? path)
+      : path;
+  }
   const key = path === "/account" ? "state" : "tab";
   const value = query?.[key];
   return typeof value === "string"

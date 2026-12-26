@@ -38,7 +38,7 @@ import { Entry, Facts } from "../member/work-controls";
 import { ConfirmationDialog } from "../member/confirmation-dialog";
 import { resolveRegions } from "../member/region-names";
 import type { SelectedRegion } from "../member/region-selection";
-import { JobFields } from "./job-fields";
+import { boardNotice, JobFields } from "./job-fields";
 
 /** 공고마다 학원을 구별할 수 있도록 본인 소유 학원 요약만 읽는다. */
 async function schools(user: WebMember, signal: AbortSignal) {
@@ -101,7 +101,7 @@ function Jobs({
           추천된 강사
         </Link>
         <Link className="svc-btn outline" href="/jobs">
-          공고 둘러보기
+          공고 둘러보기 (준비 중)
         </Link>
       </nav>
       <fieldset disabled={action.busy} className="member-stack">
@@ -119,7 +119,11 @@ function Jobs({
         </div>
         <ActionMessage action={action} />
         {!page.items.length && (
-          <p className="cf-card">{label(jobStates, status)} 공고가 없어요.</p>
+          <p className="cf-card">
+            {status
+              ? label(jobStates, status) + " 공고가 없어요."
+              : "아직 작성한 공고가 없어요."}
+          </p>
         )}
         {page.items.map((item) => {
           const school = initial.academies.find((x) => x.id === item.academyId);
@@ -142,7 +146,7 @@ function Jobs({
                   {item.closesAt
                     ? koreanTime(item.closesAt).replace("T", " ") + " 마감"
                     : "마감 미지정"}{" "}
-                  · 게시판 {item.boardVisible ? "공개 설정" : "비공개"}
+                  · 게시판 공개 설정 {item.boardVisible ? "켜짐" : "꺼짐"}
                 </span>
                 <Link
                   className="svc-btn outline"
@@ -272,7 +276,7 @@ const commands = {
   pause: "모집 중지",
   resume: "모집 재개",
   close: "모집 종료",
-  visibility: "공개 설정 변경",
+  visibility: "게시판 공개 설정",
   deadline: "마감 연장",
   delete: "초안 삭제",
 };
@@ -314,6 +318,7 @@ function JobPanel({
   const draft = !job || job.status === "DRAFT",
     c = details.conditions,
     active = job?.status === "OPEN" || job?.status === "PAUSED";
+  const visibilityAction = details.boardVisible ? "설정 끄기" : "설정 켜기";
   /** 요청 오류가 있어도 작성 중인 값을 지우지 않는다. */
   function error(k: string) {
     return errors[k] || action.field(k);
@@ -370,7 +375,9 @@ function JobPanel({
         setDetails(next.details);
         setDeadline("");
       },
-      commands[selected] + " 처리가 완료됐어요.",
+      selected === "visibility"
+        ? "게시판 공개 설정을 저장했어요."
+        : commands[selected] + " 처리가 완료됐어요.",
     );
   }
   const dirty = details !== job?.details;
@@ -419,6 +426,7 @@ function JobPanel({
       <section className="cf-card member-stack">
         <h2>{draft ? "입력 내용 미리보기" : "모집 조건"}</h2>
         <Facts rows={jobSummary(details, places[0]?.label)} />
+        {!draft && <p className="cf-hint">{boardNotice}</p>}
         {draft && (
           <div className="member-actions">
             <button className="svc-btn outline" onClick={() => save(false)}>
@@ -504,14 +512,6 @@ function JobPanel({
           <ImpactList impact={review.impact} />
         </ConfirmationDialog>
       )}
-      {action.error?.status === 409 && (
-        <button
-          className="svc-btn outline"
-          onClick={() => window.location.reload()}
-        >
-          입력 취소하고 최신 공고 다시 읽기
-        </button>
-      )}
       {job && !editing && job.status !== "CLOSED" && (
         <section className="cf-card member-stack">
           <h2>모집 관리</h2>
@@ -542,9 +542,7 @@ function JobPanel({
                 onClick={() => setCommand(k)}
               >
                 {k === "visibility"
-                  ? details.boardVisible
-                    ? "게시판에서 내리기"
-                    : "게시판 공개하기"
+                  ? "게시판 공개 " + visibilityAction
                   : commands[k]}
               </button>
             ))}
@@ -586,8 +584,14 @@ function JobPanel({
       )}
       {command && (
         <ConfirmationDialog
-          title={commands[command] + " · 계속할까요?"}
-          confirmLabel={commands[command]}
+          title={
+            command === "visibility"
+              ? commands.visibility
+              : commands[command] + " · 계속할까요?"
+          }
+          confirmLabel={
+            command === "visibility" ? visibilityAction : commands[command]
+          }
           onClose={() => setCommand(undefined)}
           onConfirm={apply}
         >
@@ -599,9 +603,7 @@ function JobPanel({
                 resume: "새로운 추천을 다시 시작해요.",
                 close: "종료한 공고는 다시 열 수 없어요.",
                 delete: "삭제한 초안은 복구할 수 없어요.",
-                visibility: details.boardVisible
-                  ? "게시판에서 이 공고를 내려요."
-                  : "모집 중인 동안에만 게시판에 공개돼요.",
+                visibility: boardNotice,
                 deadline: "마감을 연장해도 중지된 모집은 별도로 재개해야 해요.",
               }[command]
             }

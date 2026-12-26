@@ -346,7 +346,7 @@ export function jobSummary(d: JobDetails, place?: string) {
       )
       .join(" / "),
     "모집 마감": koreanTime(d.closesAt).replace("T", " "),
-    "게시판 공개": d.boardVisible ? "공개" : "비공개",
+    "게시판 공개 설정": d.boardVisible ? "켜짐" : "꺼짐",
     "담당 수업·필수 조건": d.dutyNote,
     "추가 안내": d.extraNote,
   };
