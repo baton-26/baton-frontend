@@ -38,6 +38,12 @@ test("작성과 수정은 학원과 버전을 구분하고 모집 중 덮어쓰�
   );
   assert.equal(calls.length, 2);
 });
+test("구인 검토에 게시 여부와 구별되는 공개 설정값을 표시한다", () => {
+  assert.equal(api.jobSummary(details)["게시판 공개 설정"], "꺼짐");
+  const enabled = api.jobSummary({ ...details, boardVisible: true });
+  assert.equal(enabled["게시판 공개 설정"], "켜짐");
+  assert.equal(Object.hasOwn(enabled, "게시판 공개"), false);
+});
 test("게시판과 마감 변경은 PATCH, 모집 명령은 POST, 초안 삭제는 DELETE로 전송한다", async (t) => {
   const calls = requests(
     t,
