@@ -1,4 +1,4 @@
-import { isOwnerJobId } from "@/components/job-identifiers";
+import { isMemberId, isOwnerJobId } from "@/components/job-identifiers";
 import { boardReturnPath } from "@/app/jobs/_lib/board-types";
 import type { PreviewRole } from "@/app/jobs/_lib/demo-accounts";
 import type { WebMember } from "./api/session";
@@ -37,6 +37,7 @@ export const privatePages = {
   "/account": ["내 계정", "all"],
   "/interviews": ["내 면접", "members"],
   "/proposals": ["추천함", "members"],
+  "/matches/[matchId]": ["추천 상세", "members"],
   "/notifications": ["알림함", "members"],
 } as const;
 /** 개별 접근 검사를 거치는 화면의 라우트다. */
@@ -58,7 +59,7 @@ export function canVisit(role: Role, path: PrivatePath) {
   return required === "all" || required === role;
 }
 
-/** 등록된 내부 경로와 유효한 공고 번호만 허용한다. 화면 상태가 권한을 부여할 수 없다. */
+/** 등록된 내부 주소만 허용한다. 상세의 당사자 여부는 복귀 후에도 API가 판정한다. */
 function privatePath(value: string): PrivatePath | undefined {
   if (/^\/account\?state=(alerts|security|safety)$/.test(value))
     return "/account";
@@ -70,6 +71,12 @@ function privatePath(value: string): PrivatePath | undefined {
     return "/notifications";
   if (/^\/proposals\?(role=(owner|instructor)|tab=past)$/.test(value))
     return "/proposals";
+  if (value === "/interviews?tab=results") return "/interviews";
+  // 실제 회원용 UUID 한 개만 받는다. 예시 번호와 임의의 추가 경로·쿼리는 복원하지 않는다.
+  const interview = /^\/interviews\?match=(.+)$/.exec(value);
+  if (interview && isMemberId(interview[1])) return "/interviews";
+  const match = /^\/matches\/(.+)$/.exec(value);
+  if (match && isMemberId(match[1])) return "/matches/[matchId]";
   const job = /^\/owner\/jobs\/([^/]+)(\/candidates)?$/.exec(value);
   if (job && isOwnerJobId(job[1]))
     return job[2] ? "/owner/jobs/[jobId]/candidates" : "/owner/jobs/[jobId]";

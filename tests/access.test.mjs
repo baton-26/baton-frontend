@@ -140,6 +140,7 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
           [
             "/notifications",
             "/proposals",
+            "/matches/[matchId]",
             "/interviews",
             "/account/protection",
           ].includes(path));
@@ -177,7 +178,31 @@ test("로그인 복귀는 원래 경로를 보존하고 역할이 다르면 본�
     assert.equal(returnPath(path, "INSTRUCTOR"), path);
 });
 
-test("외부 주소, 역할 위조, 미등록 경로와 당사자 전용 상세를 로그인 복귀에서 제외한다", () => {
+test("회원의 추천·면접 주소는 보존하고 운영자는 본인 홈으로 보낸다", () => {
+  const id = "73e3e07a-c03b-4361-894f-d8149c86bc0e";
+  for (const path of [
+    "/matches/" + id,
+    "/interviews?match=" + id,
+    "/interviews?tab=results",
+  ]) {
+    assert.equal(returnPath(path), path);
+    assert.equal(returnPath(path, "OWNER"), path);
+    assert.equal(returnPath(path, "INSTRUCTOR"), path);
+    assert.equal(returnPath(path, "OPERATOR"), "/admin");
+  }
+  for (const path of [
+    "/matches/" + id + "/result",
+    "/matches/" + id + "?role=owner",
+    "/matches/[matchId]",
+    "/interviews?match=482131",
+    "/interviews?match=" + id + "&match=" + id,
+    "/interviews?match=" + id + "&tab=results",
+    "/interviews?tab=results&role=owner",
+    "/interviews?tab=unknown",
+  ]) assert.equal(returnPath(path), undefined, path);
+});
+
+test("외부 주소, 역할 위조, 미등록 경로와 예시 상세를 로그인 복귀에서 제외한다", () => {
   for (const path of [
     null,
     ["/admin"],
@@ -296,7 +321,7 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
   );
 });
 
-test("개인 화면의 탭만 복원하며 외부 역할과 매칭·운영 기록 식별자를 복귀 링크로 신뢰하지 않는다", () => {
+test("계정과 알림의 탭만 복원하며 외부 역할과 예시 매칭·운영 기록은 제외한다", () => {
   for (const tab of ["safety", "alerts", "security"]) {
     const account = "/account?state=" + tab;
     assert.equal(returnPath(account, "INSTRUCTOR"), account);
