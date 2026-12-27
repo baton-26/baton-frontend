@@ -6,6 +6,7 @@ import { roleHome } from "@/app/_lib/access";
 import { ApiError } from "@/app/_lib/api/problem";
 import type { WebMember } from "@/app/_lib/api/session";
 import { useSessionError, useWebMember } from "../web-session";
+import { NotificationLink } from "./notification-link";
 import { BatonBrand } from "../site-footer";
 import "./workspace.css";
 
@@ -90,10 +91,12 @@ export function MemberWorkspace<T>({
   title,
   description,
   load,
+  showInbox = true,
   children,
 }: {
   title: string;
   description: string;
+  showInbox?: boolean;
   load: (user: WebMember, signal: AbortSignal) => Promise<T>;
   children: (user: WebMember, initial: T) => ReactNode;
 }) {
@@ -149,6 +152,9 @@ export function MemberWorkspace<T>({
                 채용 이의
               </Link>
             </>
+          )}
+          {showInbox && user.role !== "OPERATOR" && (
+            <NotificationLink user={user} />
           )}
           <Link href="/account" prefetch={false}>
             내 계정

@@ -1,7 +1,7 @@
 "use client";
 import { DisclosurePanel } from "./disclosure-panel";
 import { useRouter } from "next/navigation";
-import { AttendanceForm, HiringResults } from "./hiring-panel";
+import { AttendanceForm, HiringResults, LinkedResult } from "./hiring-panel";
 import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { use, useCallback, useState } from "react";
@@ -26,8 +26,10 @@ export function MemberInterviews({
 }: {
   search: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { match, tab } = use(search);
+  const { match, tab, result } = use(search);
   if (tab === "results") return <HiringResults />;
+  if (typeof result === "string" && isMemberId(result))
+    return <LinkedResult key={result} id={result} />;
   if (typeof match === "string" && isMemberId(match))
     return <InterviewDetail key={match} id={match} />;
   return (
