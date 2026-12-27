@@ -240,9 +240,14 @@ export function WebMemberCard({
         </Link>
       )}
       {showPasswordReset && user.role !== "OPERATOR" && (
-        <Link href="/account/protection" prefetch={false}>
-          차단·신고 관리 및 회원 탈퇴
-        </Link>
+        <>
+          <Link href="/account?state=alerts" prefetch={false}>
+            알림 설정
+          </Link>
+          <Link href="/account/protection" prefetch={false}>
+            차단·신고 관리 및 회원 탈퇴
+          </Link>
+        </>
       )}
       <LogoutButton />
     </section>

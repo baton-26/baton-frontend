@@ -110,13 +110,22 @@ function Notices({
     <>
       <div className="member-row">
         <strong aria-live="polite">전체 안 읽은 알림 {count}건</strong>
-        <button
-          className="svc-btn outline"
-          disabled={!count || action.busy}
-          onClick={() => setConfirm(true)}
-        >
-          모두 읽기
-        </button>
+        <div className="member-actions">
+          <Link
+            className="svc-btn outline"
+            href="/account?state=alerts"
+            prefetch={false}
+          >
+            알림 설정
+          </Link>
+          <button
+            className="svc-btn outline"
+            disabled={!count || action.busy}
+            onClick={() => setConfirm(true)}
+          >
+            모두 읽기
+          </button>
+        </div>
       </div>
       <nav className="member-actions" aria-label="알림 분류">
         {Object.entries(filters).map(([key, title]) => (
