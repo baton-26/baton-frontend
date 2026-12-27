@@ -1,3 +1,4 @@
+import { InstructorHome } from "@/components/member/home-overview";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { recommendations } from "@/app/matches/_lib/match-store";
@@ -25,7 +26,7 @@ async function Screen() {
 /** 현재 요청의 강사 홈 요약을 불러온다. */
 export default function Page() {
   return (
-    <PrivatePage path="/instructor">
+    <PrivatePage path="/instructor" member={<InstructorHome />}>
       <Screen />
     </PrivatePage>
   );
