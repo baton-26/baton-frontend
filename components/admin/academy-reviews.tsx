@@ -1,5 +1,7 @@
 "use client";
 
+import { countLabel } from "@/app/_lib/api/home";
+import { OperatorOverview } from "../member/home-overview";
 import { useState } from "react";
 import {
   reviewStates,
@@ -33,7 +35,7 @@ import { VerificationDecision } from "./verification-decision";
 export function AcademyReviews() {
   return (
     <MemberWorkspace
-      title="학원 인증 검수"
+      title="오늘 처리할 업무"
       description="신청서와 이전 이력을 열람하면 기록이 남아요. 검수에 필요한 항목만 열어 주세요."
       load={getQueue}
     >
@@ -139,6 +141,12 @@ function ReviewQueue({
   }
   return (
     <fieldset disabled={action.busy} className="member-stack">
+      {!review && (
+        <OperatorOverview
+          user={user}
+          queueLabel={statusLabels[status] + " " + countLabel(queue)}
+        />
+      )}
       {!review ? (
         <section className="cf-card member-stack">
           <div className="member-row">

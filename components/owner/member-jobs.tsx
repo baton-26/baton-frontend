@@ -34,6 +34,8 @@ import {
   useMemberAction,
   ActionMessage,
 } from "../member/workspace";
+import { MemberOverview } from "../member/home-overview";
+import { countLabel } from "@/app/_lib/api/home";
 import { Entry, Facts } from "../member/work-controls";
 import { ConfirmationDialog } from "../member/confirmation-dialog";
 import { resolveRegions } from "../member/region-names";
@@ -90,6 +92,7 @@ function Jobs({
   }
   return (
     <>
+      <MemberOverview user={user} />
       <nav className="member-actions">
         <Link className="svc-btn primary" href="/owner/jobs/new">
           구인 공고 작성
@@ -114,6 +117,12 @@ function Jobs({
               onClick={() => load(s)}
             >
               {name}
+              {s === "OPEN" &&
+                " · " +
+                  countLabel(
+                    status === "OPEN" ? page : initial.page,
+                    (row) => row.status === "OPEN",
+                  )}
             </button>
           ))}
         </div>
