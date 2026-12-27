@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { MemberAlertSettings } from "./member/member-alert-settings";
 import { ArrowRight, ChevronRight, Clock3 } from "lucide-react";
 import {
   canVisit,
@@ -45,9 +47,17 @@ export function RoleArea({
   children?: React.ReactNode;
 }) {
   const user = useWebMember();
+  const params = useSearchParams();
   if (!user) return null;
   const { role } = user;
   if (!canVisit(role, path)) return <AccessDenied role={role} />;
+  if (
+    path === "/account" &&
+    role !== "OPERATOR" &&
+    params.getAll("state").length === 1 &&
+    params.get("state") === "alerts"
+  )
+    return <MemberAlertSettings />;
   if (children) return children;
   // 실제 업무 화면은 권한 확인 뒤에만 마운트한다. 미연동 경로는 준비 중 안내를 유지한다.
   if (
