@@ -214,7 +214,7 @@ test("robots.txt가 공개 주소 세 개만 포함한 사이트맵을 가리킨
 test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 검색에서 제외한다", async () => {
   for (const path of [
     "/auth", "/account", "/instructor/profile", "/owner", "/proposals",
-    "/notifications", "/admin", "/jobs", "/legal/privacy", "/?state=logged-in",
+    "/notifications", "/admin", "/admin/email-deliveries", "/jobs", "/legal/privacy", "/?state=logged-in",
     "/?role=owner", "/guide", "/guide?role=unknown", "/guide?role=owner&mode=preview",
     "/guide?role=owner&role=instructor",
   ]) {

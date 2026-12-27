@@ -151,6 +151,9 @@ export function MemberWorkspace<T>({
               <Link href="/admin/matches" prefetch={false}>
                 채용 이의
               </Link>
+              <Link href="/admin/email-deliveries" prefetch={false}>
+                이메일 발송 실패
+              </Link>
             </>
           )}
           {showInbox && user.role !== "OPERATOR" && (
