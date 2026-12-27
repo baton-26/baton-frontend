@@ -149,6 +149,11 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
   }
   assert.equal(pageLabel("OWNER", "/proposals"), "추천된 강사");
   assert.equal(pageLabel("INSTRUCTOR", "/proposals"), "추천 공고");
+  const failures = "/admin/email-deliveries";
+  assert.equal(returnPath(failures, "OPERATOR"), failures);
+  assert.equal(returnPath(failures, "OWNER"), "/owner");
+  assert.equal(returnPath(failures, "INSTRUCTOR"), "/instructor");
+  assert.equal(returnPath(failures + "?role=operator"), undefined);
   assert.equal(canVisit("guest", "/account"), false);
   assert.equal(canVisit("OWNER", "/owner/unknown"), false);
 });
