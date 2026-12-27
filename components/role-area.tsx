@@ -13,6 +13,7 @@ import { BatonBrand } from "./site-footer";
 import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
+import { AccountContact } from "./member/account-contact";
 import { MemberRegionPage } from "./member/region-page";
 
 /** 권한 밖의 URL로 이동했을 때 현재 계정으로 이용 가능한 홈을 안내한다. */
@@ -127,7 +128,10 @@ export function RoleArea({
       </header>
       <main className="mail-stage">
         {path === "/account" ? (
-          <WebMemberCard showPasswordReset />
+          <>
+            {role === "INSTRUCTOR" && <AccountContact user={user} />}
+            <WebMemberCard showPasswordReset />
+          </>
         ) : (
           <section className="mail-card">
             <span className="mail-label">

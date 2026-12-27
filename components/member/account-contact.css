@@ -1,0 +1,21 @@
+.mail-card.account-contact {
+  min-height: 0;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.account-contact fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.account-contact button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.account-contact .cf-error {
+  color: #b42318;
+}
+.account-contact .member-response {
+  color: #2342ae;
+}
