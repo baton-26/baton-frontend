@@ -183,6 +183,7 @@ test("회원의 추천·면접 주소는 보존하고 운영자는 본인 홈으
   for (const path of [
     "/matches/" + id,
     "/interviews?match=" + id,
+    "/interviews?result=" + id,
     "/interviews?tab=results",
   ]) {
     assert.equal(returnPath(path), path);
@@ -195,11 +196,14 @@ test("회원의 추천·면접 주소는 보존하고 운영자는 본인 홈으
     "/matches/" + id + "?role=owner",
     "/matches/[matchId]",
     "/interviews?match=482131",
+    "/interviews?result=482131",
+    "/owner/academy?verification=123",
     "/interviews?match=" + id + "&match=" + id,
     "/interviews?match=" + id + "&tab=results",
     "/interviews?tab=results&role=owner",
     "/interviews?tab=unknown",
-  ]) assert.equal(returnPath(path), undefined, path);
+  ])
+    assert.equal(returnPath(path), undefined, path);
 });
 
 test("외부 주소, 역할 위조, 미등록 경로와 예시 상세를 로그인 복귀에서 제외한다", () => {

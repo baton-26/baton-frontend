@@ -29,10 +29,16 @@ async function destination({ path, params, searchParams }: PageAccess) {
   if (path === "/interviews") {
     // 면접 화면과 같은 순서로 결과 탭을 먼저 확인한다.
     if (query?.tab === "results") return "/interviews?tab=results";
+    if (typeof query?.result === "string")
+      return returnPath("/interviews?result=" + query.result) ?? path;
     return typeof query?.match === "string"
       ? (returnPath("/interviews?match=" + query.match) ?? path)
       : path;
   }
+  if (path === "/owner/academy" && typeof query?.verification === "string")
+    return (
+      returnPath("/owner/academy?verification=" + query.verification) ?? path
+    );
   const key = path === "/account" ? "state" : "tab";
   const value = query?.[key];
   return typeof value === "string"

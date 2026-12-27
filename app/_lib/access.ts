@@ -73,6 +73,10 @@ function privatePath(value: string): PrivatePath | undefined {
     return "/proposals";
   if (value === "/interviews?tab=results") return "/interviews";
   // 실제 회원용 UUID 한 개만 받는다. 예시 번호와 임의의 추가 경로·쿼리는 복원하지 않는다.
+  const result = /^\/interviews\?result=(.+)$/.exec(value);
+  if (result && isMemberId(result[1])) return "/interviews";
+  const verification = /^\/owner\/academy\?verification=(.+)$/.exec(value);
+  if (verification && isMemberId(verification[1])) return "/owner/academy";
   const interview = /^\/interviews\?match=(.+)$/.exec(value);
   if (interview && isMemberId(interview[1])) return "/interviews";
   const match = /^\/matches\/(.+)$/.exec(value);

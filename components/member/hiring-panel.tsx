@@ -1,7 +1,7 @@
 "use client";
 import { MatchSafety } from "./match-safety";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import { matchNumber, deadline } from "@/app/_lib/api/recommendations";
 import { moment } from "@/app/_lib/api/interviews";
@@ -286,6 +286,29 @@ function ResultList({
       )}
       <ActionMessage action={action} />
     </div>
+  );
+}
+/** 알림에 연결된 한 건의 최신 결과와 권한을 서버에서 확인한다. */
+export function LinkedResult({ id }: { id: string }) {
+  const load = useCallback(
+    (user: WebMember, signal: AbortSignal) => currentResult(user, id, signal),
+    [id],
+  );
+  return (
+    <MemberWorkspace
+      title="면접·채용 결과"
+      description="알림을 받은 면접의 현재 결과를 확인하세요."
+      load={load}
+    >
+      {(user, row) => (
+        <>
+          <Link className="svc-btn outline" href="/interviews?tab=results">
+            전체 결과 보기
+          </Link>
+          <ResultCard user={user} initial={row} />
+        </>
+      )}
+    </MemberWorkspace>
   );
 }
 /** 실제 진행한 면접의 채용 보고와 확인을 연다. */

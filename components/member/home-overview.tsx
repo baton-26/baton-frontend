@@ -220,9 +220,6 @@ export function InstructorHome() {
             <Link className="svc-btn outline" href="/jobs">
               공고 둘러보기 (준비 중)
             </Link>
-            <Link href="/notifications" className="svc-btn outline">
-              알림함 (준비 중)
-            </Link>
           </nav>
         </>
       )}
