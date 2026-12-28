@@ -421,13 +421,33 @@ test("운영 소개에는 조건 예시만 표시하고 양측 동의와 원장 
   }
 });
 
-test("운영 인증 화면은 이메일 우선이며 준비 중인 간편 로그인은 동작하지 않는다", async () => {
+test("구글 로그인과 가입은 각각 서버 설정을 따르고 쿼리로 준비 중인 기능을 열 수 없다", async () => {
   for (const mode of ["login", "signup"]) {
-    const { body } = await request("/auth?mode=" + mode);
-    const social = body.match(/<div class="auth-social-grid"[\s\S]*?<\/button>\s*<\/div>/)?.[0];
+    const { body } = await request(
+      "/auth?mode=" + mode + "&googleEnabled=true&action=social-signup",
+    );
+    const social = body.match(
+      /<div class="auth-social-grid"[\s\S]*?<\/button>\s*<\/div>/,
+    )?.[0];
     assert.ok(social);
-    assert.equal((social.match(/<button[^>]*disabled/g) ?? []).length, 3);
-    if (mode === "login") assert.ok(body.indexOf('type="email"') < body.indexOf(social));
+    const google =
+      process.env.BATON_GOOGLE_ENABLED === "true" &&
+      (mode === "login" || process.env.BATON_SIGNUP_ENABLED === "true");
+    assert.equal(
+      (social.match(/<button[^>]*disabled/g) ?? []).length,
+      google ? 2 : 3,
+    );
+    assert.equal(social.includes("Google로 계속하기"), google);
+    assert.equal(
+      body.includes("기존 Google 회원만 로그인"),
+      google && process.env.BATON_SIGNUP_ENABLED !== "true",
+    );
+    assert.doesNotMatch(
+      body,
+      /가입 완료하기|accounts\.google\.com|authorizationUrl/,
+    );
+    if (mode === "login")
+      assert.equal(body.indexOf('type="email"') > body.indexOf(social), google);
     if (mode === "signup" && process.env.BATON_SIGNUP_ENABLED !== "true") {
       assert.match(body, /기존 계정으로 로그인/);
       assert.doesNotMatch(body, /<input[^>]*type="(?:email|password)"/);

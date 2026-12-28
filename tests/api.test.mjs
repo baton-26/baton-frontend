@@ -22,7 +22,7 @@ const hooks = registerHooks({
 });
 const { apiRequest } = await import("../app/_lib/api/client.ts");
 const { listRegions } = await import("../app/_lib/api/regions.ts");
-const { login, logout, currentSession, memberRequest } =
+const { login, logout, currentSession, memberRequest, startGoogleLogin, completeSocialSignup } =
   await import("../app/_lib/api/session.ts");
 const { signUp, resendVerification, confirmEmail } =
   await import("../app/_lib/api/signup.ts");
@@ -627,6 +627,163 @@ const registration = {
   requiredConsent: true,
   updatesConsent: false,
 };
+
+test("구글 시작은 CSRF와 로그인 유지 여부만 전송하고 서버의 인가 주소를 보존한다", async (t) => {
+  const authorizationUrl =
+    "https://accounts.google.com/o/oauth2/v2/auth?state=sample&scope=openid%20email";
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json({ authorizationUrl }),
+    csrf(),
+    Response.json({ authorizationUrl }),
+  );
+  for (const remember of [false, true])
+    assert.equal(await startGoogleLogin(remember), authorizationUrl);
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /auth/social/google/start",
+    "GET /auth/csrf",
+    "POST /auth/social/google/start",
+  ]);
+  assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
+  assert.deepEqual(JSON.parse(requests[1].body), { rememberMe: false });
+  assert.deepEqual(JSON.parse(requests[3].body), { rememberMe: true });
+});
+
+test("구글 인증과 다른 이동 주소와 잘못된 응답은 거부하고 비활성 응답을 재시도하지 않는다", async (t) => {
+  const invalid = [
+    "not an address",
+    "javascript:void(0)",
+    "https://accounts.google.com/",
+    "https://accounts.google.com.example.org/o/oauth2/v2/auth?state=x",
+    "http://accounts.google.com/o/oauth2/v2/auth?state=x",
+    "https://guest@accounts.google.com/o/oauth2/v2/auth?state=x",
+    "https://accounts.google.com/o/oauth2/v2/auth",
+    "https://accounts.google.com/o/oauth2/v2/auth?state=x#extra",
+    null,
+  ];
+  const requests = mockApi(
+    t,
+    ...invalid.flatMap((authorizationUrl) => [
+      csrf(),
+      Response.json({ authorizationUrl }),
+    ]),
+    csrf(),
+    problem(404, "AUTH_SOCIAL_UNAVAILABLE"),
+  );
+  for (const url of invalid)
+    await assert.rejects(
+      startGoogleLogin(false),
+      { code: "INVALID_RESPONSE" },
+      String(url),
+    );
+  await assert.rejects(startGoogleLogin(false), {
+    code: "AUTH_SOCIAL_UNAVAILABLE",
+  });
+  assert.equal(requests.length, (invalid.length + 1) * 2);
+});
+
+test("소셜 가입은 역할과 동의한 약관만 보내고 쿠키로 같은 회원을 확인한다", async (t) => {
+  const teacher = { ...owner, role: "INSTRUCTOR" };
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    Response.json(owner),
+    csrf(),
+    Response.json(teacher, { status: 201 }),
+    Response.json(teacher),
+  );
+  const required = [
+    { type: "SERVICE_TERMS", version: "0.1" },
+    { type: "PRIVACY_POLICY", version: "0.1" },
+  ];
+  // 이메일 가입 객체를 넘겨도 자격 증명과 제공자 정보가 전송되어서는 안 된다.
+  assert.deepEqual(
+    await completeSocialSignup({ ...registration, provider: "GOOGLE" }),
+    owner,
+  );
+  assert.deepEqual(
+    await completeSocialSignup({
+      ...registration,
+      role: "instructor",
+      updatesConsent: true,
+    }),
+    teacher,
+  );
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /accounts/social",
+    "GET /auth/me",
+    "GET /auth/csrf",
+    "POST /accounts/social",
+    "GET /auth/me",
+  ]);
+  assert.deepEqual(JSON.parse(requests[1].body), {
+    role: "OWNER",
+    agreedTerms: required,
+  });
+  assert.deepEqual(JSON.parse(requests[4].body), {
+    role: "INSTRUCTOR",
+    agreedTerms: [...required, { type: "MARKETING_EMAIL", version: "0.1" }],
+  });
+});
+
+test("소셜 가입은 잘못된 역할·미동의를 차단하고 만료·가입 중지·중복·응답 유실 때 자동 제출하지 않는다", async (t) => {
+  const failures = [
+    [400, "REQUEST_INVALID"],
+    [400, "AUTH_SOCIAL_INVALID"],
+    [403, "ACCOUNT_SIGNUP_DISABLED"],
+    [409, "ACCOUNT_SOCIAL_ALREADY_REGISTERED"],
+    [503, "SERVICE_UNAVAILABLE"],
+  ];
+  const requests = mockApi(
+    t,
+    ...failures.flatMap(([status, code]) => [csrf(), problem(status, code)]),
+    csrf(),
+    new Error("offline"),
+  );
+  await assert.rejects(
+    completeSocialSignup({ ...registration, role: "operator" }),
+    TypeError,
+  );
+  await assert.rejects(
+    completeSocialSignup({ ...registration, requiredConsent: false }),
+    TypeError,
+  );
+  assert.equal(requests.length, 0);
+  for (const [status, code] of failures)
+    await assert.rejects(completeSocialSignup(registration), { status, code });
+  await assert.rejects(completeSocialSignup(registration), {
+    code: "NETWORK_ERROR",
+  });
+  assert.equal(requests.length, (failures.length + 1) * 2);
+});
+
+test("소셜 가입 응답이 201이 아니거나 요청 역할·쿠키 계정이 다르면 이동하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json(owner),
+    csrf(),
+    Response.json({ ...owner, role: "OPERATOR" }, { status: 201 }),
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    Response.json({ ...owner, role: "INSTRUCTOR" }),
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    problem(401, "AUTH_LOGIN_REQUIRED"),
+  );
+  for (const code of [
+    "INVALID_RESPONSE",
+    "INVALID_RESPONSE",
+    "AUTH_LOGIN_REQUIRED",
+    "AUTH_LOGIN_REQUIRED",
+  ])
+    await assert.rejects(completeSocialSignup(registration), { code });
+  assert.equal(requests.length, 10);
+});
 
 test("원장과 강사 가입은 항목별 약관과 버전만 보내고, 가입 직후 로그인하지 않는다", async (t) => {
   const requests = mockApi(

@@ -439,6 +439,32 @@
   border-top: 1px solid var(--baton-border);
   margin-top: 16px;
 }
+.auth-prototype .auth-social-grid[data-active="true"] {
+  border-top: 0;
+  padding-top: 0;
+}
+.auth-social-grid + .auth-notice {
+  margin-top: 12px;
+}
+.auth-prototype .auth-social-grid[data-active="true"] button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+.auth-prototype .auth-social-grid[data-active="true"] button:enabled {
+  background: white;
+  gap: 10px;
+  padding-inline: 12px;
+}
+.auth-social-grid button img {
+  flex-shrink: 0;
+}
+@media (min-width: 721px) {
+  .auth-prototype .auth-social-grid[data-active="true"] {
+    grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
+  }
+}
 .auth-social-label span {
   margin-left: 6px;
   border-radius: 18px;
