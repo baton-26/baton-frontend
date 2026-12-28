@@ -25,6 +25,11 @@ import type { SelectedRegion } from "../member/region-selection";
 import { ProfileAvailability } from "../instructor/profile-availability";
 import { CodeField, Entry } from "../member/work-controls";
 import { OtherSubjectField } from "../other-subject-field";
+
+/** 게시판 조회가 열리기 전까지 공개 설정 저장과 실제 게시를 구분한다. */
+export const boardNotice =
+  "공고 게시판은 준비 중이에요. 지금은 공개 설정만 저장되며 강사 추천에는 영향을 주지 않아요.";
+
 /** 0개월과 선택하지 않은 숫자를 구별한다. */
 function numberValue(s: string) {
   return s === "" ? null : Number(s);
@@ -282,14 +287,22 @@ export function JobFields({
           />
         ))}
         {draft && (
-          <label className="member-check">
-            <input
-              type="checkbox"
-              checked={d.boardVisible}
-              onChange={(e) => change({ ...d, boardVisible: e.target.checked })}
-            />
-            게시판에도 공개
-          </label>
+          <div className="cf-wide">
+            <label className="member-check">
+              <input
+                type="checkbox"
+                aria-describedby="board-notice"
+                checked={d.boardVisible}
+                onChange={(e) =>
+                  change({ ...d, boardVisible: e.target.checked })
+                }
+              />
+              게시판 공개 설정
+            </label>
+            <p id="board-notice" className="cf-hint">
+              {boardNotice}
+            </p>
+          </div>
         )}
       </ConditionSection>
     </>

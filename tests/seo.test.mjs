@@ -214,7 +214,7 @@ test("robots.txt가 공개 주소 세 개만 포함한 사이트맵을 가리킨
 test("회원·인증·예시·미리보기 화면과 잘못된 안내 링크는 검색에서 제외한다", async () => {
   for (const path of [
     "/auth", "/account", "/instructor/profile", "/owner", "/proposals",
-    "/notifications", "/admin", "/jobs", "/legal/privacy", "/?state=logged-in",
+    "/notifications", "/admin", "/admin/email-deliveries", "/jobs", "/legal/privacy", "/?state=logged-in",
     "/?role=owner", "/guide", "/guide?role=unknown", "/guide?role=owner&mode=preview",
     "/guide?role=owner&role=instructor",
   ]) {
@@ -340,6 +340,22 @@ test("운영 빌드에서는 주소나 예시 쿠키만으로 회원 페이지�
   assert.doesNotMatch(login.body, /개발용 미리보기|원장 예시 계정|강사 예시 계정/);
   const mail = await request("/auth?mode=verified", headers);
   assert.doesNotMatch(mail.body, /이메일 인증이 완료됐어요/);
+});
+
+test("로그인 전 추천·면접 링크는 허용된 목적지만 담아 인증 화면으로 보낸다", async () => {
+  const id = "73e3e07a-c03b-4361-894f-d8149c86bc0e";
+  for (const [path, destination] of [
+    ["/matches/" + id, "/matches/" + id],
+    ["/interviews?match=" + id, "/interviews?match=" + id],
+    ["/interviews?tab=results&role=owner", "/interviews?tab=results"],
+    ["/interviews?match=482131", "/interviews"],
+    ["/interviews?match=" + id + "&match=" + id, "/interviews"],
+  ]) {
+    const { body } = await request(path);
+    const redirect = body.match(/\/auth\?returnTo=([\w%-]+)/);
+    assert.equal(redirect?.[1], encodeURIComponent(destination), path);
+    assert.doesNotMatch(body, privateFixtures, path);
+  }
 });
 
 test("비밀번호 재설정은 공개 입력 폼만 제공하고 주소만으로 발송이나 변경을 확정하지 않는다", async () => {

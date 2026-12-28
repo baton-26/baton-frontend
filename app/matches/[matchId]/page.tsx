@@ -10,7 +10,8 @@ async function Screen({ params }: PageProps<"/matches/[matchId]">) {
   if (isMemberId(matchId))
     return (
       <PrivatePage
-        path="/proposals"
+        path="/matches/[matchId]"
+        params={params}
         member={<RecommendationDetail id={matchId} />}
       >
         <p>추천을 찾을 수 없어요.</p>

@@ -156,20 +156,49 @@ export async function relocate(
     }),
   );
 }
-/** 강사 본인의 성명과 연락처를 조회한다. */
-export async function personal(user: WebMember, signal: AbortSignal) {
-  const d = record(
-    await memberRequest(user, "/accounts/me/contact", {
-      signal,
-      expectedStatus: 200,
-    }),
-  );
+/** 조회와 저장 모두 서버가 정규화해 반환한 본인 정보와 최신 버전을 사용한다. */
+function readContact(value: unknown) {
+  const d = record(value);
   return {
     name: nullable(d.name) ?? "",
     phone: nullable(d.phone) ?? "",
     infoVersion: integer(d.infoVersion, 1),
   };
 }
+/** 강사 본인의 성명과 연락처를 조회한다. */
+export async function personal(user: WebMember, signal: AbortSignal) {
+  return readContact(
+    await memberRequest(user, "/accounts/me/contact", {
+      signal,
+      expectedStatus: 200,
+    }),
+  );
+}
+
+/** 사용자가 입력한 구분 기호와 양쪽 공백은 실제 변경 여부를 판단할 때 제외한다. */
+export function cleanContact(input: ReturnType<typeof readContact>) {
+  return {
+    ...input,
+    name: input.name.trim(),
+    phone: input.phone.replace(/[\s-]/g, ""),
+  };
+}
+
+/** 저장 전에 필수값과 서버가 허용하는 길이를 확인한다. */
+export function contactErrors(input: ReturnType<typeof readContact>) {
+  const { name, phone } = cleanContact(input);
+  return {
+    name: !name
+      ? "성명을 입력해 주세요."
+      : name.length > 80
+        ? "성명은 80자까지 입력할 수 있어요."
+        : undefined,
+    phone: /^\d{8,11}$/.test(phone)
+      ? undefined
+      : "연락처는 숫자 8~11자리로 입력해 주세요.",
+  };
+}
+
 /** 바뀐 성명과 연락처를 저장하고 기존 동의 대신 새 미리보기를 요청하도록 한다. */
 export async function updateContact(
   user: WebMember,
@@ -177,10 +206,12 @@ export async function updateContact(
   signal: AbortSignal,
 ) {
   const { name, phone, infoVersion } = input;
-  return memberRequest(user, "/accounts/me/contact", {
-    signal,
-    method: "PATCH",
-    body: { name, phone, infoVersion },
-    expectedStatus: 200,
-  });
+  return readContact(
+    await memberRequest(user, "/accounts/me/contact", {
+      signal,
+      method: "PATCH",
+      body: { name, phone, infoVersion },
+      expectedStatus: 200,
+    }),
+  );
 }

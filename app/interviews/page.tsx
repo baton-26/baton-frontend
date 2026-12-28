@@ -5,6 +5,7 @@ export default function Page(props: PageProps<"/interviews">) {
   return (
     <PrivatePage
       path="/interviews"
+      searchParams={props.searchParams}
       member={<MemberInterviews search={props.searchParams} />}
     >
       <p>실제 회원으로 로그인한 뒤 이용해 주세요.</p>
