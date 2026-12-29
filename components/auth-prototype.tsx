@@ -10,9 +10,22 @@ import {
   VerificationPending,
   type VerificationReason,
 } from "./email-verification";
-import { login } from "@/app/_lib/api/session";
+import {
+  completeSocialSignup,
+  login,
+  startSocialLogin,
+  type SocialProvider,
+  type WebMember,
+} from "@/app/_lib/api/session";
+import {
+  clearSocialReturn,
+  socialReturn,
+  rememberSocialReturn,
+} from "@/app/_lib/social-return";
+import { useWebMember, WebSession } from "./web-session";
+import Loading from "@/app/loading";
 import { ApiError, type FieldError } from "@/app/_lib/api/problem";
-import { sessionMessage } from "./session-message";
+import { sessionMessage, socialSignupMessage } from "./session-message";
 import {
   signInBoardExample,
   signOutBoardExample,
@@ -23,7 +36,7 @@ import { previewRoles, roleHome, returnPath } from "@/app/_lib/access";
 import { announceBoardSessionChange } from "@/app/jobs/_lib/session-refresh";
 import { BatonBrand } from "./site-footer";
 import { BulkActions } from "./condition-controls";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -42,24 +55,75 @@ const previewChoices = [
   { account: "duties", label: "강사 · 업무 변경" },
 ] as const;
 
-const socialProviders = [
-  { name: "Google", src: "/brand/google.svg" },
-  { name: "카카오", src: "/brand/kakao.svg" },
-  { name: "네이버", src: "/brand/naver.svg" },
-];
+const socialProviders = ["google", "kakao", "naver"] as const;
+const providerName = { google: "Google", kakao: "카카오", naver: "네이버" };
 
-/** 이메일 로그인을 기본으로 표시하고 회원가입에서는 역할 선택과 동의를 제공한다. */
+/** 서버가 확인한 회원의 권한으로 이전 화면을 다시 검사한다. */
+function enterAccount(user: WebMember, returnTo?: string) {
+  announceBoardSessionChange();
+  window.location.replace(
+    returnPath(returnTo, user.role) ?? roleHome[user.role],
+  );
+}
+
+/** 소셜 로그인 복귀 후 WebSession이 현재 회원 조회를 마친 경우에만 이동한다. */
+function ContinueLogin({ returnTo }: { returnTo?: string }) {
+  const user = useWebMember();
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (!user || leaving.current) return;
+    leaving.current = true;
+    enterAccount(user, returnTo);
+  }, [user, returnTo]);
+  return <Loading />;
+}
+
+/** 서버의 고정 복귀 주소에서 세션 확인과 신규 회원의 명시적 가입을 분리한다. */
+export function SocialReturn({
+  action,
+  signupEnabled,
+}: {
+  action: "login" | "signup";
+  signupEnabled: boolean;
+}) {
+  const [context] = useState(socialReturn);
+  useEffect(() => {
+    clearSocialReturn();
+  }, []);
+  if (action === "login") {
+    return (
+      <WebSession returnTo={context?.returnTo}>
+        <ContinueLogin returnTo={context?.returnTo} />
+      </WebSession>
+    );
+  }
+  return (
+    <AuthForm
+      initialMode="signup"
+      initialRole={context?.role ?? "owner"}
+      previewActive={false}
+      signupEnabled={signupEnabled}
+      providers={[]}
+      socialSignup={context?.provider ?? "unknown"}
+      returnTo={context?.returnTo}
+    />
+  );
+}
+
+/** 이메일과 소셜 로그인을 제공하고 회원가입에서는 역할 선택과 동의를 제공한다. */
 export function AuthPrototype({
   initialRole = "owner",
   initialMode = "login",
   previewActive = false,
   signupEnabled,
+  providers,
   returnTo,
 }: {
   initialRole?: string;
   initialMode?: string;
   previewActive?: boolean;
   signupEnabled: boolean;
+  providers: readonly SocialProvider[];
   returnTo?: string;
 }) {
   return (
@@ -69,6 +133,7 @@ export function AuthPrototype({
       initialMode={initialMode}
       previewActive={previewActive}
       signupEnabled={signupEnabled}
+      providers={providers}
       returnTo={returnTo}
     />
   );
@@ -80,12 +145,16 @@ function AuthForm({
   initialMode,
   previewActive,
   signupEnabled,
+  providers,
+  socialSignup,
   returnTo,
 }: {
   initialRole: string;
   initialMode: string;
   previewActive: boolean;
   signupEnabled: boolean;
+  providers: readonly SocialProvider[];
+  socialSignup?: SocialProvider | "unknown";
   returnTo?: string;
 }) {
   const router = useRouter();
@@ -104,6 +173,11 @@ function AuthForm({
   const [attempted, setAttempted] = useState(false);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [startingProvider, setStartingProvider] = useState<SocialProvider | null>(null);
+  const [socialNotice, setSocialNotice] = useState("");
+  const [restart, setRestart] = useState("");
+  const socialRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => socialRequest.current?.abort(), []);
   const submitting = useRef(false);
   const [errors, setErrors] = useState<readonly FieldError[]>([]);
   const returnQuery = returnTo
@@ -130,6 +204,87 @@ function AuthForm({
     mode === "signup" &&
     ((attempted && !requiredConsent) || Boolean(termsError));
   const signupClosed = mode === "signup" && !signupEnabled;
+  const canStartSocial = providers.length > 0 && !signupClosed && !socialSignup;
+  // 복귀 주소에는 제공자가 없다. 저장소를 쓸 수 없으면 특정 계정으로 단정하지 않는다.
+  const signupName =
+    socialSignup && socialSignup !== "unknown" ? providerName[socialSignup] : "소셜";
+  const loginHref = "/auth?mode=login&role=" + role + returnQuery;
+  const submitLabel = socialSignup
+    ? "가입 완료하기"
+    : mode === "signup"
+      ? "이메일로 가입하기"
+      : "로그인";
+  const pendingLabel = mode === "signup" ? "가입 중…" : "로그인 중…";
+  const socialButtons = (
+    <div
+      className="auth-social-grid"
+      role="group"
+      data-active={canStartSocial}
+      aria-label={canStartSocial ? "간편 로그인" : "간편 로그인 준비 중"}
+    >
+      <div className="auth-social-label">
+        {mode === "signup" && canStartSocial ? "간편하게 시작" : "간편 로그인"}
+        {!canStartSocial && <span>준비 중</span>}
+      </div>
+      {socialProviders.map((provider) => {
+        const available =
+          provider !== "kakao" && canStartSocial && providers.includes(provider);
+        const name = providerName[provider];
+        return (
+          <button
+            type="button"
+            key={provider}
+            disabled={!available || pending}
+            onClick={available ? () => beginSocial(provider) : undefined}
+            aria-label={available ? undefined : name + " 준비 중"}
+            aria-busy={startingProvider === provider}
+          >
+            <Image src={`/brand/${provider}.svg`} alt="" width={22} height={22} />
+            {startingProvider === provider
+              ? "연결 중…"
+              : available
+                ? `${name}로 계속하기`
+                : name}
+            {!available && <small>준비 중</small>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  /** 실제 계정 인증을 시작하기 전에 개발용 역할과 세션을 정리한다. */
+  async function leavePreview() {
+    if (!previewActive) return;
+    await signOutBoardExample();
+    announceBoardSessionChange();
+  }
+
+  /** 한 번에 한 제공자만 인증을 시작하고 화면 전환 후에 도착한 응답은 버린다. */
+  async function beginSocial(provider: SocialProvider) {
+    if (submitting.current || !canStartSocial || !providers.includes(provider))
+      return;
+    submitting.current = true;
+    setStartingProvider(provider);
+    setSocialNotice("");
+    setPending(true);
+    setNotice("");
+    const controller = new AbortController();
+    socialRequest.current = controller;
+    try {
+      await leavePreview();
+      const url = await startSocialLogin(provider, remember, controller.signal);
+      if (controller.signal.aborted) return;
+      rememberSocialReturn(provider, role, returnTo);
+      window.location.assign(url);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      clearSocialReturn();
+      setSocialNotice(sessionMessage(error, providerName[provider]));
+      setStartingProvider(null);
+      submitting.current = false;
+      setPending(false);
+    }
+  }
 
   /** 다른 입력란에 남은 서버 오류는 수정할 때까지 유지한다. */
   function clearField(field: "email" | "password" | "role" | "agreedTerms") {
@@ -150,24 +305,25 @@ function AuthForm({
     clearField("agreedTerms");
   }
 
-  /** 가입한 뒤에는 인증 메일을 안내하고 로그인은 별도로 요청받는다. */
+  /** 소셜 가입은 역할과 약관만 제출하고 이메일 가입은 별도 메일 확인을 안내한다. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || signupClosed) return;
+    if (submitting.current || signupClosed || restart) return;
     setAttempted(true);
+    setSocialNotice("");
     setNotice("");
     setErrors([]);
     if (
-      !emailValid ||
-      passwordMessage ||
+      (!socialSignup && (!emailValid || passwordMessage)) ||
       (mode === "signup" && !requiredConsent)
     ) {
       // 긴 모바일 가입 폼에서도 첫 오류가 난 입력으로 바로 돌아간다.
-      const first = !emailValid
-        ? "email"
-        : passwordMessage
-          ? "password"
-          : "checkbox";
+      const first =
+        !socialSignup && !emailValid
+          ? "email"
+          : !socialSignup && passwordMessage
+            ? "password"
+            : "checkbox";
       event.currentTarget
         .querySelector<HTMLInputElement>('input[type="' + first + '"]')
         ?.focus();
@@ -177,9 +333,15 @@ function AuthForm({
     submitting.current = true;
     setPending(true);
     try {
-      if (previewActive) {
-        await signOutBoardExample();
-        announceBoardSessionChange();
+      await leavePreview();
+      if (socialSignup) {
+        const user = await completeSocialSignup({
+          role,
+          requiredConsent,
+          updatesConsent,
+        });
+        enterAccount(user, returnTo);
+        return;
       }
       if (mode === "signup") {
         await signUp({
@@ -196,12 +358,15 @@ function AuthForm({
         return;
       }
       const user = await login({ email, password, rememberMe: remember });
-      announceBoardSessionChange();
-      window.location.replace(
-        returnPath(returnTo, user.role) ?? roleHome[user.role],
-      );
+      enterAccount(user, returnTo);
     } catch (error) {
       if (
+        socialSignup &&
+        (!(error instanceof ApiError) || error.code !== "REQUEST_INVALID")
+      ) {
+        // 가입이 저장되고 로그인만 실패했을 수도 있다. 같은 임시 정보로 다시 제출하지 않는다.
+        setRestart(socialSignupMessage(error, signupName));
+      } else if (
         error instanceof ApiError &&
         error.code === "AUTH_EMAIL_UNVERIFIED" &&
         mode === "login"
@@ -225,8 +390,7 @@ function AuthForm({
         if (
           !fields.some(
             ({ field }) =>
-              field === "email" ||
-              field === "password" ||
+              (!socialSignup && (field === "email" || field === "password")) ||
               (mode === "signup" &&
                 (field === "role" || field.startsWith("agreedTerms"))),
           )
@@ -315,34 +479,42 @@ function AuthForm({
             <div className="auth-card-heading">
               <span className="svc-label">바톤 계정</span>
               <h1 id="auth-title">
-                {mode === "signup" ? "바톤 시작하기" : "바톤에 로그인"}
+                {socialSignup && !signupClosed
+                  ? `${signupName} 계정으로 가입하기`
+                  : mode === "signup"
+                    ? "바톤 시작하기"
+                    : "바톤에 로그인"}
               </h1>
-              {!signupClosed && (
+              {!signupClosed && !restart && (
                 <p>
-                  {mode === "signup"
-                    ? "어떤 역할로 이용할지 선택해 주세요."
-                    : returnTo && !boardReturnPath(returnTo)
-                      ? "로그인이 필요한 화면이에요. 로그인 후 이용 권한이 있으면 원래 화면으로 돌아가요."
-                      : "가입할 때 사용한 계정으로 로그인해 주세요."}
+                  {socialSignup
+                    ? "역할을 선택하고 약관을 확인해 주세요. 이메일이 같아도 로그인 방법이 다르면 별도 계정이 만들어져요."
+                    : mode === "signup"
+                      ? "어떤 역할로 이용할지 선택해 주세요."
+                      : returnTo && !boardReturnPath(returnTo)
+                        ? "로그인이 필요한 화면이에요. 로그인 후 이용 권한이 있으면 원래 화면으로 돌아가요."
+                        : "가입할 때 사용한 계정으로 로그인해 주세요."}
                 </p>
               )}
             </div>
-            <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
-              <Link
-                href={`/auth?mode=login&role=${role}${returnQuery}`}
-                aria-current={mode === "login" ? "page" : undefined}
-                className={mode === "login" ? "selected" : ""}
-              >
-                로그인
-              </Link>
-              <Link
-                href={`/auth?mode=signup&role=${role}${returnQuery}`}
-                aria-current={mode === "signup" ? "page" : undefined}
-                className={mode === "signup" ? "selected" : ""}
-              >
-                회원가입
-              </Link>
-            </nav>
+            {!socialSignup && (
+              <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
+                <Link
+                  href={`/auth?mode=login&role=${role}${returnQuery}`}
+                  aria-current={mode === "login" ? "page" : undefined}
+                  className={mode === "login" ? "selected" : ""}
+                >
+                  로그인
+                </Link>
+                <Link
+                  href={`/auth?mode=signup&role=${role}${returnQuery}`}
+                  aria-current={mode === "signup" ? "page" : undefined}
+                  className={mode === "signup" ? "selected" : ""}
+                >
+                  회원가입
+                </Link>
+              </nav>
+            )}
             {mode === "login" && process.env.NODE_ENV === "development" && (
               <div
                 className="board-demo-logins"
@@ -362,18 +534,22 @@ function AuthForm({
                 ))}
               </div>
             )}
-            {signupClosed ? (
+            {restart ? (
+              <div className="auth-waiting">
+                <p role="alert">{restart}</p>
+                <a className="auth-submit" href={loginHref}>
+                  로그인 화면으로
+                </a>
+              </div>
+            ) : signupClosed ? (
               <div className="auth-waiting">
                 <p role="status">
                   <strong>회원가입은 준비 중이에요.</strong>
                   기존 계정으로 로그인해 주세요.
                 </p>
-                <Link
-                  className="auth-submit"
-                  href={`/auth?mode=login&role=${role}${returnQuery}`}
-                >
+                <a className="auth-submit" href={loginHref}>
                   기존 계정으로 로그인
-                </Link>
+                </a>
                 <button type="submit" disabled>
                   이메일로 가입하기
                 </button>
@@ -427,61 +603,91 @@ function AuthForm({
                     {roleError.message}
                   </small>
                 )}
+                {canStartSocial && (
+                  <>
+                    {socialButtons}
+                    {!signupEnabled && !socialNotice && (
+                      <p className="auth-notice">
+                        지금은 기존 회원만 로그인할 수 있어요.
+                      </p>
+                    )}
+                    {socialNotice && (
+                      <p role="alert" className="auth-notice">
+                        {socialNotice}
+                      </p>
+                    )}
+                    <div className="auth-divider">
+                      {mode === "signup"
+                        ? "또는 이메일로 가입하기"
+                        : "또는 이메일로 로그인"}
+                    </div>
+                  </>
+                )}
                 <form onSubmit={submit} noValidate aria-busy={pending}>
-                  <label className="auth-field">
-                    <span id="auth-email-label">이메일</span>
-                    <input
-                      aria-labelledby="auth-email-label"
-                      autoComplete="email"
-                      type="email"
-                      value={email}
-                      readOnly={pending}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-                        clearField("email");
-                      }}
-                      placeholder="name@example.com"
-                      aria-invalid={emailInvalid}
-                      aria-describedby={
-                        emailInvalid ? "auth-email-error" : undefined
-                      }
-                    />
-                    {emailInvalid && (
-                      <small id="auth-email-error" className="auth-error">
-                        {emailError?.message ?? "이메일 주소를 확인해 주세요."}
-                      </small>
-                    )}
-                  </label>
-                  <label className="auth-field">
-                    <span id="auth-password-label">비밀번호</span>
-                    <input
-                      aria-labelledby="auth-password-label"
-                      autoComplete={
-                        mode === "signup" ? "new-password" : "current-password"
-                      }
-                      type="password"
-                      value={password}
-                      readOnly={pending}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        clearField("password");
-                      }}
-                      placeholder={
-                        mode === "signup"
-                          ? "8자 이상 입력"
-                          : "비밀번호를 입력해 주세요"
-                      }
-                      aria-invalid={passwordInvalid}
-                      aria-describedby={
-                        passwordInvalid ? "auth-password-error" : undefined
-                      }
-                    />
-                    {passwordInvalid && (
-                      <small id="auth-password-error" className="auth-error">
-                        {passwordError?.message ?? passwordMessage}
-                      </small>
-                    )}
-                  </label>
+                  {!socialSignup && (
+                    <>
+                      <label className="auth-field">
+                        <span id="auth-email-label">이메일</span>
+                        <input
+                          aria-labelledby="auth-email-label"
+                          autoComplete="email"
+                          type="email"
+                          value={email}
+                          readOnly={pending}
+                          onChange={(event) => {
+                            setEmail(event.target.value);
+                            clearField("email");
+                          }}
+                          placeholder="name@example.com"
+                          aria-invalid={emailInvalid}
+                          aria-describedby={
+                            emailInvalid ? "auth-email-error" : undefined
+                          }
+                        />
+                        {emailInvalid && (
+                          <small id="auth-email-error" className="auth-error">
+                            {emailError?.message ??
+                              "이메일 주소를 확인해 주세요."}
+                          </small>
+                        )}
+                      </label>
+                      <label className="auth-field">
+                        <span id="auth-password-label">비밀번호</span>
+                        <input
+                          aria-labelledby="auth-password-label"
+                          autoComplete={
+                            mode === "signup"
+                              ? "new-password"
+                              : "current-password"
+                          }
+                          type="password"
+                          value={password}
+                          readOnly={pending}
+                          onChange={(event) => {
+                            setPassword(event.target.value);
+                            clearField("password");
+                          }}
+                          placeholder={
+                            mode === "signup"
+                              ? "8자 이상 입력"
+                              : "비밀번호를 입력해 주세요"
+                          }
+                          aria-invalid={passwordInvalid}
+                          aria-describedby={
+                            passwordInvalid ? "auth-password-error" : undefined
+                          }
+                        />
+                        {passwordInvalid && (
+                          <small
+                            id="auth-password-error"
+                            className="auth-error"
+                          >
+                            {passwordError?.message ?? passwordMessage}
+                          </small>
+                        )}
+                      </label>
+                    </>
+                  )}
                   {mode === "signup" && (
                     <fieldset className="auth-consents" disabled={pending}>
                       <legend className="sr-only">약관 동의</legend>
@@ -581,15 +787,14 @@ function AuthForm({
                     type="submit"
                     disabled={pending}
                   >
-                    {mode === "signup"
-                      ? pending
-                        ? "가입 중…"
-                        : "이메일로 가입하기"
-                      : pending
-                        ? "로그인 중…"
-                        : "로그인"}{" "}
+                    {pending && !startingProvider ? pendingLabel : submitLabel}{" "}
                     <ArrowRight size={17} />
                   </button>
+                  {socialSignup && !pending && (
+                    <a className="auth-text-button" href={loginHref}>
+                      가입하지 않고 로그인 화면으로
+                    </a>
+                  )}
                   {mode === "login" && (
                     <button
                       type="button"
@@ -608,22 +813,7 @@ function AuthForm({
                 </form>
               </>
             )}
-            <div
-              className="auth-social-grid"
-              role="group"
-              aria-label="간편 로그인 준비 중"
-            >
-              <div className="auth-social-label">
-                간편 로그인 <span>준비 중</span>
-              </div>
-              {socialProviders.map((provider) => (
-                <button type="button" key={provider.name} disabled>
-                  <Image src={provider.src} alt="" width={22} height={22} />
-                  {provider.name}
-                  <small>준비 중</small>
-                </button>
-              ))}
-            </div>
+            {!canStartSocial && !socialSignup && socialButtons}
           </section>
         </main>
       )}

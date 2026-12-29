@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ShieldAlert, Mail } from "lucide-react";
 import { confirmEmail } from "@/app/_lib/api/signup";
 import { parseMailLink, type MailChallenge } from "@/app/_lib/api/auth-input";
@@ -58,14 +58,24 @@ export function VerificationPending({
 /** 서버가 성공을 반환한 경우에만 완료 상태를 표시한다. */
 type LinkState =
   | "auth"
+  | "social-login"
+  | "social-signup"
   | "confirm"
   | "invalid"
   | "resend"
   | "verified"
   | ResetStep;
 
-/** 로그인 여부와 무관하게 메일 링크를 먼저 처리한다. 비밀값은 DOM, URL 쿼리, 저장소에 복사하지 않는다. */
-export function VerificationEntry({ children }: { children: ReactNode }) {
+/** 인증 링크를 한 곳에서 소비한다. 소셜 복귀 표시는 화면만 고르며 인증은 서버가 확인한다. */
+export function VerificationEntry({
+  children,
+  socialLogin,
+  socialSignup,
+}: {
+  children: ReactNode;
+  socialLogin?: ReactNode;
+  socialSignup?: ReactNode;
+}) {
   const [state, setState] = useState<LinkState>("auth");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -74,7 +84,7 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
   const submitting = useRef(false);
 
   useEffect(() => {
-    /** 링크를 연 것만으로는 서버에 보내지 않는다. 같은 탭에서 다른 메일을 열어도 새 링크로 교체한다. */
+    /** 주소에서 복귀 표시를 지운다. 메일 인증과 소셜 가입 제출은 사용자가 직접 진행한다. */
     function receive() {
       const hash = window.location.hash;
       if (!hash) return;
@@ -96,7 +106,11 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
       submitting.current = false;
       setPending(false);
       setError("");
-      if (params.get("action") === "reset-password") {
+      if (hash === "#action=social-login" || hash === "#action=social-signup") {
+        setState(
+          hash === "#action=social-login" ? "social-login" : "social-signup",
+        );
+      } else if (params.get("action") === "reset-password") {
         setState(challenge.current ? "reset" : "reset-invalid");
       } else {
         setState(challenge.current ? "confirm" : "invalid");
@@ -174,6 +188,10 @@ export function VerificationEntry({ children }: { children: ReactNode }) {
   }
 
   if (state === "auth") return children;
+  if (state === "social-login" || state === "social-signup") {
+    const screen = state === "social-login" ? socialLogin : socialSignup;
+    return screen ? <Fragment key={linkVersion}>{screen}</Fragment> : children;
+  }
   if (state === "reset" || state === "reset-invalid" || state === "changed")
     return (
       <PasswordResetLink

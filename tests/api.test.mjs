@@ -22,7 +22,7 @@ const hooks = registerHooks({
 });
 const { apiRequest } = await import("../app/_lib/api/client.ts");
 const { listRegions } = await import("../app/_lib/api/regions.ts");
-const { login, logout, currentSession, memberRequest } =
+const { login, logout, currentSession, memberRequest, startSocialLogin, completeSocialSignup } =
   await import("../app/_lib/api/session.ts");
 const { signUp, resendVerification, confirmEmail } =
   await import("../app/_lib/api/signup.ts");
@@ -627,6 +627,179 @@ const registration = {
   requiredConsent: true,
   updatesConsent: false,
 };
+
+for (const [provider, endpoint, other] of [
+  ["google", "https://accounts.google.com/o/oauth2/v2/auth", "https://nid.naver.com/oauth2/authorize"],
+  ["naver", "https://nid.naver.com/oauth2/authorize", "https://accounts.google.com/o/oauth2/v2/auth"],
+]) {
+  test(`${provider} 인증은 CSRF와 로그인 유지 여부만 보내고 서버의 인가 주소를 보존한다`, async (t) => {
+    const authorizationUrl = endpoint + "?state=sample&scope=openid&extra=a%20b";
+    const requests = mockApi(
+      t,
+      csrf(),
+      Response.json({ authorizationUrl }),
+      csrf(),
+      Response.json({ authorizationUrl }),
+    );
+    for (const remember of [false, true])
+      assert.equal(await startSocialLogin(provider, remember), authorizationUrl);
+    assert.deepEqual(calls(requests), [
+      "GET /auth/csrf",
+      `POST /auth/social/${provider}/start`,
+      "GET /auth/csrf",
+      `POST /auth/social/${provider}/start`,
+    ]);
+    assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
+    assert.deepEqual(JSON.parse(requests[1].body), { rememberMe: false });
+    assert.deepEqual(JSON.parse(requests[3].body), { rememberMe: true });
+  });
+
+  test(`${provider} 인증은 다른 제공자·잘못된 주소를 거부하고 비활성 응답을 재시도하지 않는다`, async (t) => {
+    const { origin, pathname } = new URL(endpoint);
+    const invalid = [
+      "not an address",
+      "javascript:void(0)",
+      other + "?state=x",
+      origin + "/?state=x",
+      origin + ".example.org" + pathname + "?state=x",
+      endpoint.replace("https:", "http:") + "?state=x",
+      endpoint.replace("https://", "https://guest@") + "?state=x",
+      endpoint,
+      endpoint + "?state=%20",
+      endpoint + "?state=x&state=y",
+      endpoint + "?state=x#extra",
+      null,
+    ];
+    const requests = mockApi(
+      t,
+      ...invalid.flatMap((authorizationUrl) => [
+        csrf(),
+        Response.json({ authorizationUrl }),
+      ]),
+      csrf(),
+      problem(404, "AUTH_SOCIAL_UNAVAILABLE"),
+    );
+    for (const url of invalid)
+      await assert.rejects(
+        startSocialLogin(provider, false),
+        { code: "INVALID_RESPONSE" },
+        String(url),
+      );
+    await assert.rejects(startSocialLogin(provider, false), {
+      code: "AUTH_SOCIAL_UNAVAILABLE",
+    });
+    assert.equal(requests.length, (invalid.length + 1) * 2);
+  });
+}
+
+test("미지원 로그인 수단은 인증 요청을 보내지 않는다", async (t) => {
+  const requests = mockApi(t);
+  for (const provider of ["kakao", "other", "constructor"])
+    await assert.rejects(startSocialLogin(provider, false), TypeError);
+  assert.equal(requests.length, 0);
+});
+
+test("소셜 가입은 역할과 동의한 약관만 보내고 쿠키로 같은 회원을 확인한다", async (t) => {
+  const teacher = { ...owner, role: "INSTRUCTOR" };
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    Response.json(owner),
+    csrf(),
+    Response.json(teacher, { status: 201 }),
+    Response.json(teacher),
+  );
+  const required = [
+    { type: "SERVICE_TERMS", version: "0.1" },
+    { type: "PRIVACY_POLICY", version: "0.1" },
+  ];
+  // 이메일 가입 객체를 넘겨도 자격 증명과 제공자 정보가 전송되어서는 안 된다.
+  assert.deepEqual(
+    await completeSocialSignup({ ...registration, provider: "GOOGLE" }),
+    owner,
+  );
+  assert.deepEqual(
+    await completeSocialSignup({
+      ...registration,
+      provider: "NAVER",
+      role: "instructor",
+      updatesConsent: true,
+    }),
+    teacher,
+  );
+  assert.deepEqual(calls(requests), [
+    "GET /auth/csrf",
+    "POST /accounts/social",
+    "GET /auth/me",
+    "GET /auth/csrf",
+    "POST /accounts/social",
+    "GET /auth/me",
+  ]);
+  assert.deepEqual(JSON.parse(requests[1].body), {
+    role: "OWNER",
+    agreedTerms: required,
+  });
+  assert.deepEqual(JSON.parse(requests[4].body), {
+    role: "INSTRUCTOR",
+    agreedTerms: [...required, { type: "MARKETING_EMAIL", version: "0.1" }],
+  });
+});
+
+test("소셜 가입은 잘못된 역할·미동의를 차단하고 만료·가입 중지·중복·응답 유실 때 자동 제출하지 않는다", async (t) => {
+  const failures = [
+    [400, "REQUEST_INVALID"],
+    [400, "AUTH_SOCIAL_INVALID"],
+    [403, "ACCOUNT_SIGNUP_DISABLED"],
+    [409, "ACCOUNT_SOCIAL_ALREADY_REGISTERED"],
+    [503, "SERVICE_UNAVAILABLE"],
+  ];
+  const requests = mockApi(
+    t,
+    ...failures.flatMap(([status, code]) => [csrf(), problem(status, code)]),
+    csrf(),
+    new Error("offline"),
+  );
+  await assert.rejects(
+    completeSocialSignup({ ...registration, role: "operator" }),
+    TypeError,
+  );
+  await assert.rejects(
+    completeSocialSignup({ ...registration, requiredConsent: false }),
+    TypeError,
+  );
+  assert.equal(requests.length, 0);
+  for (const [status, code] of failures)
+    await assert.rejects(completeSocialSignup(registration), { status, code });
+  await assert.rejects(completeSocialSignup(registration), {
+    code: "NETWORK_ERROR",
+  });
+  assert.equal(requests.length, (failures.length + 1) * 2);
+});
+
+test("소셜 가입 응답이 201이 아니거나 요청 역할·쿠키 계정이 다르면 이동하지 않는다", async (t) => {
+  const requests = mockApi(
+    t,
+    csrf(),
+    Response.json(owner),
+    csrf(),
+    Response.json({ ...owner, role: "OPERATOR" }, { status: 201 }),
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    Response.json({ ...owner, role: "INSTRUCTOR" }),
+    csrf(),
+    Response.json(owner, { status: 201 }),
+    problem(401, "AUTH_LOGIN_REQUIRED"),
+  );
+  for (const code of [
+    "INVALID_RESPONSE",
+    "INVALID_RESPONSE",
+    "AUTH_LOGIN_REQUIRED",
+    "AUTH_LOGIN_REQUIRED",
+  ])
+    await assert.rejects(completeSocialSignup(registration), { code });
+  assert.equal(requests.length, 10);
+});
 
 test("원장과 강사 가입은 항목별 약관과 버전만 보내고, 가입 직후 로그인하지 않는다", async (t) => {
   const requests = mockApi(

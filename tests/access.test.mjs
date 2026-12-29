@@ -42,6 +42,11 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
+const { rememberSocialReturn, socialReturn, clearSocialReturn } =
+  await import("../app/_lib/social-return.ts");
+const { sessionMessage, socialSignupMessage } =
+  await import("../components/session-message.ts");
+const { ApiError } = await import("../app/_lib/api/problem.ts");
 const { DEFAULT_JOB, jobChanges } =
   await import("../components/job-conditions.ts");
 const { selectLocalities } =
@@ -181,6 +186,87 @@ test("로그인 복귀는 원래 경로를 보존하고 역할이 다르면 본�
     "/jobs/BT-1048",
   ])
     assert.equal(returnPath(path, "INSTRUCTOR"), path);
+});
+
+test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면만 남고 서버가 확인한 역할이 우선한다", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "sessionStorage",
+  );
+  const values = new Map();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      setItem: values.set.bind(values),
+      getItem: values.get.bind(values),
+      removeItem: values.delete.bind(values),
+    },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else delete globalThis.sessionStorage;
+  });
+  rememberSocialReturn("google", "instructor", "/instructor");
+  assert.equal(socialReturn().provider, "google");
+  rememberSocialReturn("naver", "owner", "/owner/jobs/new");
+  assert.deepEqual(socialReturn(), {
+    provider: "naver",
+    role: "owner",
+    returnTo: "/owner/jobs/new",
+  });
+  assert.equal(
+    returnPath(socialReturn().returnTo, "INSTRUCTOR"),
+    "/instructor",
+  );
+  const [key] = values.keys();
+  assert.deepEqual(Object.keys(JSON.parse(values.get(key))).sort(), [
+    "provider",
+    "returnTo",
+    "role",
+    "savedAt",
+  ]);
+  values.set(
+    key,
+    JSON.stringify({
+      provider: "naver",
+      role: "operator",
+      returnTo: "//external.invalid",
+      savedAt: Date.now(),
+    }),
+  );
+  assert.deepEqual(socialReturn(), {
+    provider: "naver",
+    role: "owner",
+    returnTo: undefined,
+  });
+  for (const provider of ["kakao", "toString", undefined]) {
+    values.set(key, JSON.stringify({ provider, savedAt: Date.now() }));
+    assert.equal(socialReturn(), undefined);
+  }
+  values.set(
+    key,
+    JSON.stringify({ provider: "naver", returnTo: "/account", savedAt: Date.now() - 600001 }),
+  );
+  assert.equal(socialReturn(), undefined);
+  values.set(key, "invalid");
+  assert.equal(socialReturn(), undefined);
+  clearSocialReturn();
+  assert.equal(values.size, 0);
+});
+
+test("소셜 오류는 선택한 로그인 수단으로 안내하고 서버의 원문은 노출하지 않는다", () => {
+  for (const name of ["Google", "네이버"]) {
+    for (const code of ["AUTH_SOCIAL_UNAVAILABLE", "AUTH_SOCIAL_CANCELLED"]) {
+      const message = sessionMessage(new ApiError(400, code, "private"), name);
+      assert.ok(message.includes(name));
+      assert.doesNotMatch(message, /private/);
+    }
+    for (const code of ["AUTH_SOCIAL_INVALID", "ACCOUNT_SOCIAL_ALREADY_REGISTERED", "NETWORK_ERROR"]) {
+      const message = socialSignupMessage(new ApiError(400, code, "private"), name);
+      assert.ok(message.includes(name));
+      assert.doesNotMatch(message, /private/);
+    }
+  }
 });
 
 test("회원의 추천·면접 주소는 보존하고 운영자는 본인 홈으로 보낸다", () => {

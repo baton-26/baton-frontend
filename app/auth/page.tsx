@@ -6,7 +6,8 @@ import { PasswordResetRequest } from "@/components/mail-flow";
 import { VerificationEntry } from "@/components/email-verification";
 import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
-import { AuthPrototype } from "@/components/auth-prototype";
+import { AuthPrototype, SocialReturn } from "@/components/auth-prototype";
+import type { SocialProvider } from "@/app/_lib/api/session";
 import { returnPath } from "@/app/_lib/access";
 import { previewOptions } from "@/app/_preview";
 
@@ -15,6 +16,13 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
   const requested = (await searchParams).returnTo;
   const returnTo = returnPath(requested);
+  const signupEnabled =
+    process.env.NODE_ENV === "development" ||
+    process.env.BATON_SIGNUP_ENABLED === "true";
+  // 운영에서는 제공자 준비와 신규 회원 모집을 각각 열 수 있다.
+  const providers: SocialProvider[] = [];
+  if (process.env.BATON_GOOGLE_ENABLED === "true") providers.push("google");
+  if (process.env.BATON_NAVER_ENABLED === "true") providers.push("naver");
   // 재설정 메일은 로그인 중인 사용자도 직접 요청할 수 있다.
   if (mode === "reset") {
     const loginHref =
@@ -28,17 +36,26 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
     );
   }
   return (
-    <VerificationEntry>
+    <VerificationEntry
+      socialLogin={
+        providers.length > 0 && (
+          <SocialReturn action="login" signupEnabled={signupEnabled} />
+        )
+      }
+      socialSignup={
+        providers.length > 0 && (
+          <SocialReturn action="signup" signupEnabled={signupEnabled} />
+        )
+      }
+    >
       <WebSession
         restore={await hasWebSessionCookie()}
         returnTo={returnTo}
         guest={
           <AuthPrototype
             initialMode={mode}
-            signupEnabled={
-              process.env.NODE_ENV === "development" ||
-              process.env.BATON_SIGNUP_ENABLED === "true"
-            }
+            signupEnabled={signupEnabled}
+            providers={providers}
             initialRole={role}
             previewActive={
               process.env.NODE_ENV === "development" &&

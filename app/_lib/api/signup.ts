@@ -2,20 +2,24 @@ import { uuid, type MailChallenge } from "./auth-input";
 import { apiRequest } from "./client";
 import { invalidResponse } from "./problem";
 
-/** 이메일 가입에서만 선택할 수 있는 두 역할과 화면의 약관 선택값이다. */
-export type SignUpInput = {
+/** 이메일 가입과 소셜 가입에서 공통으로 확인하는 역할과 약관이다. */
+export type Registration = {
   role: "owner" | "instructor";
-  email: string;
-  password: string;
   requiredConsent: boolean;
   updatesConsent: boolean;
+};
+
+/** 이메일 가입에만 필요한 자격 증명이다. */
+export type SignUpInput = Registration & {
+  email: string;
+  password: string;
 };
 
 /** 가입 화면에서 보여 준 약관의 버전이다. 서버의 TermsType과 함께 관리한다. */
 export const termsVersion = "0.1";
 
 /** 필수 약관 동의가 있을 때만 가입하며 선택하지 않은 마케팅 동의를 전송하지 않는다. */
-export async function signUp(input: SignUpInput) {
+export function registration(input: Registration) {
   if (
     !input.requiredConsent ||
     (input.role !== "owner" && input.role !== "instructor")
@@ -23,14 +27,21 @@ export async function signUp(input: SignUpInput) {
     throw new TypeError("가입 역할과 약관 동의를 확인해 주세요.");
   const terms = ["SERVICE_TERMS", "PRIVACY_POLICY"];
   if (input.updatesConsent) terms.push("MARKETING_EMAIL");
+  return {
+    role: input.role === "owner" ? "OWNER" : "INSTRUCTOR",
+    agreedTerms: terms.map((type) => ({ type, version: termsVersion })),
+  };
+}
+
+/** 이메일 회원은 별도 메일 인증을 마치기 전까지 로그인하지 않는다. */
+export async function signUp(input: SignUpInput) {
   const result = await apiRequest("/accounts", {
     method: "POST",
     expectedStatus: 201,
     body: {
       email: input.email.trim(),
       password: input.password,
-      role: input.role === "owner" ? "OWNER" : "INSTRUCTOR",
-      agreedTerms: terms.map((type) => ({ type, version: termsVersion })),
+      ...registration(input),
     },
   });
   // 회원 생성만 확인한다. 인증 전에는 회원 번호를 저장하거나 로그인하지 않는다.

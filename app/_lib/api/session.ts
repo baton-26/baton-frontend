@@ -1,5 +1,6 @@
 import { apiRequest, type ApiRequest } from "./client";
 import { ApiError, invalidResponse } from "./problem";
+import { registration, type Registration } from "./signup";
 
 /** 로그인, 재발급, 현재 회원 조회에서 공통으로 받는 공개 필드다. */
 export type WebMember = {
@@ -15,7 +16,7 @@ export type LoginInput = {
 };
 
 /** 서버에서 확인한 회원 번호와 역할만 화면으로 전달한다. */
-function member(value: unknown): WebMember {
+function member(value: unknown, status = 200): WebMember {
   if (
     !value ||
     typeof value !== "object" ||
@@ -27,7 +28,7 @@ function member(value: unknown): WebMember {
       value.role !== "INSTRUCTOR" &&
       value.role !== "OPERATOR")
   )
-    throw invalidResponse(200);
+    throw invalidResponse(status);
   return { id: value.id, role: value.role };
 }
 
@@ -40,7 +41,14 @@ async function changeSession<T>(action: () => Promise<T>): Promise<T> {
     : action();
 }
 
-/** 발급 후에도 브라우저가 실제로 쿠키를 전송할 수 있는지 확인한다. */
+/** 발급 응답과 실제 쿠키로 확인한 계정이 일치해야 회원 화면을 연다. */
+async function confirmSession(user: WebMember) {
+  const current = await readMember();
+  checkMember(user, current);
+  return current;
+}
+
+/** 이메일과 비밀번호로 로그인한 뒤 현재 계정을 확인한다. */
 export function login({ email, password, rememberMe }: LoginInput) {
   return changeSession(async () => {
     const user = member(
@@ -49,9 +57,71 @@ export function login({ email, password, rememberMe }: LoginInput) {
         body: { email: email.trim(), password, rememberMe },
       }),
     );
-    const current = await readMember();
-    checkMember(user, current);
-    return current;
+    return confirmSession(user);
+  });
+}
+
+const authorizationEndpoints = {
+  google: "https://accounts.google.com/o/oauth2/v2/auth",
+  naver: "https://nid.naver.com/oauth2/authorize",
+};
+
+/** 시작 경로와 인증 주소를 확인할 수 있는 웹 로그인 제공자다. */
+export type SocialProvider = keyof typeof authorizationEndpoints;
+
+/** 사용자가 선택한 제공자의 인증 주소만 허용하고 서버가 만든 쿼리를 그대로 전달한다. */
+export async function startSocialLogin(
+  provider: SocialProvider,
+  rememberMe: boolean,
+  signal?: AbortSignal,
+) {
+  if (!Object.hasOwn(authorizationEndpoints, provider))
+    throw new TypeError("지원하지 않는 로그인 방법입니다.");
+  const result = await apiRequest(`/auth/social/${provider}/start`, {
+    method: "POST",
+    body: { rememberMe },
+    expectedStatus: 200,
+    signal,
+  });
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !("authorizationUrl" in result) ||
+    typeof result.authorizationUrl !== "string"
+  )
+    throw invalidResponse(200);
+  let target: URL;
+  try {
+    target = new URL(result.authorizationUrl);
+  } catch {
+    throw invalidResponse(200);
+  }
+  if (
+    target.origin + target.pathname !== authorizationEndpoints[provider] ||
+    target.username ||
+    target.password ||
+    target.hash ||
+    target.searchParams.getAll("state").length !== 1 ||
+    !target.searchParams.get("state")?.trim()
+  )
+    throw invalidResponse(200);
+  return result.authorizationUrl;
+}
+
+/** 본인 확인은 임시 쿠키로만 한다. 한 번 소비한 가입 요청은 재전송하지 않는다. */
+export function completeSocialSignup(input: Registration) {
+  return changeSession(async () => {
+    const body = registration(input);
+    const user = member(
+      await apiRequest("/accounts/social", {
+        method: "POST",
+        body,
+        expectedStatus: 201,
+      }),
+      201,
+    );
+    if (user.role !== body.role) throw invalidResponse(201);
+    return confirmSession(user);
   });
 }
 
