@@ -165,6 +165,54 @@
   max-width: 100%;
   box-sizing: border-box;
 }
+.member-dialog.hiring-dialog {
+  width: 652px;
+  max-inline-size: calc(100vw - 32px);
+  padding: clamp(18px, 5vw, 32px);
+  word-break: keep-all;
+}
+.hiring-dialog h2 {
+  font-size: clamp(19px, 4vw, 26px);
+  line-height: 1.4;
+}
+.hiring-dialog .svc2-modal-close {
+  display: grid;
+  place-items: center;
+}
+.hiring-dialog .member-dialog-actions .outline:not(:focus-visible) {
+  outline: none;
+}
+.hiring-summary {
+  padding: 16px;
+  margin-block: 18px;
+  background: #f6f8fc;
+  border-radius: 12px;
+}
+.hiring-summary dl {
+  border-top: 1px solid var(--cf-border);
+  margin: 10px 0 0;
+}
+.hiring-summary dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+}
+.hiring-summary dt {
+  color: var(--cf-muted);
+}
+.hiring-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+.hiring-dialog .member-dialog-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.hiring-dialog .member-dialog-actions .svc-btn {
+  min-height: 48px;
+}
 @media (max-width: 650px) {
   .member-content {
     width: calc(100% - 28px);
