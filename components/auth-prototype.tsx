@@ -13,14 +13,15 @@ import {
 import {
   completeSocialSignup,
   login,
-  startGoogleLogin,
+  startSocialLogin,
+  type SocialProvider,
   type WebMember,
 } from "@/app/_lib/api/session";
 import {
-  clearGoogleReturn,
-  googleReturn,
-  rememberGoogleReturn,
-} from "@/app/_lib/google-return";
+  clearSocialReturn,
+  socialReturn,
+  rememberSocialReturn,
+} from "@/app/_lib/social-return";
 import { useWebMember, WebSession } from "./web-session";
 import Loading from "@/app/loading";
 import { ApiError, type FieldError } from "@/app/_lib/api/problem";
@@ -54,11 +55,8 @@ const previewChoices = [
   { account: "duties", label: "강사 · 업무 변경" },
 ] as const;
 
-const socialProviders = [
-  { id: "google", name: "Google", src: "/brand/google.svg" },
-  { id: "kakao", name: "카카오", src: "/brand/kakao.svg" },
-  { id: "naver", name: "네이버", src: "/brand/naver.svg" },
-];
+const socialProviders = ["google", "kakao", "naver"] as const;
+const providerName = { google: "Google", kakao: "카카오", naver: "네이버" };
 
 /** 서버가 확인한 회원의 권한으로 이전 화면을 다시 검사한다. */
 function enterAccount(user: WebMember, returnTo?: string) {
@@ -68,7 +66,7 @@ function enterAccount(user: WebMember, returnTo?: string) {
   );
 }
 
-/** 구글 복귀 후 WebSession이 현재 회원 조회를 마친 경우에만 이동한다. */
+/** 소셜 로그인 복귀 후 WebSession이 현재 회원 조회를 마친 경우에만 이동한다. */
 function ContinueLogin({ returnTo }: { returnTo?: string }) {
   const user = useWebMember();
   const leaving = useRef(false);
@@ -81,16 +79,16 @@ function ContinueLogin({ returnTo }: { returnTo?: string }) {
 }
 
 /** 서버의 고정 복귀 주소에서 세션 확인과 신규 회원의 명시적 가입을 분리한다. */
-export function GoogleReturn({
+export function SocialReturn({
   action,
   signupEnabled,
 }: {
   action: "login" | "signup";
   signupEnabled: boolean;
 }) {
-  const [context] = useState(googleReturn);
+  const [context] = useState(socialReturn);
   useEffect(() => {
-    clearGoogleReturn();
+    clearSocialReturn();
   }, []);
   if (action === "login") {
     return (
@@ -105,27 +103,27 @@ export function GoogleReturn({
       initialRole={context?.role ?? "owner"}
       previewActive={false}
       signupEnabled={signupEnabled}
-      googleEnabled
-      googleSignup
+      providers={[]}
+      socialSignup={context?.provider ?? "unknown"}
       returnTo={context?.returnTo}
     />
   );
 }
 
-/** 이메일과 구글 로그인을 제공하고 회원가입에서는 역할 선택과 동의를 제공한다. */
+/** 이메일과 소셜 로그인을 제공하고 회원가입에서는 역할 선택과 동의를 제공한다. */
 export function AuthPrototype({
   initialRole = "owner",
   initialMode = "login",
   previewActive = false,
   signupEnabled,
-  googleEnabled,
+  providers,
   returnTo,
 }: {
   initialRole?: string;
   initialMode?: string;
   previewActive?: boolean;
   signupEnabled: boolean;
-  googleEnabled: boolean;
+  providers: readonly SocialProvider[];
   returnTo?: string;
 }) {
   return (
@@ -135,7 +133,7 @@ export function AuthPrototype({
       initialMode={initialMode}
       previewActive={previewActive}
       signupEnabled={signupEnabled}
-      googleEnabled={googleEnabled}
+      providers={providers}
       returnTo={returnTo}
     />
   );
@@ -147,16 +145,16 @@ function AuthForm({
   initialMode,
   previewActive,
   signupEnabled,
-  googleEnabled,
-  googleSignup = false,
+  providers,
+  socialSignup,
   returnTo,
 }: {
   initialRole: string;
   initialMode: string;
   previewActive: boolean;
   signupEnabled: boolean;
-  googleEnabled: boolean;
-  googleSignup?: boolean;
+  providers: readonly SocialProvider[];
+  socialSignup?: SocialProvider | "unknown";
   returnTo?: string;
 }) {
   const router = useRouter();
@@ -175,11 +173,11 @@ function AuthForm({
   const [attempted, setAttempted] = useState(false);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
-  const [startingGoogle, setStartingGoogle] = useState(false);
-  const [googleNotice, setGoogleNotice] = useState("");
+  const [startingProvider, setStartingProvider] = useState<SocialProvider | null>(null);
+  const [socialNotice, setSocialNotice] = useState("");
   const [restart, setRestart] = useState("");
-  const googleRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => googleRequest.current?.abort(), []);
+  const socialRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => socialRequest.current?.abort(), []);
   const submitting = useRef(false);
   const [errors, setErrors] = useState<readonly FieldError[]>([]);
   const returnQuery = returnTo
@@ -206,9 +204,12 @@ function AuthForm({
     mode === "signup" &&
     ((attempted && !requiredConsent) || Boolean(termsError));
   const signupClosed = mode === "signup" && !signupEnabled;
-  const canStartGoogle = googleEnabled && !signupClosed && !googleSignup;
+  const canStartSocial = providers.length > 0 && !signupClosed && !socialSignup;
+  // 복귀 주소에는 제공자가 없다. 저장소를 쓸 수 없으면 특정 계정으로 단정하지 않는다.
+  const signupName =
+    socialSignup && socialSignup !== "unknown" ? providerName[socialSignup] : "소셜";
   const loginHref = "/auth?mode=login&role=" + role + returnQuery;
-  const submitLabel = googleSignup
+  const submitLabel = socialSignup
     ? "가입 완료하기"
     : mode === "signup"
       ? "이메일로 가입하기"
@@ -218,29 +219,32 @@ function AuthForm({
     <div
       className="auth-social-grid"
       role="group"
-      data-active={canStartGoogle}
-      aria-label={canStartGoogle ? "간편 로그인" : "간편 로그인 준비 중"}
+      data-active={canStartSocial}
+      aria-label={canStartSocial ? "간편 로그인" : "간편 로그인 준비 중"}
     >
       <div className="auth-social-label">
-        {mode === "signup" && canStartGoogle ? "간편하게 시작" : "간편 로그인"}
-        {!canStartGoogle && <span>준비 중</span>}
+        {mode === "signup" && canStartSocial ? "간편하게 시작" : "간편 로그인"}
+        {!canStartSocial && <span>준비 중</span>}
       </div>
       {socialProviders.map((provider) => {
-        const available = provider.id === "google" && canStartGoogle;
+        const available =
+          provider !== "kakao" && canStartSocial && providers.includes(provider);
+        const name = providerName[provider];
         return (
           <button
             type="button"
-            key={provider.id}
+            key={provider}
             disabled={!available || pending}
-            onClick={available ? beginGoogle : undefined}
-            aria-label={available ? undefined : provider.name + " 준비 중"}
+            onClick={available ? () => beginSocial(provider) : undefined}
+            aria-label={available ? undefined : name + " 준비 중"}
+            aria-busy={startingProvider === provider}
           >
-            <Image src={provider.src} alt="" width={22} height={22} />
-            {available
-              ? startingGoogle
-                ? "연결 중…"
-                : "Google로 계속하기"
-              : provider.name}
+            <Image src={`/brand/${provider}.svg`} alt="" width={22} height={22} />
+            {startingProvider === provider
+              ? "연결 중…"
+              : available
+                ? `${name}로 계속하기`
+                : name}
             {!available && <small>준비 중</small>}
           </button>
         );
@@ -255,27 +259,28 @@ function AuthForm({
     announceBoardSessionChange();
   }
 
-  /** 직접 선택한 경우에만 구글 인증을 시작한다. 화면 전환 후에 도착한 응답은 버린다. */
-  async function beginGoogle() {
-    if (submitting.current || !canStartGoogle) return;
+  /** 한 번에 한 제공자만 인증을 시작하고 화면 전환 후에 도착한 응답은 버린다. */
+  async function beginSocial(provider: SocialProvider) {
+    if (submitting.current || !canStartSocial || !providers.includes(provider))
+      return;
     submitting.current = true;
-    setStartingGoogle(true);
-    setGoogleNotice("");
+    setStartingProvider(provider);
+    setSocialNotice("");
     setPending(true);
     setNotice("");
     const controller = new AbortController();
-    googleRequest.current = controller;
+    socialRequest.current = controller;
     try {
       await leavePreview();
-      const url = await startGoogleLogin(remember, controller.signal);
+      const url = await startSocialLogin(provider, remember, controller.signal);
       if (controller.signal.aborted) return;
-      rememberGoogleReturn(role, returnTo);
+      rememberSocialReturn(provider, role, returnTo);
       window.location.assign(url);
     } catch (error) {
       if (controller.signal.aborted) return;
-      clearGoogleReturn();
-      setGoogleNotice(sessionMessage(error));
-      setStartingGoogle(false);
+      clearSocialReturn();
+      setSocialNotice(sessionMessage(error, providerName[provider]));
+      setStartingProvider(null);
       submitting.current = false;
       setPending(false);
     }
@@ -300,23 +305,23 @@ function AuthForm({
     clearField("agreedTerms");
   }
 
-  /** 구글 가입은 역할과 약관만 제출하고 이메일 가입은 별도 메일 확인을 안내한다. */
+  /** 소셜 가입은 역할과 약관만 제출하고 이메일 가입은 별도 메일 확인을 안내한다. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || signupClosed || restart) return;
     setAttempted(true);
-    setGoogleNotice("");
+    setSocialNotice("");
     setNotice("");
     setErrors([]);
     if (
-      (!googleSignup && (!emailValid || passwordMessage)) ||
+      (!socialSignup && (!emailValid || passwordMessage)) ||
       (mode === "signup" && !requiredConsent)
     ) {
       // 긴 모바일 가입 폼에서도 첫 오류가 난 입력으로 바로 돌아간다.
       const first =
-        !googleSignup && !emailValid
+        !socialSignup && !emailValid
           ? "email"
-          : !googleSignup && passwordMessage
+          : !socialSignup && passwordMessage
             ? "password"
             : "checkbox";
       event.currentTarget
@@ -329,7 +334,7 @@ function AuthForm({
     setPending(true);
     try {
       await leavePreview();
-      if (googleSignup) {
+      if (socialSignup) {
         const user = await completeSocialSignup({
           role,
           requiredConsent,
@@ -356,11 +361,11 @@ function AuthForm({
       enterAccount(user, returnTo);
     } catch (error) {
       if (
-        googleSignup &&
+        socialSignup &&
         (!(error instanceof ApiError) || error.code !== "REQUEST_INVALID")
       ) {
         // 가입이 저장되고 로그인만 실패했을 수도 있다. 같은 임시 정보로 다시 제출하지 않는다.
-        setRestart(socialSignupMessage(error));
+        setRestart(socialSignupMessage(error, signupName));
       } else if (
         error instanceof ApiError &&
         error.code === "AUTH_EMAIL_UNVERIFIED" &&
@@ -385,7 +390,7 @@ function AuthForm({
         if (
           !fields.some(
             ({ field }) =>
-              (!googleSignup && (field === "email" || field === "password")) ||
+              (!socialSignup && (field === "email" || field === "password")) ||
               (mode === "signup" &&
                 (field === "role" || field.startsWith("agreedTerms"))),
           )
@@ -474,15 +479,15 @@ function AuthForm({
             <div className="auth-card-heading">
               <span className="svc-label">바톤 계정</span>
               <h1 id="auth-title">
-                {googleSignup && !signupClosed
-                  ? "Google 계정으로 가입하기"
+                {socialSignup && !signupClosed
+                  ? `${signupName} 계정으로 가입하기`
                   : mode === "signup"
                     ? "바톤 시작하기"
                     : "바톤에 로그인"}
               </h1>
               {!signupClosed && !restart && (
                 <p>
-                  {googleSignup
+                  {socialSignup
                     ? "역할을 선택하고 약관을 확인해 주세요. 이메일이 같아도 로그인 방법이 다르면 별도 계정이 만들어져요."
                     : mode === "signup"
                       ? "어떤 역할로 이용할지 선택해 주세요."
@@ -492,7 +497,7 @@ function AuthForm({
                 </p>
               )}
             </div>
-            {!googleSignup && (
+            {!socialSignup && (
               <nav className="auth-mode-tabs" aria-label="로그인과 회원가입">
                 <Link
                   href={`/auth?mode=login&role=${role}${returnQuery}`}
@@ -598,17 +603,17 @@ function AuthForm({
                     {roleError.message}
                   </small>
                 )}
-                {canStartGoogle && (
+                {canStartSocial && (
                   <>
                     {socialButtons}
-                    {!signupEnabled && !googleNotice && (
+                    {!signupEnabled && !socialNotice && (
                       <p className="auth-notice">
-                        지금은 기존 Google 회원만 로그인할 수 있어요.
+                        지금은 기존 회원만 로그인할 수 있어요.
                       </p>
                     )}
-                    {googleNotice && (
+                    {socialNotice && (
                       <p role="alert" className="auth-notice">
-                        {googleNotice}
+                        {socialNotice}
                       </p>
                     )}
                     <div className="auth-divider">
@@ -619,7 +624,7 @@ function AuthForm({
                   </>
                 )}
                 <form onSubmit={submit} noValidate aria-busy={pending}>
-                  {!googleSignup && (
+                  {!socialSignup && (
                     <>
                       <label className="auth-field">
                         <span id="auth-email-label">이메일</span>
@@ -782,10 +787,10 @@ function AuthForm({
                     type="submit"
                     disabled={pending}
                   >
-                    {pending && !startingGoogle ? pendingLabel : submitLabel}{" "}
+                    {pending && !startingProvider ? pendingLabel : submitLabel}{" "}
                     <ArrowRight size={17} />
                   </button>
-                  {googleSignup && !pending && (
+                  {socialSignup && !pending && (
                     <a className="auth-text-button" href={loginHref}>
                       가입하지 않고 로그인 화면으로
                     </a>
@@ -808,7 +813,7 @@ function AuthForm({
                 </form>
               </>
             )}
-            {!canStartGoogle && !googleSignup && socialButtons}
+            {!canStartSocial && !socialSignup && socialButtons}
           </section>
         </main>
       )}

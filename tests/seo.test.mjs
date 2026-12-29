@@ -421,33 +421,36 @@ test("운영 소개에는 조건 예시만 표시하고 양측 동의와 원장 
   }
 });
 
-test("구글 로그인과 가입은 각각 서버 설정을 따르고 쿼리로 준비 중인 기능을 열 수 없다", async () => {
+test("구글·네이버 로그인과 가입은 각 서버 설정을 따르며 쿼리로 열 수 없다", async () => {
   for (const mode of ["login", "signup"]) {
     const { body } = await request(
-      "/auth?mode=" + mode + "&googleEnabled=true&action=social-signup",
+      "/auth?mode=" + mode + "&googleEnabled=true&naverEnabled=true&action=social-signup",
     );
     const social = body.match(
       /<div class="auth-social-grid"[\s\S]*?<\/button>\s*<\/div>/,
     )?.[0];
     assert.ok(social);
-    const google =
-      process.env.BATON_GOOGLE_ENABLED === "true" &&
-      (mode === "login" || process.env.BATON_SIGNUP_ENABLED === "true");
+    const signup = process.env.BATON_SIGNUP_ENABLED === "true";
+    const allowed = mode === "login" || signup;
+    const google = allowed && process.env.BATON_GOOGLE_ENABLED === "true";
+    const naver = allowed && process.env.BATON_NAVER_ENABLED === "true";
     assert.equal(
       (social.match(/<button[^>]*disabled/g) ?? []).length,
-      google ? 2 : 3,
+      3 - Number(google) - Number(naver),
     );
     assert.equal(social.includes("Google로 계속하기"), google);
+    assert.equal(social.includes("네이버로 계속하기"), naver);
+    assert.match(social, /aria-label="카카오 준비 중"/);
     assert.equal(
-      body.includes("기존 Google 회원만 로그인"),
-      google && process.env.BATON_SIGNUP_ENABLED !== "true",
+      body.includes("기존 회원만 로그인"),
+      (google || naver) && !signup,
     );
     assert.doesNotMatch(
       body,
-      /가입 완료하기|accounts\.google\.com|authorizationUrl/,
+      /가입 완료하기|accounts\.google\.com|nid\.naver\.com|authorizationUrl/,
     );
     if (mode === "login")
-      assert.equal(body.indexOf('type="email"') > body.indexOf(social), google);
+      assert.equal(body.indexOf('type="email"') > body.indexOf(social), google || naver);
     if (mode === "signup" && process.env.BATON_SIGNUP_ENABLED !== "true") {
       assert.match(body, /기존 계정으로 로그인/);
       assert.doesNotMatch(body, /<input[^>]*type="(?:email|password)"/);

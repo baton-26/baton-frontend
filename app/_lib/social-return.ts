@@ -1,9 +1,11 @@
 import { returnPath } from "./access";
+import type { SocialProvider } from "./api/session";
 
-const key = "baton:google-return";
+const key = "baton:social-return";
 
 /** 외부 인증 중 현재 탭의 화면 선택만 기억한다. 인증 정보와 약관 동의는 저장하지 않는다. */
-export function rememberGoogleReturn(
+export function rememberSocialReturn(
+  provider: SocialProvider,
   role: "owner" | "instructor",
   returnTo?: string,
 ) {
@@ -11,6 +13,7 @@ export function rememberGoogleReturn(
     sessionStorage.setItem(
       key,
       JSON.stringify({
+        provider,
         role,
         returnTo: returnPath(returnTo),
         savedAt: Date.now(),
@@ -21,24 +24,27 @@ export function rememberGoogleReturn(
   }
 }
 
-/** 복귀 정보는 화면의 초깃값으로만 사용한다. 최종 이동 직전에는 회원 권한을 다시 검사한다. */
-export function googleReturn() {
+/** 제공자는 화면 표시용이다. 실제 계정과 권한은 서버의 쿠키와 세션으로만 확인한다. */
+export function socialReturn() {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (typeof value?.savedAt !== "number") return;
+    if (!Number.isFinite(value?.savedAt)) return;
+    const provider: unknown = value.provider;
+    if (provider !== "google" && provider !== "naver") return;
     const elapsed = Date.now() - value.savedAt;
     if (elapsed < 0 || elapsed > 10 * 60 * 1000) return;
     return {
+      provider,
       role: value.role === "instructor" ? "instructor" : "owner",
       returnTo: returnPath(value.returnTo),
-    };
+    } as const;
   } catch {
     return;
   }
 }
 
 /** 다음 로그인에 이전 화면이 섞이지 않도록 복귀 처리가 시작되면 정리한다. */
-export function clearGoogleReturn() {
+export function clearSocialReturn() {
   try {
     sessionStorage.removeItem(key);
   } catch {
