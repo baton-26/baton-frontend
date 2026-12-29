@@ -42,6 +42,8 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
+const { rememberGoogleReturn, googleReturn, clearGoogleReturn } =
+  await import("../app/_lib/google-return.ts");
 const { DEFAULT_JOB, jobChanges } =
   await import("../components/job-conditions.ts");
 const { selectLocalities } =
@@ -181,6 +183,55 @@ test("로그인 복귀는 원래 경로를 보존하고 역할이 다르면 본�
     "/jobs/BT-1048",
   ])
     assert.equal(returnPath(path, "INSTRUCTOR"), path);
+});
+
+test("구글 복귀 주소는 만료·변조 시 폐기하고 서버가 확인한 역할이 우선한다", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "sessionStorage",
+  );
+  const values = new Map();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      setItem: values.set.bind(values),
+      getItem: values.get.bind(values),
+      removeItem: values.delete.bind(values),
+    },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else delete globalThis.sessionStorage;
+  });
+  rememberGoogleReturn("owner", "/owner/jobs/new");
+  assert.equal(
+    returnPath(googleReturn().returnTo, "INSTRUCTOR"),
+    "/instructor",
+  );
+  const [key] = values.keys();
+  assert.deepEqual(Object.keys(JSON.parse(values.get(key))).sort(), [
+    "returnTo",
+    "role",
+    "savedAt",
+  ]);
+  values.set(
+    key,
+    JSON.stringify({
+      role: "operator",
+      returnTo: "//external.invalid",
+      savedAt: Date.now(),
+    }),
+  );
+  assert.deepEqual(googleReturn(), { role: "owner", returnTo: undefined });
+  values.set(
+    key,
+    JSON.stringify({ returnTo: "/account", savedAt: Date.now() - 600001 }),
+  );
+  assert.equal(googleReturn(), undefined);
+  values.set(key, "invalid");
+  assert.equal(googleReturn(), undefined);
+  clearGoogleReturn();
+  assert.equal(values.size, 0);
 });
 
 test("회원의 추천·면접 주소는 보존하고 운영자는 본인 홈으로 보낸다", () => {

@@ -6,7 +6,7 @@ import { PasswordResetRequest } from "@/components/mail-flow";
 import { VerificationEntry } from "@/components/email-verification";
 import { WebSession } from "@/components/web-session";
 import Loading from "@/app/loading";
-import { AuthPrototype } from "@/components/auth-prototype";
+import { AuthPrototype, GoogleReturn } from "@/components/auth-prototype";
 import { returnPath } from "@/app/_lib/access";
 import { previewOptions } from "@/app/_preview";
 
@@ -15,6 +15,11 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
   const { role, mode } = await previewOptions(searchParams, "owner");
   const requested = (await searchParams).returnTo;
   const returnTo = returnPath(requested);
+  const signupEnabled =
+    process.env.NODE_ENV === "development" ||
+    process.env.BATON_SIGNUP_ENABLED === "true";
+  // 운영에서는 제공자 준비와 신규 회원 모집을 각각 열 수 있다.
+  const googleEnabled = process.env.BATON_GOOGLE_ENABLED === "true";
   // 재설정 메일은 로그인 중인 사용자도 직접 요청할 수 있다.
   if (mode === "reset") {
     const loginHref =
@@ -28,17 +33,26 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
     );
   }
   return (
-    <VerificationEntry>
+    <VerificationEntry
+      socialLogin={
+        googleEnabled && (
+          <GoogleReturn action="login" signupEnabled={signupEnabled} />
+        )
+      }
+      socialSignup={
+        googleEnabled && (
+          <GoogleReturn action="signup" signupEnabled={signupEnabled} />
+        )
+      }
+    >
       <WebSession
         restore={await hasWebSessionCookie()}
         returnTo={returnTo}
         guest={
           <AuthPrototype
             initialMode={mode}
-            signupEnabled={
-              process.env.NODE_ENV === "development" ||
-              process.env.BATON_SIGNUP_ENABLED === "true"
-            }
+            signupEnabled={signupEnabled}
+            googleEnabled={googleEnabled}
             initialRole={role}
             previewActive={
               process.env.NODE_ENV === "development" &&
