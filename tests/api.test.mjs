@@ -22,7 +22,7 @@ const hooks = registerHooks({
 });
 const { apiRequest } = await import("../app/_lib/api/client.ts");
 const { listRegions } = await import("../app/_lib/api/regions.ts");
-const { login, logout, currentSession, memberRequest, startGoogleLogin, completeSocialSignup } =
+const { login, logout, currentSession, memberRequest, startSocialLogin, completeSocialSignup } =
   await import("../app/_lib/api/session.ts");
 const { signUp, resendVerification, confirmEmail } =
   await import("../app/_lib/api/signup.ts");
@@ -628,60 +628,75 @@ const registration = {
   updatesConsent: false,
 };
 
-test("구글 시작은 CSRF와 로그인 유지 여부만 전송하고 서버의 인가 주소를 보존한다", async (t) => {
-  const authorizationUrl =
-    "https://accounts.google.com/o/oauth2/v2/auth?state=sample&scope=openid%20email";
-  const requests = mockApi(
-    t,
-    csrf(),
-    Response.json({ authorizationUrl }),
-    csrf(),
-    Response.json({ authorizationUrl }),
-  );
-  for (const remember of [false, true])
-    assert.equal(await startGoogleLogin(remember), authorizationUrl);
-  assert.deepEqual(calls(requests), [
-    "GET /auth/csrf",
-    "POST /auth/social/google/start",
-    "GET /auth/csrf",
-    "POST /auth/social/google/start",
-  ]);
-  assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
-  assert.deepEqual(JSON.parse(requests[1].body), { rememberMe: false });
-  assert.deepEqual(JSON.parse(requests[3].body), { rememberMe: true });
-});
-
-test("구글 인증과 다른 이동 주소와 잘못된 응답은 거부하고 비활성 응답을 재시도하지 않는다", async (t) => {
-  const invalid = [
-    "not an address",
-    "javascript:void(0)",
-    "https://accounts.google.com/",
-    "https://accounts.google.com.example.org/o/oauth2/v2/auth?state=x",
-    "http://accounts.google.com/o/oauth2/v2/auth?state=x",
-    "https://guest@accounts.google.com/o/oauth2/v2/auth?state=x",
-    "https://accounts.google.com/o/oauth2/v2/auth",
-    "https://accounts.google.com/o/oauth2/v2/auth?state=x#extra",
-    null,
-  ];
-  const requests = mockApi(
-    t,
-    ...invalid.flatMap((authorizationUrl) => [
+for (const [provider, endpoint, other] of [
+  ["google", "https://accounts.google.com/o/oauth2/v2/auth", "https://nid.naver.com/oauth2/authorize"],
+  ["naver", "https://nid.naver.com/oauth2/authorize", "https://accounts.google.com/o/oauth2/v2/auth"],
+]) {
+  test(`${provider} 인증은 CSRF와 로그인 유지 여부만 보내고 서버의 인가 주소를 보존한다`, async (t) => {
+    const authorizationUrl = endpoint + "?state=sample&scope=openid&extra=a%20b";
+    const requests = mockApi(
+      t,
       csrf(),
       Response.json({ authorizationUrl }),
-    ]),
-    csrf(),
-    problem(404, "AUTH_SOCIAL_UNAVAILABLE"),
-  );
-  for (const url of invalid)
-    await assert.rejects(
-      startGoogleLogin(false),
-      { code: "INVALID_RESPONSE" },
-      String(url),
+      csrf(),
+      Response.json({ authorizationUrl }),
     );
-  await assert.rejects(startGoogleLogin(false), {
-    code: "AUTH_SOCIAL_UNAVAILABLE",
+    for (const remember of [false, true])
+      assert.equal(await startSocialLogin(provider, remember), authorizationUrl);
+    assert.deepEqual(calls(requests), [
+      "GET /auth/csrf",
+      `POST /auth/social/${provider}/start`,
+      "GET /auth/csrf",
+      `POST /auth/social/${provider}/start`,
+    ]);
+    assert.equal(requests[1].headers.get("X-Test-CSRF"), "first");
+    assert.deepEqual(JSON.parse(requests[1].body), { rememberMe: false });
+    assert.deepEqual(JSON.parse(requests[3].body), { rememberMe: true });
   });
-  assert.equal(requests.length, (invalid.length + 1) * 2);
+
+  test(`${provider} 인증은 다른 제공자·잘못된 주소를 거부하고 비활성 응답을 재시도하지 않는다`, async (t) => {
+    const { origin, pathname } = new URL(endpoint);
+    const invalid = [
+      "not an address",
+      "javascript:void(0)",
+      other + "?state=x",
+      origin + "/?state=x",
+      origin + ".example.org" + pathname + "?state=x",
+      endpoint.replace("https:", "http:") + "?state=x",
+      endpoint.replace("https://", "https://guest@") + "?state=x",
+      endpoint,
+      endpoint + "?state=%20",
+      endpoint + "?state=x&state=y",
+      endpoint + "?state=x#extra",
+      null,
+    ];
+    const requests = mockApi(
+      t,
+      ...invalid.flatMap((authorizationUrl) => [
+        csrf(),
+        Response.json({ authorizationUrl }),
+      ]),
+      csrf(),
+      problem(404, "AUTH_SOCIAL_UNAVAILABLE"),
+    );
+    for (const url of invalid)
+      await assert.rejects(
+        startSocialLogin(provider, false),
+        { code: "INVALID_RESPONSE" },
+        String(url),
+      );
+    await assert.rejects(startSocialLogin(provider, false), {
+      code: "AUTH_SOCIAL_UNAVAILABLE",
+    });
+    assert.equal(requests.length, (invalid.length + 1) * 2);
+  });
+}
+
+test("미지원 로그인 수단은 인증 요청을 보내지 않는다", async (t) => {
+  const requests = mockApi(t);
+  for (const provider of ["kakao", "other", "constructor"])
+    await assert.rejects(startSocialLogin(provider, false), TypeError);
+  assert.equal(requests.length, 0);
 });
 
 test("소셜 가입은 역할과 동의한 약관만 보내고 쿠키로 같은 회원을 확인한다", async (t) => {
@@ -707,6 +722,7 @@ test("소셜 가입은 역할과 동의한 약관만 보내고 쿠키로 같은 
   assert.deepEqual(
     await completeSocialSignup({
       ...registration,
+      provider: "NAVER",
       role: "instructor",
       updatesConsent: true,
     }),

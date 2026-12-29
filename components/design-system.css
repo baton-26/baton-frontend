@@ -454,7 +454,7 @@
 }
 .auth-prototype .auth-social-grid[data-active="true"] button:enabled {
   background: white;
-  gap: 10px;
+  gap: 8px;
   padding-inline: 12px;
 }
 .auth-social-grid button img {
@@ -462,7 +462,7 @@
 }
 @media (min-width: 721px) {
   .auth-prototype .auth-social-grid[data-active="true"] {
-    grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
 }
 .auth-social-label span {

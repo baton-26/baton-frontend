@@ -61,12 +61,23 @@ export function login({ email, password, rememberMe }: LoginInput) {
   });
 }
 
-/** 서버가 생성한 구글 인증 주소만 허용한다. 인가 요청의 쿼리는 재구성하거나 기록하지 않는다. */
-export async function startGoogleLogin(
+const authorizationEndpoints = {
+  google: "https://accounts.google.com/o/oauth2/v2/auth",
+  naver: "https://nid.naver.com/oauth2/authorize",
+};
+
+/** 시작 경로와 인증 주소를 확인할 수 있는 웹 로그인 제공자다. */
+export type SocialProvider = keyof typeof authorizationEndpoints;
+
+/** 사용자가 선택한 제공자의 인증 주소만 허용하고 서버가 만든 쿼리를 그대로 전달한다. */
+export async function startSocialLogin(
+  provider: SocialProvider,
   rememberMe: boolean,
   signal?: AbortSignal,
 ) {
-  const result = await apiRequest("/auth/social/google/start", {
+  if (!Object.hasOwn(authorizationEndpoints, provider))
+    throw new TypeError("지원하지 않는 로그인 방법입니다.");
+  const result = await apiRequest(`/auth/social/${provider}/start`, {
     method: "POST",
     body: { rememberMe },
     expectedStatus: 200,
@@ -86,12 +97,12 @@ export async function startGoogleLogin(
     throw invalidResponse(200);
   }
   if (
-    target.origin !== "https://accounts.google.com" ||
-    target.pathname !== "/o/oauth2/v2/auth" ||
+    target.origin + target.pathname !== authorizationEndpoints[provider] ||
     target.username ||
     target.password ||
     target.hash ||
-    !target.searchParams.get("state")
+    target.searchParams.getAll("state").length !== 1 ||
+    !target.searchParams.get("state")?.trim()
   )
     throw invalidResponse(200);
   return result.authorizationUrl;
