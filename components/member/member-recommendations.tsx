@@ -124,7 +124,7 @@ export function RecommendationDetail({ id }: { id: string }) {
       description="양쪽이 면접을 희망하면 일정을 조율해요."
       load={load}
     >
-      {(user, data) => (
+      {(user, data) => data ? (
         <div className="member-stack">
           <div className="member-actions">
             <Link
@@ -135,14 +135,31 @@ export function RecommendationDetail({ id }: { id: string }) {
               추천함으로
             </Link>
           </div>
-          {data ? (
-            <ResponsePanel user={user} data={data} key={data.item.roundId} />
-          ) : (
-            <p role="status">추천을 찾을 수 없어요.</p>
-          )}
+          <ResponsePanel user={user} data={data} key={data.item.roundId} />
         </div>
+      ) : (
+        <UnavailableRecommendation />
       )}
     </MemberWorkspace>
+  );
+}
+/** 지난 알림, 없는 번호, 비당사자 접근을 같은 안내로 처리해 종료 사유를 드러내지 않는다. */
+function UnavailableRecommendation() {
+  return (
+    <section className="cf-card member-stack">
+      <div role="status">
+        <h2>지금은 이 추천을 열 수 없어요.</h2>
+        <p>추천함에서 현재 확인할 수 있는 추천을 살펴보세요.</p>
+      </div>
+      <div className="member-actions">
+        <Link className="svc-btn primary" href="/proposals" prefetch={false}>
+          추천함으로
+        </Link>
+        <Link className="svc-btn outline" href="/notifications" prefetch={false}>
+          알림함으로
+        </Link>
+      </div>
+    </section>
   );
 }
 /** 본인의 의사와 서버의 진행 상태만 안내한다. */

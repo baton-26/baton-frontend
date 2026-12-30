@@ -54,6 +54,25 @@ test("개별 읽음은 서버가 지정한 목적지, 전체 읽음은 본문 �
   );
   assert.ok(calls.every((x) => x.method === "POST" && x.body === undefined));
 });
+test("지난 알림은 한 번만 읽고 조회할 수 없는 추천에 응답을 보내지 않는다", async (t) => {
+  const { recommendation } = await memberModule("recommendations");
+  const matchId = "22222222-2222-4222-8222-222222222222";
+  const calls = requests(
+    t,
+    Response.json({
+      id,
+      readAt: notice.createdAt,
+      destination: { screen: "RECOMMENDATION", resourceId: matchId },
+    }),
+    Response.json({ code: "RESOURCE_NOT_FOUND" }, { status: 404 }),
+  );
+  assert.equal(await api.readNotice(user, id, signal), "/matches/" + matchId);
+  assert.equal(await recommendation(user, matchId, signal), null);
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+    ["POST", "/api/v1/notifications/" + id + "/read"],
+    ["GET", "/api/v1/recommendations/" + matchId],
+  ]);
+});
 test("다른 알림의 응답과 허용되지 않은 이동, 다른 역할의 업무를 거부한다", async (t) => {
   const calls = requests(
     t,

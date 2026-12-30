@@ -37,6 +37,18 @@ test("회차와 내 의사만 보내며 이전 회차 결과를 사용하지 않
   await assert.rejects(api.respond(user, item, "WANT", signal));
 });
 test("당사자 외 요청과 존재하지 않는 추천에 같은 빈 결과를 사용한다", async (t) => {
-  requests(t, Response.json({ code: "RESOURCE_NOT_FOUND" }, { status: 404 }));
-  assert.equal(await api.recommendation(user, id, signal), null);
+  const calls = requests(
+    t,
+    Response.json({ code: "RESOURCE_NOT_FOUND" }, { status: 404 }),
+    Response.json({ code: "RESOURCE_NOT_FOUND" }, { status: 404 }),
+  );
+  for (const role of ["OWNER", "INSTRUCTOR"]) {
+    assert.equal(await api.recommendation({ ...user, role }, id, signal), null);
+  }
+  assert.ok(calls.every((call) => call.method === "GET"));
+});
+test("추천 서버 장애는 빈 결과로 처리하지 않고 다시 시도할 수 있게 전달한다", async (t) => {
+  const calls = requests(t, Response.json({ code: "SERVER_ERROR" }, { status: 500 }));
+  await assert.rejects(api.recommendation(user, id, signal), { status: 500 });
+  assert.equal(calls.length, 1);
 });
