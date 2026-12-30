@@ -24,7 +24,7 @@ async function Screen({
 export default function Page(props: PageProps<"/owner/jobs/[jobId]">) {
   return (
     <PrivatePage
-      member={<SavedJob params={props.params} />}
+      member={<SavedJob params={props.params} searchParams={props.searchParams} />}
       path="/owner/jobs/[jobId]"
       params={props.params}
     >

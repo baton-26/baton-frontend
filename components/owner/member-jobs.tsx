@@ -13,6 +13,7 @@ import { statusLabels } from "@/app/_lib/api/academy-data";
 import {
   listJobs,
   getJob,
+  draftReviewErrors,
   saveDraft,
   manageJob,
   jobStates,
@@ -266,8 +267,12 @@ function SelectSchool({
   );
 }
 /** 저장된 근무지는 비어 있어도 기본 주소로 덮어쓰지 않는다. */
-export function SavedJob({ params }: { params: Promise<{ jobId: string }> }) {
+export function SavedJob({
+  params,
+  searchParams,
+}: PageProps<"/owner/jobs/[jobId]">) {
   const { jobId } = use(params);
+  const reviewRequested = use(searchParams).review === "1";
   const load = useCallback(
     async (user: WebMember, signal: AbortSignal) => {
       const job = await getJob(user, jobId, signal),
@@ -287,7 +292,9 @@ export function SavedJob({ params }: { params: Promise<{ jobId: string }> }) {
       load={load}
       key={jobId}
     >
-      {(user, initial) => <JobPanel user={user} {...initial} />}
+      {(user, initial) => (
+        <JobPanel user={user} {...initial} reviewRequested={reviewRequested} />
+      )}
     </MemberWorkspace>
   );
 }
@@ -313,12 +320,14 @@ function JobPanel({
   school,
   places: initial,
   job: original,
+  reviewRequested = false,
   reset,
 }: {
   user: WebMember;
   school: Academy;
   places: SelectedRegion[];
   job: Job | null;
+  reviewRequested?: boolean;
   reset?: () => void;
 }) {
   const router = useRouter(),
@@ -335,7 +344,9 @@ function JobPanel({
     useState<Awaited<ReturnType<typeof previewJob>>>();
   const [command, setCommand] = useState<JobCommand>(),
     [deadline, setDeadline] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState(() =>
+    draftReviewErrors(original, reviewRequested),
+  );
   const draft = !job || job.status === "DRAFT",
     c = details.conditions,
     active = job?.status === "OPEN" || job?.status === "PAUSED";
@@ -366,21 +377,16 @@ function JobPanel({
       (result) => {
         // 새 작성 경로에 저장된 공고를 남기면 다음 작성이 그 초안을 덮어쓴다.
         if (result.created) {
-          startOpeningDraft(() => router.replace("/owner/jobs/" + result.id));
+          // 주소에는 검토 여부만 넘긴다. 상세 조회 결과로 안내를 복원하고 저장은 반복하지 않는다.
+          const query = review ? "?review=1" : "";
+          startOpeningDraft(() => router.replace("/owner/jobs/" + result.id + query));
           return;
         }
         const next = result.job;
         setJob(next);
         setDetails(next.details);
-        if (review)
-          setErrors(
-            Object.fromEntries(
-              next.missingFields.map((f) => [
-                f.split(".").at(-1)!,
-                "모집 전에 입력해 주세요.",
-              ]),
-            ),
-          );
+        setErrors(draftReviewErrors(next, review));
+        if (!review && reviewRequested) router.replace("/owner/jobs/" + next.id, { scroll: false });
       },
       "초안을 저장했어요.",
     );
