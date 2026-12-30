@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
   operatorJobs,
@@ -47,10 +47,12 @@ export async function readOpening(
 
 /** 선택한 공고의 채용 조건과 진행 이력을 읽기 전용으로 표시한다. */
 export function OpeningDetail({
+  finish,
   item,
   user,
 }: {
   user: WebMember;
+  finish: (message: string) => void;
   item: Awaited<ReturnType<typeof readOpening>>;
 }) {
   const j = item.summary;
@@ -81,7 +83,13 @@ export function OpeningDetail({
           학원 검수 중에는 후보를 조회할 수 없어요.
         </p>
       ) : (
-        <Candidates user={user} jobId={j.id} />
+        <Candidates
+          user={user}
+          jobId={j.id}
+          number={j.publicNo}
+          version={item.version}
+          finish={finish}
+        />
       )}
       <OperatorNotes
         subject={{ kind: "jobRequestId", id: j.id }}
@@ -102,7 +110,26 @@ function Opening({
 }) {
   const [detail, set] = useState<Awaited<ReturnType<typeof readOpening>>>(),
     action = useMemberAction();
-  const j = detail?.summary ?? item;
+  const [notice, setNotice] = useState("");
+  const feedback = useRef<HTMLDivElement>(null);
+  const [latest, setLatest] = useState(item);
+  const j = detail?.summary ?? latest;
+  // 비교 화면과 확인창이 제거된 뒤 성공·충돌 안내가 작은 화면에도 보이게 한다.
+  useEffect(() => {
+    if (notice) feedback.current?.scrollIntoView({ block: "center" });
+  }, [notice, detail]);
+  /** 전송 응답은 보존하고, 변경된 진행 건수는 상세 조회가 성공했을 때만 교체한다. */
+  function finish(message: string) {
+    setNotice(message);
+    set(undefined);
+    action.run(
+      (s) => readOpening(user, j.id, s),
+      (row) => {
+        setLatest({ ...row.summary, place: row.place });
+        set(row);
+      },
+    );
+  }
   return (
     <>
       <div className="member-row">
@@ -115,7 +142,7 @@ function Opening({
         BT-{j.publicNo} · {j.subjects} · {j.work}
       </h2>
       <p>
-        {detail?.place ?? item.place} · {j.grades} · {j.pay}
+        {detail?.place ?? latest.place} · {j.grades} · {j.pay}
       </p>
       <div className="member-row">
         <span>{j.closes} 마감</span>
@@ -132,8 +159,15 @@ function Opening({
           {detail ? "상세 닫기" : "공고 상세"}
         </button>
       </div>
+      {notice && (
+        <div ref={feedback}>
+          <p className="member-response" role="status">
+            {notice}
+          </p>
+        </div>
+      )}
       <ActionMessage action={action} />
-      {detail && <OpeningDetail item={detail} user={user} />}
+      {detail && <OpeningDetail item={detail} user={user} finish={finish} />}
     </>
   );
 }
