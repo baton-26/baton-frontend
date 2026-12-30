@@ -47,6 +47,20 @@ test("상태 재조회와 감사 대상 열람을 분리하고 상대 공개 필
   assert.equal(Object.keys(await api.counterpart(user, id, signal)).length, 3);
   assert.match(calls[1].url, /disclosure\/counterpart$/);
 });
+test("변경 후 내 공개 정보 재확인은 새 버전만 읽고 동의나 상대 열람을 실행하지 않는다", async (t) => {
+  const next = { ...preview, revision: 2, accountInfoVersion: 3 };
+  const calls = requests(t, Response.json({
+    preview: next, own, complete: true, notice: "새 안내",
+    status: { myConsent: false, bothConsented: false },
+    counterpartFields: ["ACADEMY_NAME"],
+  }));
+  const current = await api.review(user, id, signal);
+  assert.equal(current.status.myConsent, false);
+  assert.deepEqual(current.preview, next);
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+    ["GET", "/api/v1/interviews/" + id + "/disclosure"],
+  ]);
+});
 test("불완전하거나 다른 역할의 필드는 동의할 수 없다", async () => {
   assert.throws(() => api.readReview({ ...user, role: "OWNER" }, { preview }));
   await assert.rejects(

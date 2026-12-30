@@ -184,6 +184,16 @@ export function cleanContact(input: ReturnType<typeof readContact>) {
   };
 }
 
+/** 표기만 바뀐 연락처로 기존 정보 공개 동의를 종료하지 않는다. */
+export function contactChanged(
+  original: ReturnType<typeof readContact>,
+  input: ReturnType<typeof readContact>,
+) {
+  const before = cleanContact(original);
+  const after = cleanContact(input);
+  return before.name !== after.name || before.phone !== after.phone;
+}
+
 /** 저장 전에 필수값과 서버가 허용하는 길이를 확인한다. */
 export function contactErrors(input: ReturnType<typeof readContact>) {
   const { name, phone } = cleanContact(input);

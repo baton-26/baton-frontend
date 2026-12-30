@@ -40,6 +40,14 @@ test("성명 공백, 전화번호 구분자와 길이를 확인한다", () => {
     undefined,
   );
 });
+test("정보 공개 동의를 다시 받아야 하는 실제 변경과 표기 차이를 구분한다", () => {
+  assert.equal(api.contactChanged(data, {
+    ...data, name: " 시험 강사 ", phone: "010-0000-0000",
+  }), false);
+  assert.equal(api.contactChanged(data, { ...data, name: "수정 강사" }), true);
+  assert.equal(api.contactChanged(data, { ...data, phone: "01000000001" }), true);
+});
+
 test("저장 충돌 시 이전 버전으로 자동 재전송하지 않는다", async (t) => {
   const calls = requests(
     t,
