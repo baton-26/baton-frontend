@@ -8,16 +8,21 @@ import { Action } from "./ui";
 export function ConfirmationDialog({
   title,
   children,
+  className = "",
   confirmLabel = "확인",
   closeLabel = "취소",
+  secondaryAction,
   onConfirm,
   onClose,
   disabled = false,
 }: {
   title: string;
   children: ReactNode;
+  className?: string;
   confirmLabel?: string;
   closeLabel?: string;
+  /** 취소와 구분되는 두 번째 제출 방법이 있을 때만 표시한다. */
+  secondaryAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onClose: () => void;
   disabled?: boolean;
@@ -30,7 +35,7 @@ export function ConfirmationDialog({
   }, []);
   return (
     <dialog
-      className="svc2-modal member-dialog"
+      className={`svc2-modal member-dialog ${className}`}
       ref={dialog}
       aria-labelledby="member-dialog-title"
       onCancel={(event) => {
@@ -52,7 +57,19 @@ export function ConfirmationDialog({
         <Action onClick={onConfirm} disabled={disabled}>
           {confirmLabel}
         </Action>
-        <Action variant="quiet" onClick={onClose}>
+        {secondaryAction && (
+          <Action
+            variant="outline"
+            onClick={secondaryAction.onClick}
+            disabled={disabled}
+          >
+            {secondaryAction.label}
+          </Action>
+        )}
+        <Action
+          variant={secondaryAction ? "outline" : "quiet"}
+          onClick={onClose}
+        >
           {closeLabel}
         </Action>
       </div>

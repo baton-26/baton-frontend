@@ -8,7 +8,8 @@ import {
   uuid,
 } from "./member-data";
 import { type WebMember, memberRequest } from "./session";
-import { invalidResponse } from "./problem";
+import { getJob } from "./jobs";
+import { ApiError, invalidResponse } from "./problem";
 export const decisions = { HIRED: "채용", NOT_HIRED: "미채용" };
 export const reporting = { ...decisions, UNDECIDED: "아직 결정 전" };
 export const resultStates = {
@@ -27,11 +28,12 @@ export const followUp = { RESCHEDULE: "일정 다시 잡기", CLOSE: "매칭 종
 function base(user: WebMember, id: string) {
   return (user.role === "OPERATOR" ? "/admin" : "") + "/interviews/" + uuid(id);
 }
-/** 처리 사유와 상대 신원은 결과에 포함하지 않는다. */
-export function readResult(value: unknown) {
+/** 공고 관리용 UUID는 원장 본인의 채용 결과에서만 읽는다. */
+function readResult(value: unknown, role: WebMember["role"]) {
   const d = record(value);
   return {
     id: uuid(d.id),
+    ...(role === "OWNER" ? { jobRequestId: uuid(d.jobRequestId) } : {}),
     matchNo: integer(d.matchNo, 100000, 999999),
     status: choice(d.status, [
       "PENDING",
@@ -53,7 +55,7 @@ export function results(user: WebMember, signal: AbortSignal, cursor?: string) {
   return readPage(
     user,
     "/interviews/hiring-results",
-    readResult,
+    (value) => readResult(value, user.role),
     signal,
     cursor,
   );
@@ -74,6 +76,7 @@ async function result(
         ? { method: "POST", body, signal, expectedStatus: 200 }
         : { signal, expectedStatus: 200 },
     ),
+    user.role,
   );
   if (row.id !== id) throw invalidResponse(200);
   return row;
@@ -118,21 +121,72 @@ export async function attend(
     throw invalidResponse(200);
   return d.status;
 }
-/** 결과에는 원본 공고 ID가 없어 공고 종료는 본인 구인 상세에서 별도로 한다. */
-export function report(
+/** 채용을 확인할 때마다 매칭에 연결된 공고의 최신 상태와 버전만 가져온다. */
+export async function hiringJob(
+  user: WebMember,
+  row: Result,
+  signal: AbortSignal,
+) {
+  if (user.role !== "OWNER" || !row.jobRequestId) throw invalidResponse(200);
+  const { publicNo, status, rowVersion } = await getJob(
+    user,
+    row.jobRequestId,
+    signal,
+  );
+  if (status === "DRAFT") throw invalidResponse(200);
+  return { publicNo, status, rowVersion };
+}
+/** 모집 종료를 명시한 경우에만 원장이 확인한 공고 버전을 제출한다. */
+export type RecruitmentChoice =
+  | { closeJob: false }
+  | { closeJob: true; jobVersion: number };
+
+/** 원장 채용 보고와 모집 종료를 한 번에 요청하고, 충돌 시에는 조회만 한다. */
+export async function report(
   user: WebMember,
   id: string,
   outcome: string,
   reason: string,
   signal: AbortSignal,
+  recruitment?: RecruitmentChoice,
 ) {
-  return result(user, id, base(user, id) + "/hiring-result", signal, {
+  const ownerHire = user.role === "OWNER" && outcome === "HIRED";
+  if (user.role === "INSTRUCTOR")
+    throw new TypeError("강사는 채용 결과를 보고할 수 없습니다.");
+  if (ownerHire && typeof recruitment?.closeJob !== "boolean")
+    throw new TypeError("모집 종료 여부를 선택해야 합니다.");
+  if (!ownerHire && recruitment !== undefined)
+    throw new TypeError(
+      "원장의 채용 보고에만 모집 종료 여부를 지정해야 합니다.",
+    );
+  const body = {
     outcome: choice(outcome, Object.keys(reporting)),
-    ...(outcome === "HIRED" && user.role === "OWNER"
-      ? { closeJob: false }
-      : {}),
+    ...(recruitment && { closeJob: recruitment.closeJob }),
+    ...(recruitment?.closeJob && {
+      jobVersion: integer(recruitment.jobVersion),
+    }),
     ...(reason.trim() ? { reason: reason.trim() } : {}),
-  });
+  };
+  try {
+    const row = await result(
+      user,
+      id,
+      base(user, id) + "/hiring-result",
+      signal,
+      body,
+    );
+    return { row, conflict: false } as const;
+  } catch (error) {
+    if (!ownerHire || !(error instanceof ApiError) || error.status !== 409)
+      throw error;
+    // 다른 창에서 이미 보고한 결과를 덮어쓰거나 이전 선택을 자동 재전송하지 않는다.
+    const row = await currentResult(user, id, signal);
+    const job =
+      row.status === "PENDING" || row.status === "UNDECIDED"
+        ? await hiringJob(user, row, signal)
+        : null;
+    return { row, conflict: true, job } as const;
+  }
 }
 /** 강사의 확인·이의 중 하나만 전송한다. */
 export function answer(

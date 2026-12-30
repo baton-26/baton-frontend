@@ -6,18 +6,20 @@ import type { WebMember } from "@/app/_lib/api/session";
 import { matchNumber, deadline } from "@/app/_lib/api/recommendations";
 import { moment } from "@/app/_lib/api/interviews";
 import { appendPage } from "@/app/_lib/api/member-data";
-import { label } from "@/app/_lib/api/jobs";
+import { jobStates, label } from "@/app/_lib/api/jobs";
 import {
   results,
   attend,
   noMeeting,
   followUp,
   reporting,
+  hiringJob,
   report,
   currentResult,
   resultStates,
   answer,
   type Meeting,
+  type RecruitmentChoice,
   type Result,
 } from "@/app/_lib/api/hiring";
 import { CodeField, Entry } from "./work-controls";
@@ -102,22 +104,150 @@ export function AttendanceForm({
     </fieldset>
   );
 }
-/** 미결정에서 최종 결과로 바꿀 때에만 내부 사유를 받는다. */
-export function ReportHiring({
-  user,
-  id,
-  undecided,
-  onSaved,
+/** 원장이 이번 확인창에서 본 공고의 상태와 충돌 후 재확인 여부다. */
+type JobReview = Awaited<ReturnType<typeof hiringJob>> & {
+  refreshed?: boolean;
+};
+
+/** 모집 유지를 먼저 제시한다. 이미 종료된 공고는 채용 결과만 등록할 수 있다. */
+function HiringDialog({
+  match,
+  job,
+  onClose,
+  onSubmit,
 }: {
+  match: string;
+  job: JobReview;
+  onClose: () => void;
+  onSubmit: (choice: RecruitmentChoice) => void;
+}) {
+  const closed = job.status === "CLOSED";
+  return (
+    <ConfirmationDialog
+      className="hiring-dialog"
+      title="채용 결과를 등록하시겠습니까?"
+      confirmLabel={closed ? "채용 결과만 등록" : "채용 등록 및 모집 유지"}
+      onConfirm={() => onSubmit({ closeJob: false })}
+      secondaryAction={
+        closed
+          ? undefined
+          : {
+              label: "채용 등록 및 모집 종료",
+              onClick: () =>
+                onSubmit({ closeJob: true, jobVersion: job.rowVersion }),
+            }
+      }
+      onClose={onClose}
+    >
+      {job.refreshed && (
+        <div className="cf-error-summary" role="alert">
+          공고가 변경되어 저장하지 못했어요. 최신 상태를 확인하고 다시 선택해
+          주세요.
+        </div>
+      )}
+      <p>
+        {closed
+          ? "이미 모집이 종료된 공고예요. 채용 결과만 등록할 수 있어요."
+          : "해당 공고의 모집도 함께 종료하시겠습니까?"}
+      </p>
+      <div className="hiring-summary">
+        <strong>
+          {match} · BT-{job.publicNo}
+        </strong>
+        <dl>
+          <div>
+            <dt>채용 결과</dt>
+            <dd>채용</dd>
+          </div>
+          <div>
+            <dt>모집 상태</dt>
+            <dd>{jobStates[job.status]}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="member-response">
+        채용 등록 후 강사의 확인을 기다려요.
+        {job.status === "PAUSED" && (
+          <div>모집 유지를 선택해도 중지된 모집은 재개되지 않아요.</div>
+        )}
+        {!closed && (
+          <div>
+            모집을 종료하면 다시 열 수 없어요. 새 추천은 멈추고 진행 중인 매칭은
+            유지돼요.
+          </div>
+        )}
+      </div>
+    </ConfirmationDialog>
+  );
+}
+
+/** 운영자가 직접 지정한 대리 보고 대상과 기록 후 동작이다. */
+type ProxyReport = {
   user: WebMember;
   id: string;
   undecided: boolean;
   onSaved: (row: Result) => void;
-}) {
+};
+
+/** 운영자에게는 원장의 공고 정보 없이 기존 대리 보고 양식만 제공한다. */
+export function ReportHiring(props: ProxyReport) {
+  const action = useMemberAction();
+  return <HiringForm {...props} action={action} />;
+}
+
+/** 미결정에서 최종 결과로 바꿀 때에만 내부 사유를 받는다. */
+function HiringForm({
+  user,
+  action,
+  onSaved,
+  ...target
+}: {
+  user: WebMember;
+  action: ReturnType<typeof useMemberAction>;
+  onSaved: (row: Result, conflict: boolean) => void;
+} & ({ ownerResult: Result } | Pick<ProxyReport, "id" | "undecided">)) {
+  const { id, undecided } =
+    "ownerResult" in target
+      ? {
+          id: target.ownerResult.id,
+          undecided: target.ownerResult.status === "UNDECIDED",
+        }
+      : target;
   const [outcome, setOutcome] = useState(""),
     [reason, setReason] = useState(""),
-    [prompt, setPrompt] = useState(false);
-  const action = useMemberAction();
+    [prompt, setPrompt] = useState<"report" | JobReview | null>(null);
+  /** 취소했다가 다시 열어도 공고의 이전 버전을 재사용하지 않는다. */
+  function review() {
+    if (
+      user.role === "OWNER" &&
+      "ownerResult" in target &&
+      outcome === "HIRED"
+    ) {
+      action.run((s) => hiringJob(user, target.ownerResult, s), setPrompt);
+    } else {
+      setPrompt("report");
+    }
+  }
+
+  /** 같은 입력 단계에서 충돌하면 사유를 보존하고 새 버전으로 선택을 다시 받는다. */
+  function submit(choice?: RecruitmentChoice) {
+    setPrompt(null);
+    action.run(
+      (s) => report(user, id, outcome, reason, s, choice),
+      (response) => {
+        onSaved(response.row, response.conflict);
+        if (
+          response.conflict &&
+          response.job &&
+          "ownerResult" in target &&
+          response.row.status === target.ownerResult.status
+        ) {
+          setPrompt({ ...response.job, refreshed: true });
+        }
+      },
+    );
+  }
+
   return (
     <fieldset disabled={action.busy} className="member-stack">
       <CodeField
@@ -141,20 +271,25 @@ export function ReportHiring({
       <button
         className="svc-btn primary"
         disabled={!outcome || (undecided && !reason.trim())}
-        onClick={() => setPrompt(true)}
+        onClick={review}
       >
         채용 결과 저장
       </button>
       <ActionMessage action={action} />
-      {prompt && (
+      {prompt && prompt !== "report" && "ownerResult" in target && (
+        <HiringDialog
+          job={prompt}
+          match={matchNumber(user, target.ownerResult.matchNo)}
+          onClose={() => setPrompt(null)}
+          onSubmit={submit}
+        />
+      )}
+      {prompt === "report" && (
         <ConfirmationDialog
           title={label(reporting, outcome) + " · 결과를 기록할까요?"}
           confirmLabel="기록하기"
-          onClose={() => setPrompt(false)}
-          onConfirm={() => {
-            setPrompt(false);
-            action.run((s) => report(user, id, outcome, reason, s), onSaved);
-          }}
+          onClose={() => setPrompt(null)}
+          onConfirm={() => submit()}
         >
           <p>
             {outcome === "HIRED"
@@ -171,8 +306,12 @@ export function ReportHiring({
 /** 선택한 매칭의 최신 상태를 불러오며 강사 이의 시 공개 동의 종료를 설명한다. */
 function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
   const [row, setRow] = useState(initial),
+    [changed, setChanged] = useState(false),
     [pending, setPending] = useState<"CONFIRM" | "DISPUTE">();
+  // 최신 결과 조회와 채용 보고가 겹쳐 사유나 저장 응답을 잃지 않도록 같은 요청 상태를 쓴다.
   const owner = user.role === "OWNER",
+    canReport =
+      owner && (row.status === "PENDING" || row.status === "UNDECIDED"),
     action = useMemberAction();
   return (
     <section className="cf-card member-stack">
@@ -181,6 +320,11 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
         <span className="member-badge">{resultStates[row.status]}</span>
       </div>
       <p>{row.message}</p>
+      {changed && (
+        <p className="member-response" role="status">
+          채용 결과가 변경되어 최신 상태를 불러왔어요. 다시 확인해 주세요.
+        </p>
+      )}
       {row.due && <p>확인 기한 · {deadline(row.due)}</p>}
       {row.confirmed && <p>확정 · {moment(row.confirmed)}</p>}
       <div className="member-actions">
@@ -188,7 +332,13 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           disabled={action.busy}
           className="svc-btn outline"
           onClick={() =>
-            action.run((s) => currentResult(user, row.id, s), setRow)
+            action.run(
+              (s) => currentResult(user, row.id, s),
+              (latest) => {
+                setChanged(false);
+                setRow(latest);
+              },
+            )
           }
         >
           최신 결과 확인
@@ -199,17 +349,18 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           </Link>
         )}
       </div>
-      {owner &&
-        !action.busy &&
-        (row.status === "PENDING" || row.status === "UNDECIDED") && (
-          <ReportHiring
-            key={row.status}
-            user={user}
-            id={row.id}
-            undecided={row.status === "UNDECIDED"}
-            onSaved={setRow}
-          />
-        )}
+      {canReport && (
+        <HiringForm
+          key={row.status}
+          user={user}
+          action={action}
+          ownerResult={row}
+          onSaved={(next, conflict) => {
+            setChanged(conflict && next.status !== row.status);
+            setRow(next);
+          }}
+        />
+      )}
       {!owner && row.status === "AWAITING_CONFIRMATION" && (
         <div className="member-actions">
           <button
@@ -228,7 +379,7 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           </button>
         </div>
       )}
-      <ActionMessage action={action} />
+      {!canReport && <ActionMessage action={action} />}
       {pending && (
         <ConfirmationDialog
           title={
