@@ -12,6 +12,8 @@ import {
 import { appendPage } from "@/app/_lib/api/member-data";
 import { moment } from "@/app/_lib/api/interviews";
 import { MemberWorkspace, useMemberAction, ActionMessage } from "./workspace";
+import { AccountMethod } from "./account-method";
+import { SocialWithdrawalStart, WithdrawalNotice } from "./social-withdrawal";
 import { Entry } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
 /** 결과 조회는 입력한 접수 번호로만 한다. */
@@ -55,8 +57,8 @@ function Reply({ user }: { user: WebMember }) {
     </fieldset>
   );
 }
-/** 탈퇴는 직접 입력한 현재 비밀번호와 두 번의 확인을 거친다. */
-function Leave({ user }: { user: WebMember }) {
+/** 이메일 회원의 탈퇴는 직접 입력한 현재 비밀번호와 두 번의 확인을 거친다. */
+function PasswordWithdrawal({ user }: { user: WebMember }) {
   const password = useRef<HTMLInputElement>(null),
     action = useMemberAction();
   const [checked, setChecked] = useState(false),
@@ -81,11 +83,7 @@ function Leave({ user }: { user: WebMember }) {
     <details className="cf-card">
       <summary>회원 탈퇴</summary>
       <fieldset className="member-stack" disabled={action.busy}>
-        <p>
-          모집과 구직을 중지하고 대기 중인 추천과 시작 전 면접을 종료해요. 정보
-          공개 동의와 모든 기기의 로그인이 해제돼요. 진행한 면접, 채용 결과,
-          신고와 제재 이력은 보존돼요.
-        </p>
+        <WithdrawalNotice />
         <label className="cf-field">
           현재 비밀번호
           <input
@@ -210,7 +208,13 @@ export function AccountProtection() {
         <div className="member-stack">
           <BlockList user={user} initial={data} />
           <Reply user={user} />
-          <Leave user={user} />
+          <AccountMethod user={user}>
+            {(account) => account ? (
+              <SocialWithdrawalStart user={user} account={account} />
+            ) : (
+              <PasswordWithdrawal user={user} />
+            )}
+          </AccountMethod>
         </div>
       )}
     </MemberWorkspace>
