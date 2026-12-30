@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ShieldAlert, Mail } from "lucide-react";
+import { SocialWithdrawalReturn } from "./member/social-withdrawal";
 import { confirmEmail } from "@/app/_lib/api/signup";
 import { parseMailLink, type MailChallenge } from "@/app/_lib/api/auth-input";
 import { confirmPasswordReset } from "@/app/_lib/api/password-reset";
@@ -59,6 +60,7 @@ export function VerificationPending({
 /** 서버가 성공을 반환한 경우에만 완료 상태를 표시한다. */
 type LinkState =
   | "auth"
+  | "social-withdrawal"
   | "social-login"
   | "social-signup"
   | "confirm"
@@ -108,7 +110,9 @@ export function VerificationEntry({
       submitting.current = false;
       setPending(false);
       setError("");
-      if (hash === "#action=social-login" || hash === "#action=social-signup") {
+      if (hash === "#action=social-withdrawal") {
+        setState("social-withdrawal");
+      } else if (hash === "#action=social-login" || hash === "#action=social-signup") {
         setState(
           hash === "#action=social-login" ? "social-login" : "social-signup",
         );
@@ -199,6 +203,8 @@ export function VerificationEntry({
     const screen = state === "social-login" ? socialLogin : socialSignup;
     return screen ? <Fragment key={linkVersion}>{screen}</Fragment> : children;
   }
+  if (state === "social-withdrawal")
+    return <SocialWithdrawalReturn key={linkVersion} />;
   if (state === "reset" || state === "reset-invalid" || state === "changed")
     return (
       <PasswordResetLink
