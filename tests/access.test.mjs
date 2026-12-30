@@ -208,6 +208,9 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
   });
   rememberSocialReturn("google", "instructor", "/instructor");
   assert.equal(socialReturn().provider, "google");
+  assert.equal(socialReturn(["naver"]), undefined);
+  assert.equal(socialReturn([]), undefined);
+  assert.equal(socialReturn(["google"]).role, "instructor");
   rememberSocialReturn("naver", "owner", "/owner/jobs/new");
   assert.deepEqual(socialReturn(), {
     provider: "naver",
@@ -245,7 +248,7 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
   }
   values.set(
     key,
-    JSON.stringify({ provider: "naver", returnTo: "/account", savedAt: Date.now() - 600001 }),
+    JSON.stringify({ provider: "naver", returnTo: "/account", savedAt: Date.now() - 600000 }),
   );
   assert.equal(socialReturn(), undefined);
   values.set(key, "invalid");
