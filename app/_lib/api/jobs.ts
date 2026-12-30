@@ -179,6 +179,16 @@ export function readJob(value: unknown, id?: string) {
 }
 /** 버전을 포함한 원장 공고다. */
 export type Job = ReturnType<typeof readJob>;
+/** 검토를 요청한 초안의 누락 경로만 입력란과 협의 항목의 키로 바꾼다. */
+export function draftReviewErrors(job: Job | null, review: boolean): Record<string, string> {
+  if (!review || job?.status !== "DRAFT") return {};
+  return Object.fromEntries(
+    job.missingFields.map((path) => [
+      path.split(".").at(-1)!,
+      "모집 전에 입력해 주세요.",
+    ]),
+  );
+}
 /** 목록은 현재 상태의 서버 커서를 그대로 이어간다. */
 export function listJobs(
   user: WebMember,

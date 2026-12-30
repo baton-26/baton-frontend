@@ -14,6 +14,18 @@ const job = {
   conditionVersion: 1,
   missingFields: ["title"],
 };
+test("첫 상세와 기존 초안 검토에서만 서버 누락 경로를 입력란별로 표시한다", () => {
+  const draft = api.readJob({
+    ...job,
+    missingFields: ["details.title", "details.conditions.slots", "details.conditions.adjustments.PAY"],
+  });
+  const message = "모집 전에 입력해 주세요.";
+  assert.deepEqual(api.draftReviewErrors(draft, true), { title: message, slots: message, PAY: message });
+  assert.deepEqual(api.draftReviewErrors(draft, false), {});
+  assert.deepEqual(api.draftReviewErrors(null, true), {});
+  assert.deepEqual(api.draftReviewErrors({ ...draft, status: "OPEN" }, true), {});
+  assert.deepEqual(api.draftReviewErrors({ ...draft, missingFields: [] }, true), {});
+});
 test("새 초안은 학원 지역만 복사하고 비어 있는 시간·숫자를 유지한다", () => {
   assert.deepEqual(api.readJob(job).details, details);
   assert.throws(() => api.readJob({ ...job, status: "UNKNOWN" }));
