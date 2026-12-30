@@ -11,7 +11,8 @@ import { label } from "@/app/_lib/api/jobs";
 import { resolveRegions } from "../member/region-names";
 import { useMemberAction, ActionMessage } from "../member/workspace";
 import { Facts } from "../member/work-controls";
-import { History, JobNumber, Filter, OperatorSearch } from "./operator-search";
+import { OperatorNotes } from "./operator-notes";
+import { JobNumber, Filter, OperatorSearch } from "./operator-search";
 
 /** 같은 페이지에 속한 공고의 지역명을 한꺼번에 조회한다. */
 async function list(
@@ -46,7 +47,9 @@ export async function readOpening(
 /** 선택한 공고의 채용 조건과 진행 이력을 읽기 전용으로 표시한다. */
 export function OpeningDetail({
   item,
+  user,
 }: {
+  user: WebMember;
   item: Awaited<ReturnType<typeof readOpening>>;
 }) {
   const j = item.summary;
@@ -72,7 +75,11 @@ export function OpeningDetail({
       >
         이 공고의 매칭 보기
       </Link>
-      <History items={item.history} />
+      <OperatorNotes
+        subject={{ kind: "jobRequestId", id: j.id }}
+        user={user}
+        history={item.history}
+      />
     </div>
   );
 }
@@ -118,7 +125,7 @@ function Opening({
         </button>
       </div>
       <ActionMessage action={action} />
-      {detail && <OpeningDetail item={detail} />}
+      {detail && <OpeningDetail item={detail} user={user} />}
     </>
   );
 }
