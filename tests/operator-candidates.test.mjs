@@ -79,3 +79,67 @@ test("차단 후보는 사유와 함께 표시하되 등급이나 응답 기한�
   assert.equal(row.expires, null);
   await assert.rejects(api.compareCandidate(user, id, id, signal));
 });
+test("직접 추천은 두 버전과 임시 ID, 요청 번호만 전달하고 재시도 결과는 서버 기한을 사용한다", async (t) => {
+  const candidate = {
+    id: key,
+    jobVersion: 2,
+    instructorVersion: 5,
+    allowed: true,
+    differences: [],
+    alias: "비공개",
+  };
+  const receipt = {
+    caseId: id,
+    matchNo: 482131,
+    roundNo: 2,
+    roundId: key,
+    expiresAt: "2026-12-31T07:00:00Z",
+  };
+  const calls = requests(
+    t,
+    Response.json(receipt, { status: 201 }),
+    Response.json(receipt, { status: 201 }),
+  );
+  const requestId = crypto.randomUUID();
+  const row = await api.recommend(user, id, candidate, requestId, signal);
+  await api.recommend(user, id, candidate, requestId, signal);
+  assert.equal(
+    calls[0].url,
+    "/api/v1/admin/job-requests/" + id + "/recommendations",
+  );
+  assert.deepEqual(calls[0].body, {
+    requestId,
+    candidateId: key,
+    jobVersion: 2,
+    instructorVersion: 5,
+  });
+  assert.deepEqual(calls[0], calls[1]);
+  assert.equal(row.matchNo, 482131);
+  assert.match(row.expires, /오후 4시/);
+});
+test("필수 충돌과 권한 불일치는 보내지 않고 409에는 자동 재시도하지 않는다", async (t) => {
+  const candidate = {
+    id: key,
+    jobVersion: 2,
+    instructorVersion: 5,
+    allowed: true,
+    differences: [],
+  };
+  const calls = requests(
+    t,
+    Response.json(
+      { status: 409, code: "STATE_CONFLICT", detail: "조건 변경" },
+      { status: 409 },
+    ),
+  );
+  await assert.rejects(
+    api.recommend(user, id, { ...candidate, allowed: false }, id, signal),
+  );
+  await assert.rejects(
+    api.recommend({ ...user, role: "OWNER" }, id, candidate, id, signal),
+  );
+  await assert.rejects(api.recommend(user, id, candidate, id, signal), {
+    status: 409,
+  });
+  assert.equal(calls.length, 1);
+});

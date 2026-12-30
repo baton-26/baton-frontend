@@ -1,9 +1,11 @@
 "use client";
-import { useState } from "react";
+import { ConfirmationDialog } from "../member/confirmation-dialog";
+import { useState, useRef } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
   candidates,
   compareCandidate,
+  recommend,
 } from "@/app/_lib/api/operator-candidates";
 import { appendPage } from "@/app/_lib/api/member-data";
 import { useMemberAction, ActionMessage } from "../member/workspace";
@@ -68,17 +70,99 @@ function ComparisonPanel({ data }: { data: Comparison }) {
   );
 }
 
+/** 한 번의 비교 결과에 한 요청 번호를 배정한다. 응답 유실 후 재전송할 때도 바꾸지 않는다. */
+function SendRecommendation({
+  user,
+  jobId,
+  number,
+  data,
+  action,
+  finish,
+}: {
+  user: WebMember;
+  jobId: string;
+  number: number;
+  data: Comparison;
+  action: ReturnType<typeof useMemberAction>;
+  finish: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState(false),
+    request = useRef<string | null>(null);
+  const c = data.candidate;
+  if (!c.allowed) return null;
+  /** 클릭이 확정된 뒤에만 번호를 발급한다. 이전 요청이 끝나기 전에는 다시 보내지 않는다. */
+  function submit() {
+    setConfirm(false);
+    if (action.busy) return;
+    const requestId = (request.current ??= crypto.randomUUID());
+    action.run(
+      (s) => recommend(user, jobId, c, requestId, s),
+      (receipt) =>
+        finish(
+          "양쪽에 추천을 보냈어요. 매칭 " +
+            receipt.matchNo +
+            " · " +
+            receipt.roundNo +
+            "회 · 응답 기한 " +
+            receipt.expires,
+        ),
+    );
+  }
+  return (
+    <>
+      <button
+        className="svc-btn primary"
+        disabled={action.busy}
+        onClick={() => setConfirm(true)}
+      >
+        양쪽에 추천 보내기
+      </button>
+      <ActionMessage action={action} />
+      {confirm && (
+        <ConfirmationDialog
+          title="양쪽에 추천을 보낼까요?"
+          confirmLabel="추천 보내기"
+          closeLabel="조합 다시 선택"
+          onClose={() => setConfirm(false)}
+          onConfirm={submit}
+        >
+          <p>원장과 강사에게 동시에 익명으로 전달돼요.</p>
+          <p>
+            BT-{number} · {data.offer.과목} · {data.place}
+          </p>
+          <p>
+            {c.alias} · {c.grade}
+          </p>
+          {c.differences.length > 0 && (
+            <p>{c.differences.map((d) => d.reason).join(" · ")}</p>
+          )}
+          <p>예상 응답 기한 · {c.expires}</p>
+        </ConfirmationDialog>
+      )}
+    </>
+  );
+}
 /** 목록과 비교 모두 열람 기록이 남으므로 클릭할 때만 읽고 만료된 후보는 새로 선택한다. */
 export function Candidates({
   user,
   jobId,
+  number,
+  version,
+  finish,
 }: {
+  number: number;
+  version: number;
+  finish: (message: string) => void;
   user: WebMember;
   jobId: string;
 }) {
   const [page, setPage] = useState<Awaited<ReturnType<typeof candidates>>>(),
     [selected, setSelected] = useState<Comparison>(),
-    action = useMemberAction();
+    action = useMemberAction(() =>
+      finish(
+        "추천 조건이 변경되었거나 이미 처리된 조합이에요. 후보를 다시 조회해 주세요.",
+      ),
+    );
   const stale = action.error?.status === 404 || action.error?.status === 400;
   /** 목록을 새로 읽을 때 기존 임시 키와 비교 결과를 비운다. */
   function load(more = false) {
@@ -102,7 +186,7 @@ export function Candidates({
           {page ? "후보 새로고침" : "후보 조회"}
         </button>
       </div>
-      <ActionMessage action={action} />
+      {(!selected || stale) && <ActionMessage action={action} />}
       {stale ? (
         <p className="cf-error">
           공고 상태가 바뀌었거나 후보가 만료됐어요. 공고와 후보 목록을 다시
@@ -148,7 +232,26 @@ export function Candidates({
                 후보 더 보기
               </button>
             )}
-            {selected && <ComparisonPanel data={selected} />}
+            {selected && (
+              <>
+                <ComparisonPanel data={selected} />
+                {selected.candidate.jobVersion !== version ? (
+                  <p role="alert" className="cf-error">
+                    공고 조건이 바뀌었어요. 상세를 닫고 다시 열어 주세요.
+                  </p>
+                ) : (
+                  <SendRecommendation
+                    key={selected.candidate.id}
+                    jobId={jobId}
+                    user={user}
+                    data={selected}
+                    number={number}
+                    action={action}
+                    finish={finish}
+                  />
+                )}
+              </>
+            )}
           </>
         )
       )}

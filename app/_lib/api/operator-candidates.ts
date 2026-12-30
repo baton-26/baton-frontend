@@ -125,3 +125,43 @@ export async function compareCandidate(
     unit: label(payUnits, unit),
   };
 }
+
+/** 추천 등급과 기한은 서버에서 정한다. 운영자가 비교한 두 버전과 하나의 요청 번호만 전달한다. */
+export async function recommend(
+  user: WebMember,
+  jobId: string,
+  candidate: ReturnType<typeof summary>,
+  requestId: string,
+  signal: AbortSignal,
+) {
+  if (
+    user.role !== "OPERATOR" ||
+    !candidate.allowed ||
+    candidate.differences.some((d) => d.blocking)
+  )
+    throw new TypeError("추천할 수 없는 조합입니다.");
+  const data = record(
+    await memberRequest(
+      user,
+      "/admin/job-requests/" + uuid(jobId) + "/recommendations",
+      {
+        method: "POST",
+        signal,
+        expectedStatus: 201,
+        body: {
+          candidateId: uuid(candidate.id),
+          jobVersion: integer(candidate.jobVersion, 1),
+          instructorVersion: integer(candidate.instructorVersion, 1),
+          requestId: uuid(requestId),
+        },
+      },
+    ),
+  );
+  return {
+    id: uuid(data.caseId),
+    matchNo: integer(data.matchNo, 100000, 999999),
+    roundId: uuid(data.roundId),
+    roundNo: integer(data.roundNo, 1),
+    expires: deadline(str(data.expiresAt)),
+  };
+}
