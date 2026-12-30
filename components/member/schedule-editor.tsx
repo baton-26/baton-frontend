@@ -23,16 +23,20 @@ export function ScheduleEditor({
   user,
   item,
   venue,
+  onCancelled,
   refresh,
 }: {
   user: WebMember;
   item: Interview;
   venue: string | null;
+  onCancelled: () => void;
   refresh: () => void;
 }) {
   const owner = user.role === "OWNER",
-    propose = owner && item.needsProposal,
+    canArrange = !item.academyUnderReview,
+    propose = canArrange && owner && item.needsProposal,
     choosing =
+      canArrange &&
       !owner &&
       !item.waiting &&
       item.state === "SCHEDULING" &&
@@ -48,7 +52,10 @@ export function ScheduleEditor({
   function send() {
     if (!cmd) return;
     setCmd(undefined);
-    action.run((s) => schedule(user, item, cmd, s), refresh);
+    action.run(
+      (s) => schedule(user, item, cmd, s),
+      cmd.kind === "cancel" ? onCancelled : refresh,
+    );
   }
   const current =
     cmd && "slotId" in cmd
@@ -115,7 +122,7 @@ export function ScheduleEditor({
         </>
       ) : (
         <>
-          {!item.slots.length && (
+          {canArrange && !item.slots.length && (
             <p>원장이 일정을 제안하면 후보를 선택할 수 있어요.</p>
           )}
           {item.slots
@@ -139,7 +146,9 @@ export function ScheduleEditor({
                     후보 {i + 1} 선택
                   </button>
                 ) : (
-                  !x.available && !item.waiting && <span>선택 불가</span>
+                  canArrange &&
+                  !x.available &&
+                  !item.waiting && <span>선택 불가</span>
                 )}
               </div>
             ))}
@@ -151,7 +160,7 @@ export function ScheduleEditor({
               다른 일정 요청
             </button>
           )}
-          {owner && item.waiting && item.selected && (
+          {canArrange && owner && item.waiting && item.selected && (
             <button
               className="svc-btn primary"
               onClick={() =>
@@ -163,24 +172,26 @@ export function ScheduleEditor({
           )}
         </>
       )}
-      <div className="member-actions">
-        {item.selected && (
+      {item.canCancel && (
+        <div className="member-actions">
+          {canArrange && item.selected && (
+            <button
+              className="svc-btn outline"
+              onClick={() => setCmd({ kind: "reschedule" })}
+            >
+              일정 재조율
+            </button>
+          )}
           <button
-            className="svc-btn outline"
-            onClick={() => setCmd({ kind: "reschedule" })}
+            className="svc-btn danger"
+            onClick={() => setCmd({ kind: "cancel" })}
           >
-            일정 재조율
+            면접 취소
           </button>
-        )}
-        <button
-          className="svc-btn danger"
-          onClick={() => setCmd({ kind: "cancel" })}
-        >
-          면접 취소
-        </button>
-      </div>
+        </div>
+      )}
       <ActionMessage action={action} />
-      {action.error?.status === 409 && (
+      {(action.error?.status === 409 || action.error?.status === 404) && (
         <p>현재 일정과 회차를 다시 확인해 주세요.</p>
       )}
       {cmd && (

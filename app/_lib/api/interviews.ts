@@ -56,6 +56,8 @@ export function readInterview(value: unknown) {
   return {
     id: uuid(d.id),
     matchNo: integer(d.matchNo, 100000, 999999),
+    academyUnderReview: flag(d.academyUnderReview),
+    canCancel: flag(d.canCancel),
     scheduleVersion: integer(d.scheduleVersion, 1),
     state,
     workRegionId: str(d.workRegionId),
@@ -98,7 +100,10 @@ export async function interview(
       item,
       job: publicJob(d.job),
       teacher: publicTeacher(d.instructor),
-      venue: user.role === "OWNER" ? nullable(d.venue) : null,
+      venue:
+        user.role === "OWNER" && !item.academyUnderReview
+          ? nullable(d.venue)
+          : null,
       changes: array(d.conditionChanges, conditionNotice),
     };
   } catch (e) {
@@ -135,6 +140,17 @@ export async function schedule(
   signal: AbortSignal,
 ) {
   const { id, scheduleVersion, state, selectedSlotId } = item;
+  // 재검수 중에도 기존 면접 취소에는 조회한 선택과 일정 회차가 필요하다.
+  if (
+    (item.academyUnderReview && cmd.kind !== "cancel") ||
+    (!item.canCancel && (cmd.kind === "cancel" || cmd.kind === "reschedule"))
+  ) {
+    throw new ApiError(
+      409,
+      "STATE_CONFLICT",
+      "현재 면접 상태에서는 요청할 수 없어요.",
+    );
+  }
   const payload: Record<string, unknown> = { scheduleVersion };
   if (cmd.kind === "slots") {
     if (cmd.slots.length !== 3 || rangeErrors(cmd.slots).some(Boolean))
