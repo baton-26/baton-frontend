@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useState, useTransition } from "react";
+import { use, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { applyJob, previewJob } from "@/app/_lib/api/condition-impact";
 import { ImpactList, Differences } from "../member/condition-review";
 import Link from "next/link";
@@ -347,6 +347,17 @@ function JobPanel({
   const [errors, setErrors] = useState(() =>
     draftReviewErrors(original, reviewRequested),
   );
+  const form = useRef<HTMLFieldSetElement>(null);
+  // 저장 중 비활성화된 입력란이 다시 열린 뒤, 응답 순서와 무관하게 화면의 첫 오류로 이동한다.
+  useEffect(() => {
+    if (action.busy || openingDraft) return;
+    if (!action.error?.errors.length && !Object.keys(errors).length) return;
+    const field = form.current?.querySelector<HTMLElement>(
+      '.cf-invalid :is(input, textarea, select, button):enabled, [aria-invalid="true"]:enabled',
+    );
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [action.busy, action.error, errors, openingDraft]);
   const draft = !job || job.status === "DRAFT",
     c = details.conditions,
     active = job?.status === "OPEN" || job?.status === "PAUSED";
@@ -414,7 +425,7 @@ function JobPanel({
   }
   const dirty = details !== job?.details;
   return (
-    <fieldset className="member-stack" disabled={action.busy || openingDraft}>
+    <fieldset ref={form} className="member-stack" disabled={action.busy || openingDraft}>
       <div className="cf-card member-row">
         <h2>
           {school.details.alias || school.details.name || "내 학원"}{" "}
