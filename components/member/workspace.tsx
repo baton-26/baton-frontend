@@ -154,6 +154,9 @@ export function MemberWorkspace<T>({
           {user.role === "OPERATOR" && (
             <>
               <Link href="/admin" prefetch={false}>
+                업무 현황
+              </Link>
+              <Link href="/admin/verifications" prefetch={false}>
                 인증 검수
               </Link>
               <Link href="/admin/jobs" prefetch={false}>

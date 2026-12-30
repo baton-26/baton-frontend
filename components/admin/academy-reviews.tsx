@@ -1,7 +1,6 @@
 "use client";
 
 import { countLabel } from "@/app/_lib/api/home";
-import { OperatorOverview } from "../member/home-overview";
 import { useState } from "react";
 import {
   reviewStates,
@@ -35,7 +34,7 @@ import { VerificationDecision } from "./verification-decision";
 export function AcademyReviews() {
   return (
     <MemberWorkspace
-      title="오늘 처리할 업무"
+      title="학원 인증 검수"
       description="신청서와 이전 이력을 열람하면 기록이 남아요. 검수에 필요한 항목만 열어 주세요."
       load={getQueue}
     >
@@ -50,7 +49,7 @@ type Ticket = ReturnType<typeof readRound>;
 type Submission = Review & { region?: string };
 
 /** 상세나 사본을 읽는 경로를 이벤트 처리기에만 둔다. */
-async function submitted(
+export async function submitted(
   user: WebMember,
   id: string,
   signal: AbortSignal,
@@ -84,16 +83,20 @@ function SubmissionCard({ review }: { review: Submission }) {
 }
 
 /** 상태를 바꾸거나 결정을 완료하면 이전 신청 원문과 비교 자료를 즉시 해제한다. */
-function ReviewQueue({
+export function ReviewQueue({
+  opened,
+  onReturn,
   user,
   initial,
 }: {
   user: WebMember;
   initial: Page<Ticket>;
+  opened?: Submission;
+  onReturn?: (message?: string) => void;
 }) {
   const [status, setStatus] = useState<QueueStatus>("PENDING");
   const [queue, setQueue] = useState(initial);
-  const [review, setReview] = useState<Submission>();
+  const [review, setReview] = useState<Submission | undefined>(opened);
   const [history, setHistory] = useState<Page<Outcome>>();
   const [previous, setPrevious] = useState<Submission>();
   const action = useMemberAction();
@@ -124,28 +127,30 @@ function ReviewQueue({
   }
   /** 결정 성공 시 요청한 행만 제거한다. 다음 목록 요청이 실패해도 결정을 재전송하지 않는다. */
   function decide(item: Review, decision: Decision) {
+    const message =
+      roundLabel(item) +
+      " 신청을 " +
+      statusLabels[decision.status] +
+      " 처리했어요.";
     action.run(
       (signal) => decideReview(user, item, decision, signal),
       () => {
+        if (onReturn) return onReturn(message);
         close();
         setQueue({
           ...queue,
           items: queue.items.filter((row) => row.id !== item.id),
         });
       },
-      roundLabel(item) +
-        " 신청을 " +
-        statusLabels[decision.status] +
-        " 처리했어요.",
+      message,
     );
   }
   return (
     <fieldset disabled={action.busy} className="member-stack">
       {!review && (
-        <OperatorOverview
-          user={user}
-          queueLabel={statusLabels[status] + " " + countLabel(queue)}
-        />
+        <h2>
+          {statusLabels[status]} {countLabel(queue)}
+        </h2>
       )}
       {!review ? (
         <section className="cf-card member-stack">
@@ -204,8 +209,11 @@ function ReviewQueue({
       ) : (
         <>
           <div className="member-row">
-            <button className="svc-btn outline" onClick={close}>
-              검수 목록으로
+            <button
+              className="svc-btn outline"
+              onClick={() => (onReturn ? onReturn() : close())}
+            >
+              {onReturn ? "업무 목록으로" : "검수 목록으로"}
             </button>
             {!history && (
               <button
@@ -269,6 +277,7 @@ function ReviewQueue({
         <button
           className="svc-btn outline"
           onClick={() => {
+            if (onReturn) return onReturn();
             close();
             list(status);
           }}
