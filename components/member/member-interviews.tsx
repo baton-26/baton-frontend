@@ -70,6 +70,13 @@ function InterviewList({
         >
           면접·채용 결과
         </Link>
+        <Link
+          className="svc-btn outline"
+          prefetch={false}
+          href="/account/protection"
+        >
+          지난 면접 신고
+        </Link>
       </div>
       {!data.items.length && (
         <p className="cf-card">진행 중인 면접이 없어요.</p>

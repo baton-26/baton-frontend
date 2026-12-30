@@ -19,16 +19,18 @@ import { CodeField, Entry } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { ActionMessage, useMemberAction } from "./workspace";
 /** 매칭의 실제 추천 회차가 제공되는 화면에서만 신고 사본을 특정한다. */
-function ReportForm({
+export function ReportForm({
   user,
-  id,
+  caseId,
   roundId,
   targetLabel,
+  inHistory = false,
 }: {
   user: WebMember;
-  id: string;
+  caseId: string;
   roundId: string;
   targetLabel: string;
+  inHistory?: boolean;
 }) {
   const owner = user.role === "OWNER",
     category = owner ? "PROFILE_CONTENT" : "JOB_CONTENT",
@@ -54,7 +56,7 @@ function ReportForm({
       category: kind,
       reportType: issue,
       reason: reason.trim(),
-      caseId: id,
+      caseId,
       roundId,
       requestId: same ? previous.requestId : crypto.randomUUID(),
     };
@@ -72,16 +74,25 @@ function ReportForm({
     return (
       <div className="member-stack">
         <p role="status">
+          {inHistory && (
+            <>
+              {targetLabel}
+              <br />
+            </>
+          )}
           신고를 접수했어요. 접수 번호를 보관해 주세요. · {receipt}
         </p>
-        <Link href="/account/protection" prefetch={false}>
+        <Link
+          href={inHistory ? "#report-result" : "/account/protection"}
+          prefetch={false}
+        >
           접수 번호로 처리 결과 조회
         </Link>
       </div>
     );
   return (
-    <details>
-      <summary>신고하기</summary>
+    <details name={inHistory ? "interview-report" : undefined}>
+      <summary>{inHistory ? targetLabel + " · 신고하기" : "신고하기"}</summary>
       <fieldset className="member-stack" disabled={action.busy}>
         <p>신고할 매칭 · {targetLabel}</p>
         <CodeField
@@ -169,7 +180,7 @@ export function MatchSafety({
       <ReportForm
         key={roundId}
         user={user}
-        id={id}
+        caseId={id}
         roundId={roundId}
         targetLabel={matchNumber(user, matchNo)}
       />
