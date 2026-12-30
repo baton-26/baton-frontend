@@ -212,7 +212,7 @@ export async function getJob(user: WebMember, id: string, signal: AbortSignal) {
     id,
   );
 }
-/** 최초 저장 뒤에는 학원 변경 없이 기존 초안만 갱신한다. */
+/** 생성 시에는 상세 이동에 쓸 ID만, 이어쓰기 시에는 다음 수정에 쓸 최신 초안을 반환한다. */
 export async function saveDraft(
   user: WebMember,
   academyId: string,
@@ -241,7 +241,9 @@ export async function saveDraft(
     previous?.id,
   );
   if (result.academyId !== academyId) throw invalidResponse(200);
-  return result;
+  return previous
+    ? ({ created: false, job: result } as const)
+    : ({ created: true, id: result.id } as const);
 }
 /** 사용자가 확인한 한 동작과 마지막 버전을 함께 전송한다. */
 export type JobCommand =
