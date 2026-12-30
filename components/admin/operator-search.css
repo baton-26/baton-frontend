@@ -1,0 +1,53 @@
+.member-content .op-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: end;
+}
+.op-filters label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 168px;
+  min-width: 0;
+  font-weight: 700;
+}
+.op-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 400;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--cf-border);
+  border-radius: 10px;
+}
+.op-filters .member-actions {
+  min-height: 46px;
+}
+.op-item > *,
+.op-filters > * {
+  min-width: 0;
+}
+.op-event {
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #f5f7fc;
+  color: #50617b;
+}
+.op-event strong {
+  color: #16213d;
+}
+.op-event p {
+  white-space: pre-wrap;
+}
+@media (max-width: 560px) {
+  .op-filters .member-actions,
+  .op-item > .member-row > .svc-btn {
+    width: 100%;
+  }
+  .op-filters button {
+    flex: 1;
+  }
+}
