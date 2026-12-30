@@ -288,7 +288,7 @@ function AuthForm({
       await leavePreview();
       const url = await startSocialLogin(provider, remember, controller.signal);
       if (controller.signal.aborted) return;
-      rememberSocialReturn(provider, role, returnTo);
+      rememberSocialReturn({ mode, provider, role, returnTo });
       window.location.assign(url);
     } catch (error) {
       if (controller.signal.aborted) return;

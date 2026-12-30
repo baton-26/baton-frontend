@@ -42,7 +42,7 @@ const hooks = registerHooks({
 });
 const { canVisit, pageLabel, privatePages, returnPath, roleHome } =
   await import("../app/_lib/access.ts");
-const { rememberSocialReturn, socialReturn, clearSocialReturn } =
+const { rememberSocialReturn, socialReturn, clearSocialReturn, consumeSocialError } =
   await import("../app/_lib/social-return.ts");
 const { sessionMessage, socialSignupMessage } =
   await import("../components/session-message.ts");
@@ -188,7 +188,8 @@ test("로그인 복귀는 원래 경로를 보존하고 역할이 다르면 본�
     assert.equal(returnPath(path, "INSTRUCTOR"), path);
 });
 
-test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면만 남고 서버가 확인한 역할이 우선한다", (t) => {
+/** 현재 탭의 임시 저장소를 테스트별로 분리하고 끝나면 복원한다. */
+function mockSocialStorage(t) {
   const previous = Object.getOwnPropertyDescriptor(
     globalThis,
     "sessionStorage",
@@ -206,13 +207,19 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
     if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
     else delete globalThis.sessionStorage;
   });
-  rememberSocialReturn("google", "instructor", "/instructor");
+  return values;
+}
+
+test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면만 남고 서버가 확인한 역할이 우선한다", (t) => {
+  const values = mockSocialStorage(t);
+  rememberSocialReturn({ mode: "signup", provider: "google", role: "instructor", returnTo: "/instructor" });
   assert.equal(socialReturn().provider, "google");
   assert.equal(socialReturn(["naver"]), undefined);
   assert.equal(socialReturn([]), undefined);
   assert.equal(socialReturn(["google"]).role, "instructor");
-  rememberSocialReturn("naver", "owner", "/owner/jobs/new");
+  rememberSocialReturn({ mode: "login", provider: "naver", role: "owner", returnTo: "/owner/jobs/new" });
   assert.deepEqual(socialReturn(), {
+    mode: "login",
     provider: "naver",
     role: "owner",
     returnTo: "/owner/jobs/new",
@@ -223,6 +230,7 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
   );
   const [key] = values.keys();
   assert.deepEqual(Object.keys(JSON.parse(values.get(key))).sort(), [
+    "mode",
     "provider",
     "returnTo",
     "role",
@@ -238,6 +246,7 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
     }),
   );
   assert.deepEqual(socialReturn(), {
+    mode: "login",
     provider: "naver",
     role: "owner",
     returnTo: undefined,
@@ -254,6 +263,56 @@ test("소셜 복귀 정보에는 마지막으로 선택한 제공자와 화면�
   values.set(key, "invalid");
   assert.equal(socialReturn(), undefined);
   clearSocialReturn();
+  assert.equal(values.size, 0);
+});
+
+test("소셜 인증 취소는 현재 탭의 가입 화면만 한 번 복원하고 외부 주소를 무시한다", (t) => {
+  const values = mockSocialStorage(t);
+  rememberSocialReturn({
+    mode: "signup", provider: "naver", role: "instructor", returnTo: "/account?state=alerts",
+  });
+  const cancel = new URLSearchParams("action=social-error&reason=cancelled");
+  assert.deepEqual(consumeSocialError(cancel), {
+    cancelled: true,
+    href: "/auth?mode=signup&role=instructor&returnTo=%2Faccount%3Fstate%3Dalerts",
+    label: "회원가입으로 돌아가기",
+  });
+  assert.equal(values.size, 0);
+  assert.equal(consumeSocialError(cancel).href, "/auth?mode=login");
+  rememberSocialReturn({
+    mode: "login", provider: "google", role: "owner", returnTo: "//external.invalid",
+  });
+  assert.equal(consumeSocialError(cancel).href, "/auth?mode=login&role=owner");
+});
+
+test("실패, 미정, 중복 사유와 혼합된 메일 링크는 모두 일반 소셜 실패로 처리한다", (t) => {
+  mockSocialStorage(t);
+  for (const suffix of [
+    "", "&reason=failed", "&reason=unknown", "&reason=cancelled&reason=failed",
+    "&action=verify-email&reason=cancelled", "&reason=cancelled&token=unused",
+  ]) {
+    const error = consumeSocialError(new URLSearchParams("action=social-error" + suffix));
+    assert.equal(error.cancelled, false);
+    assert.equal(error.href, "/auth?mode=login");
+  }
+});
+
+test("탈퇴 재인증 실패는 회원 보호로 연결하며 다른 복귀나 만료된 정보와 섞이지 않는다", (t) => {
+  const values = mockSocialStorage(t);
+  rememberSocialReturn({ mode: "withdrawal" });
+  assert.equal(socialReturn(), undefined);
+  for (const action of ["verify-email", "reset-password", "verify-notification-email", "social-login", "social-signup", "social-withdrawal"]) {
+    assert.equal(consumeSocialError(new URLSearchParams({ action })), undefined);
+  }
+  const failed = new URLSearchParams("action=social-error&reason=failed");
+  assert.deepEqual(consumeSocialError(failed), {
+    cancelled: false, href: "/account/protection", label: "회원 보호로 돌아가기",
+  });
+  assert.equal(values.size, 0);
+  rememberSocialReturn({ mode: "withdrawal" });
+  const [key] = values.keys();
+  values.set(key, JSON.stringify({ mode: "withdrawal", savedAt: Date.now() - 600000 }));
+  assert.equal(consumeSocialError(failed).href, "/auth?mode=login");
   assert.equal(values.size, 0);
 });
 

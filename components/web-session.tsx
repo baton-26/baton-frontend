@@ -188,16 +188,17 @@ export function WebSession({
             <>
               <h1>로그인이 만료됐어요</h1>
               <p role="alert">계속하려면 다시 로그인해 주세요.</p>
-              <Link
+              {/* 인증 복귀 직후에도 같은 /auth 경로의 임시 화면이 남지 않도록 새 문서를 연다. */}
+              <a
                 href={
                   returnTo
-                    ? "/auth?returnTo=" + encodeURIComponent(returnTo)
-                    : "/auth"
+                    ? "/auth?mode=login&returnTo=" + encodeURIComponent(returnTo)
+                    : "/auth?mode=login"
                 }
                 className="auth-submit"
               >
                 로그인
-              </Link>
+              </a>
             </>
           )}
           <Link href="/">홈으로 이동</Link>
