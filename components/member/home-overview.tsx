@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, CalendarDays, ClipboardList, Inbox } from "lucide-react";
-import { results, disputes } from "@/app/_lib/api/hiring";
+import { results } from "@/app/_lib/api/hiring";
 import { interviews, when } from "@/app/_lib/api/interviews";
 import { recommendations, matchNumber } from "@/app/_lib/api/recommendations";
-import { reports } from "@/app/_lib/api/report-review";
 import { countLabel, needsResult, upcoming } from "@/app/_lib/api/home";
 import { getProfile } from "@/app/_lib/api/instructor-profile";
 import type { WebMember } from "@/app/_lib/api/session";
@@ -224,40 +223,5 @@ export function InstructorHome() {
         </>
       )}
     </MemberWorkspace>
-  );
-}
-
-/** 열람 이력을 남기지 않는 운영 목록의 건수만 표시한다. */
-export function OperatorOverview({
-  user,
-  queueLabel,
-}: {
-  user: WebMember;
-  queueLabel: string;
-}) {
-  return (
-    <div className="home-overview" key={user.id}>
-      <section className="home-summary">
-        <h2>학원 인증 검수</h2>
-        <strong>{queueLabel}</strong>
-        <p>아래 목록에서 신청서를 확인하세요.</p>
-      </section>
-      <Summary
-        user={user}
-        load={reports}
-        title="신고 관리"
-        href="/admin/reports"
-      >
-        {(page) => <strong>신규 신고 {countLabel(page)}</strong>}
-      </Summary>
-      <Summary
-        user={user}
-        load={disputes}
-        title="채용 이의"
-        href="/admin/matches"
-      >
-        {(page) => <strong>검토 대기 {countLabel(page)}</strong>}
-      </Summary>
-    </div>
   );
 }

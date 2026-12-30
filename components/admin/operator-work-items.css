@@ -1,0 +1,117 @@
+.work-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.work-counts button {
+  background: white;
+  border-radius: 15px;
+  border: 1px solid var(--cf-border);
+  text-align: left;
+  padding: clamp(12px, 2vw, 20px);
+  color: #3d506e;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: space-between;
+}
+.work-counts button:is(:hover, [aria-pressed="true"]) {
+  background: #eef3ff;
+  border-color: var(--cf-blue);
+}
+.work-counts span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.work-counts span:first-child {
+  flex-wrap: nowrap;
+  word-break: keep-all;
+}
+.work-counts svg {
+  flex-shrink: 0;
+}
+.work-counts svg,
+.work-row b {
+  color: var(--cf-blue);
+}
+.work-counts span:last-child {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #586780;
+}
+.work-counts strong {
+  font-size: 20px;
+  color: #16213d;
+}
+.work-priority {
+  display: inline-flex;
+  align-items: center;
+  background: #fff3de;
+  border-radius: 22px;
+  color: #824800;
+  font-weight: 700;
+  padding: 6px 14px;
+}
+.work-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(94px, 16%);
+  align-items: center;
+  gap: 12px;
+  padding: clamp(14px, 2vw, 20px);
+  border-radius: 12px;
+  background: #f5f7fc;
+}
+.work-row[data-failure="true"] {
+  background: #fff3f1;
+}
+.work-row h3 {
+  margin-bottom: 6px;
+}
+.work-row small {
+  color: #b42318;
+  margin-inline-start: 4px;
+}
+.work-row p {
+  font-size: 13px;
+  color: #51617a;
+}
+.work-row > div {
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .work-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .work-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .work-row div:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 480px) {
+  .work-counts span {
+    font-size: 13px;
+  }
+  .work-counts span:first-child {
+    gap: 4px;
+    letter-spacing: -0.04em;
+  }
+  .work-counts strong {
+    font-size: 17px;
+  }
+  .work-counts button {
+    padding: 10px;
+    gap: 6px;
+  }
+  .work-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

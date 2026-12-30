@@ -20,7 +20,7 @@ import {
   MemberWorkspace,
 } from "../member/workspace";
 /** 사실 확인과 처리 근거를 남겨야 판정할 수 있다. */
-function Decision({
+export function Decision({
   user,
   item,
 }: {

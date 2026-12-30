@@ -68,17 +68,24 @@ function requireOperator(user: WebMember) {
     throw new ApiError(403, "FORBIDDEN", "운영자 계정으로 확인해 주세요.");
 }
 
+/** 통합 업무에서 한 건을 찾을 때는 이전 페이지를 보관하지 않는다. */
+export async function failurePage(
+  user: WebMember,
+  signal: AbortSignal,
+  cursor?: string,
+) {
+  requireOperator(user);
+  return readPage(user, path + "/failures", parseFailure, signal, cursor);
+}
+
 /** 발송 기록 순서를 보존하면서 이미 처리해 목록에서 사라진 마지막 행의 커서도 사용한다. */
 export async function listFailures(
   user: WebMember,
   signal: AbortSignal,
   previous?: Page<Failure>,
 ) {
-  requireOperator(user);
-  const page = await readPage(
+  const page = await failurePage(
     user,
-    path + "/failures",
-    parseFailure,
     signal,
     previous?.nextCursor ?? undefined,
   );
