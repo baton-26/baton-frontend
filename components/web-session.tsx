@@ -218,11 +218,11 @@ export function SessionView({
   return useWebMember() ? (children ?? null) : guest;
 }
 
-/** 서버에서 확인한 역할을 표시하고 내 계정 화면에서만 재설정 경로를 제공한다. */
+/** 서버에서 확인한 역할과 내 계정 전용 설정을 표시한다. */
 export function WebMemberCard({
-  showPasswordReset = false,
+  accountSettings,
 }: {
-  showPasswordReset?: boolean;
+  accountSettings?: ReactNode;
 }) {
   const user = useWebMember();
   if (!user) return null;
@@ -233,13 +233,8 @@ export function WebMemberCard({
       <Link href={roleHome[user.role]} prefetch={false}>
         {pageLabel(user.role, roleHome[user.role])}으로 이동
       </Link>
-      {/* 현재 회원 응답에는 이메일이 없어 공개 요청 폼에서 주소를 직접 받는다. */}
-      {showPasswordReset && (
-        <Link href="/auth?mode=reset" prefetch={false}>
-          이메일 계정 비밀번호 재설정
-        </Link>
-      )}
-      {showPasswordReset && user.role !== "OPERATOR" && (
+      {accountSettings}
+      {accountSettings && user.role !== "OPERATOR" && (
         <>
           <Link href="/account?state=alerts" prefetch={false}>
             알림 설정
