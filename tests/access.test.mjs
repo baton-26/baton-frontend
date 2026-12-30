@@ -27,11 +27,14 @@ const hooks = registerHooks({
       return { url: "data:text/javascript,export {}", shortCircuit: true };
     if (specifier === "next/headers")
       return { url: headerModule, shortCircuit: true };
+    if (specifier === "next/server")
+      return nextResolve("next/server.js", context);
     // 외부 패키지 내부의 상대 경로에는 프로젝트의 .ts 확장자 규칙을 적용하지 않는다.
     const local =
       context.parentURL?.startsWith(base.href) &&
       !context.parentURL.includes("/node_modules/");
-    if (local && specifier.startsWith("./")) specifier += ".ts";
+    if (local && (specifier.startsWith("./") || specifier.startsWith("../")) && !specifier.endsWith(".ts"))
+      specifier += ".ts";
     if (local && specifier.startsWith("@/"))
       specifier = new URL(specifier.slice(2) + ".ts", base).href;
     const result = nextResolve(specifier, context);
@@ -184,8 +187,12 @@ test("로그인 복귀는 원래 경로를 보존하고 역할이 다르면 본�
     "/proposals?tab=past",
     "/jobs?subject=수학",
     "/jobs/BT-1048",
+    "/jobs/BT-1",
+    "/jobs/BT-2147483647?subject=ART&cursor=42",
   ])
     assert.equal(returnPath(path, "INSTRUCTOR"), path);
+  for (const id of ["BT-0", "BT-01", "BT-2147483648", "BT-1/more", "job-101"])
+    assert.equal(returnPath("/jobs/" + id), undefined);
 });
 
 /** 현재 탭의 임시 저장소를 테스트별로 분리하고 끝나면 복원한다. */
@@ -409,13 +416,13 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
   assert.ok(boardPreviewRoot.startsWith(directory));
   const jar = cookies();
   const now = Date.now();
-  const preparing = { status: "preparing", canPreview: false };
+  const live = { status: "live", canPreview: false };
 
   await t.test(
     "개발 서버의 비회원은 미리보기를 직접 열어야 공개 요약만 받는다",
     async () => {
       assert.deepEqual(await publishedJobs("guest", now), {
-        status: "preparing",
+        status: "live",
         canPreview: true,
       });
       const preview = await publishedJobs("guest", now, "preview");
@@ -441,13 +448,47 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
     assert.equal((await currentPreview()).role, "guest");
     assert.equal(await signInBoardExample("operator"), null);
     for (const role of ["guest", "owner", "instructor"])
-      assert.deepEqual(await publishedJobs(role, now, "preview"), preparing);
+      assert.deepEqual(await publishedJobs(role, now, "preview"), live);
     jar.delete(key);
   }
   process.env.NODE_ENV = "production";
+  await t.test("상세 응답 전에 쿠키 없이 공개 여부를 확인하고 비공개·마감·미존재만 동일한 404로 처리한다", async (t) => {
+    const { NextRequest } = await import("next/server.js");
+    const { proxy } = await import("../proxy.ts");
+    const requests = [];
+    const statuses = [404, 404, 404, 200, 503, null];
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+      requests.push({ url, init });
+      const status = statuses.shift();
+      if (!status) throw new Error("연결 실패");
+      return new Response("{}", { status });
+    });
+    for (const no of [1048, 1047, 1046, 7, 6, 5]) {
+      const response = await proxy(new NextRequest(
+        "https://board.example/jobs/BT-" + no + "?role=instructor",
+        { headers: { Cookie: "__Host-baton-access=test" } },
+      ));
+      const { url, init } = requests.at(-1);
+      assert.equal(url.pathname, "/api/v1/public-jobs/" + no);
+      assert.equal(url.search, "");
+      assert.notEqual(url.hostname, "board.example");
+      assert.equal(init.credentials, "omit");
+      assert.equal(new Headers(init.headers).has("cookie"), false);
+      assert.equal(init.cache, "no-store");
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      if (no > 1000) {
+        assert.equal(response.status, 404);
+        assert.equal(response.headers.get("x-middleware-rewrite"), "https://board.example/jobs/unavailable");
+      } else {
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.has("x-middleware-rewrite"), false);
+      }
+    }
+    assert.equal(requests.length, 6);
+  });
   for (const role of ["guest", "owner", "instructor"]) {
-    assert.deepEqual(await publishedJobs(role, now), preparing);
-    assert.deepEqual(await publishedJobs(role, now, "preview"), preparing);
+    assert.deepEqual(await publishedJobs(role, now), live);
+    assert.deepEqual(await publishedJobs(role, now, "preview"), live);
   }
   assert.equal((await currentPreview()).role, "guest");
   assert.equal(await signInBoardExample("operator"), null);
@@ -473,7 +514,7 @@ test("실제 세션과 운영 빌드에서는 개발용 세션과 예시 공고�
       await writeFile(join(catalog, "1.json"), "{");
       await assert.rejects(publishedJobs("guest", now, "preview"), SyntaxError);
       process.env.NODE_ENV = "production";
-      assert.deepEqual(await publishedJobs("guest", now, "preview"), preparing);
+      assert.deepEqual(await publishedJobs("guest", now, "preview"), live);
     },
   );
 });

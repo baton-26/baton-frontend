@@ -7,14 +7,14 @@ import { resolveWorkRegion } from "@/components/work-regions";
 import { effectiveState } from "@/components/recruitment";
 import type { BoardRole, BoardJob } from "./board-types";
 
-/** API 연결 전의 준비 안내와 조회에 성공한 빈 목록을 구분한다. */
+/** 실제 조회와 개발용 미리보기의 데이터 출처를 구분한다. */
 type BoardResult =
-  | { status: "preparing"; canPreview: boolean }
+  | { status: "live"; canPreview: boolean }
   | { status: "preview"; jobs: BoardJob[] };
 
 /** 응답 상태를 정하는 프록시와 상세 화면이 동일한 공개 목록에서만 공고를 찾는다. */
 export function findPublishedJob(board: BoardResult, id: string) {
-  if (board.status === "preparing") return undefined;
+  if (board.status === "live") return undefined;
   return board.jobs.find((job) => job.id === id);
 }
 
@@ -24,12 +24,12 @@ export async function publishedJobs(
   now: number,
   mode?: string | string[],
 ): Promise<BoardResult> {
-  // 공개 공고 API 연결 전까지 운영 빌드와 실제 로그인 요청은 시연 저장소를 읽지 않는다.
+  // 운영 빌드와 실제 로그인 요청은 시연 저장소를 읽지 않는다.
   if (process.env.NODE_ENV !== "development" || (await hasWebSessionCookie()))
-    return { status: "preparing", canPreview: false };
+    return { status: "live", canPreview: false };
   // 원장·강사는 서버에서 확인한 시연 세션만 사용하고, 비회원은 직접 미리보기를 연다.
   if (role === "guest" && mode !== "preview")
-    return { status: "preparing", canPreview: true };
+    return { status: "live", canPreview: true };
   return { status: "preview", jobs: await previewJobs(role, now) };
 }
 

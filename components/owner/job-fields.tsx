@@ -26,9 +26,9 @@ import { ProfileAvailability } from "../instructor/profile-availability";
 import { CodeField, Entry } from "../member/work-controls";
 import { OtherSubjectField } from "../other-subject-field";
 
-/** 게시판 조회가 열리기 전까지 공개 설정 저장과 실제 게시를 구분한다. */
+/** 원장이 설정한 공개 여부와 강사 추천의 관계를 안내한다. */
 export const boardNotice =
-  "공고 게시판은 준비 중이에요. 지금은 공개 설정만 저장되며 강사 추천에는 영향을 주지 않아요.";
+  "공개를 켜면 게시 조건을 충족한 모집 중 공고가 마감 전까지 익명으로 표시돼요. 강사 추천에는 영향을 주지 않아요.";
 
 /** 0개월과 선택하지 않은 숫자를 구별한다. */
 function numberValue(s: string) {
