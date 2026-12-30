@@ -11,6 +11,7 @@ import { label } from "@/app/_lib/api/jobs";
 import { resolveRegions } from "../member/region-names";
 import { useMemberAction, ActionMessage } from "../member/workspace";
 import { Facts } from "../member/work-controls";
+import { Candidates } from "./operator-candidates";
 import { OperatorNotes } from "./operator-notes";
 import { JobNumber, Filter, OperatorSearch } from "./operator-search";
 
@@ -75,6 +76,13 @@ export function OpeningDetail({
       >
         이 공고의 매칭 보기
       </Link>
+      {j.status === "ON_HOLD" ? (
+        <p className="member-response">
+          학원 검수 중에는 후보를 조회할 수 없어요.
+        </p>
+      ) : (
+        <Candidates user={user} jobId={j.id} />
+      )}
       <OperatorNotes
         subject={{ kind: "jobRequestId", id: j.id }}
         user={user}
