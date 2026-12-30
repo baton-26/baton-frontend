@@ -30,7 +30,7 @@ import {
 } from "./jobs";
 import { asTime, weekdays } from "./profile-input";
 const root = "/recommendations";
-const fit = {
+export const fit = {
   EXACT: "조건 일치",
   PAY_NEAR: "확인 필요 · 급여 근접",
   CHECK_NEEDED: "확인 필요",
@@ -45,7 +45,7 @@ const fields = {
   PERIOD: "기간",
   DUTIES: "수업 외 업무",
 };
-const reasons = {
+export const reasons = {
   NO_COMMON_TEACHING: "과목·대상이 달라요",
   PARTIAL_TEACHING: "일부 과목·대상만 맞아요",
   OTHER_SUBJECT: "기타 과목 확인",

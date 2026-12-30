@@ -33,13 +33,18 @@ const history: Record<string, string> = {
   CANCELLED: "면접 취소",
 };
 /** 조회할 때마다 감사 기록이 생기므로 클릭한 신고만 열람한다. */
-async function read(user: WebMember, id: string, signal: AbortSignal) {
+export async function readReport(
+  user: WebMember,
+  id: string,
+  signal: AbortSignal,
+) {
   const item = await reportDetail(user, id, signal);
   const [region] = await resolveRegions(user, [item.region], signal);
   return { ...item, region: region.label };
 }
 /** 처리 근거와 전달용 답변, 운영 메모를 별도 필드에 저장한다. */
-function CaseEditor({
+export function CaseEditor({
+  returnLabel = "신고 목록으로",
   user,
   initial,
   close,
@@ -47,6 +52,7 @@ function CaseEditor({
   user: WebMember;
   initial: Review;
   close: (message?: string) => void;
+  returnLabel?: string;
 }) {
   const [item, setItem] = useState(initial),
     [decision, setDecision] = useState({
@@ -76,7 +82,7 @@ function CaseEditor({
   return (
     <fieldset className="member-stack" disabled={action.busy}>
       <button className="svc-btn outline" onClick={() => close()}>
-        신고 목록으로
+        {returnLabel}
       </button>
       <section className="cf-card member-stack">
         <h2>
@@ -300,7 +306,7 @@ function Queue({
           <button
             className="svc-btn outline"
             onClick={() =>
-              action.run((s) => read(user, item.id, s), setSelected)
+              action.run((s) => readReport(user, item.id, s), setSelected)
             }
           >
             신고 상세 열람

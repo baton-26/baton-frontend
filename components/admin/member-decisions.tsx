@@ -1,12 +1,11 @@
 "use client";
 import { useState } from "react";
-import { isMemberId } from "../job-identifiers";
+import Link from "next/link";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
   decisions,
   disputes,
   resolve,
-  resultStates,
   type Result,
 } from "@/app/_lib/api/hiring";
 import { appendPage } from "@/app/_lib/api/member-data";
@@ -20,91 +19,8 @@ import {
   useMemberAction,
   MemberWorkspace,
 } from "../member/workspace";
-import { AttendanceForm, ReportHiring } from "../member/hiring-panel";
-/** 별도 운영 조회 API가 없으므로 확인한 대상의 식별값을 명시적으로 받는다. */
-function ProxyRecord({ user }: { user: WebMember }) {
-  const [kind, setKind] = useState(""),
-    [id, setId] = useState(""),
-    [slotId, setSlot] = useState(""),
-    [version, setVersion] = useState(""),
-    [notice, setNotice] = useState("");
-  const valid = isMemberId(id),
-    scheduleVersion = Number(version);
-  return (
-    <details className="cf-card">
-      <summary>운영자 대리 기록</summary>
-      <div className="member-stack">
-        <p>
-          당사자에게 요청 내용을 확인한 경우에만 사용하세요. 운영 기록에서
-          확인한 UUID가 필요해요.
-        </p>
-        <CodeField
-          name="기록 업무"
-          value={kind}
-          change={(v) => {
-            setKind(v);
-            setNotice("");
-          }}
-          options={{
-            attendance: "면접 진행 여부",
-            report: "채용 결과",
-            change: "결정 전 결과 변경",
-          }}
-        />
-        <Entry
-          name="매칭 UUID"
-          value={id}
-          change={setId}
-          error={id && !valid ? "매칭 UUID를 확인해 주세요." : undefined}
-        />
-        {kind === "attendance" && (
-          <>
-            <Entry
-              name="일정 회차"
-              type="number"
-              value={version}
-              change={setVersion}
-            />
-            <Entry name="확정 후보 UUID" value={slotId} change={setSlot} />
-            {valid &&
-              isMemberId(slotId) &&
-              Number.isSafeInteger(scheduleVersion) &&
-              scheduleVersion > 0 && (
-                <AttendanceForm
-                  key={id + slotId + version}
-                  user={user}
-                  meeting={{ id, slotId, scheduleVersion }}
-                  onSaved={(held) => {
-                    setKind(held ? "report" : "");
-                    setNotice("면접 기록을 저장했어요.");
-                  }}
-                />
-              )}
-          </>
-        )}
-        {valid && kind && kind !== "attendance" && (
-          <ReportHiring
-            key={id + kind}
-            id={id}
-            user={user}
-            undecided={kind === "change"}
-            onSaved={(row) => {
-              setNotice(
-                matchNumber(user, row.matchNo) +
-                  " · " +
-                  resultStates[row.status],
-              );
-              setKind("");
-            }}
-          />
-        )}
-        {notice && <p role="status">{notice}</p>}
-      </div>
-    </details>
-  );
-}
 /** 사실 확인과 처리 근거를 남겨야 판정할 수 있다. */
-function Decision({
+export function Decision({
   user,
   item,
 }: {
@@ -218,7 +134,13 @@ function ReviewList({
         </button>
       )}
       <ActionMessage action={action} />
-      <ProxyRecord user={user} />
+      <Link
+        className="svc-btn outline"
+        href="/admin/matches/search"
+        prefetch={false}
+      >
+        매칭 검색 및 대리 기록
+      </Link>
     </div>
   );
 }

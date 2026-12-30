@@ -24,7 +24,7 @@ export function EmailFailures() {
       description="최종 실패한 알림 이메일만 표시해요. 가입 인증과 비밀번호 재설정 메일은 포함하지 않아요."
       load={listFailures}
     >
-      {(user, initial) => <Queue user={user} initial={initial} />}
+      {(user, initial) => <FailureQueue user={user} initial={initial} />}
     </MemberWorkspace>
   );
 }
@@ -48,7 +48,15 @@ function Details({ item }: { item: Failure }) {
 }
 
 /** 처리한 행만 제거하고 다음 페이지로 이어지는 서버 커서는 유지한다. */
-function Queue({ user, initial }: { user: WebMember; initial: Page<Failure> }) {
+export function FailureQueue({
+  user,
+  initial,
+  onReturn,
+}: {
+  user: WebMember;
+  initial: Page<Failure>;
+  onReturn?: (message?: string) => void;
+}) {
   const [page, setPage] = useState(initial);
   const [selected, setSelected] = useState<Failure | null>(null);
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -63,6 +71,8 @@ function Queue({ user, initial }: { user: WebMember; initial: Page<Failure> }) {
 
   /** 이전 시도 횟수로 다시 요청하지 않도록 새 목록을 받은 뒤에만 재시도를 허용한다. */
   function refresh() {
+    if (onReturn)
+      return onReturn("업무 목록에서 해당 발송 건을 다시 확인해 주세요.");
     action.run(
       (signal) => listFailures(user, signal),
       (latest) => {
@@ -78,16 +88,19 @@ function Queue({ user, initial }: { user: WebMember; initial: Page<Failure> }) {
     if (action.busy || refreshRequired) return;
     setSelected(null);
     setRefreshRequired(true);
+    const message =
+      "재발송 예약을 접수했어요. 실제 발송 결과는 별도로 확인해 주세요.";
     action.run(
       (signal) => scheduleRetry(user, item, signal),
       () => {
+        if (onReturn) return onReturn(message);
         setPage((prev) => ({
           ...prev,
           items: prev.items.filter((x) => x.id !== item.id),
         }));
         setRefreshRequired(false);
       },
-      "재발송 예약을 접수했어요. 실제 발송 결과는 별도로 확인해 주세요.",
+      message,
     );
   }
 

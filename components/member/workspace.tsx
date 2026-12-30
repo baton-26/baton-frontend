@@ -11,7 +11,7 @@ import { BatonBrand } from "../site-footer";
 import "./workspace.css";
 
 /** 현재 화면에서 진행 중인 사용자 요청 하나를 관리한다. 취소된 요청은 다음 화면을 변경하지 않는다. */
-export function useMemberAction() {
+export function useMemberAction(onConflict?: () => void) {
   const handleError = useSessionError();
   const pending = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +37,15 @@ export function useMemberAction() {
         setNotice(success);
       }
     } catch (cause) {
+      if (
+        !controller.signal.aborted &&
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        onConflict
+      ) {
+        onConflict();
+        return;
+      }
       if (!controller.signal.aborted && !handleError(cause))
         setError(
           cause instanceof ApiError
@@ -91,11 +100,13 @@ export function MemberWorkspace<T>({
   title,
   description,
   load,
+  controls,
   showInbox = true,
   children,
 }: {
   title: string;
   description: string;
+  controls?: ReactNode;
   showInbox?: boolean;
   load: (user: WebMember, signal: AbortSignal) => Promise<T>;
   children: (user: WebMember, initial: T) => ReactNode;
@@ -143,7 +154,16 @@ export function MemberWorkspace<T>({
           {user.role === "OPERATOR" && (
             <>
               <Link href="/admin" prefetch={false}>
+                업무 현황
+              </Link>
+              <Link href="/admin/verifications" prefetch={false}>
                 인증 검수
+              </Link>
+              <Link href="/admin/jobs" prefetch={false}>
+                모집 공고
+              </Link>
+              <Link href="/admin/matches/search" prefetch={false}>
+                매칭 관리
               </Link>
               <Link href="/admin/reports" prefetch={false}>
                 신고 관리
@@ -169,6 +189,7 @@ export function MemberWorkspace<T>({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
+        {controls}
         {!result ? (
           <p role="status">불러오는 중…</p>
         ) : "error" in result ? (
