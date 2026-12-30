@@ -235,7 +235,7 @@ function ResponsePanel({
         )}
       </div>
       <ActionMessage action={action} />
-      <MatchSafety user={user} id={item.id} roundId={item.roundId} />
+      <MatchSafety user={user} target={item} />
       {intent && (
         <ConfirmationDialog
           title={name + " · 응답을 보낼까요?"}

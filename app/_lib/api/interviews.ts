@@ -55,6 +55,8 @@ export function readInterview(value: unknown) {
     throw invalidResponse(200);
   return {
     id: uuid(d.id),
+    // 신고는 일정 변경 횟수와 독립적인 추천 회차에 귀속된다.
+    roundId: uuid(d.roundId),
     matchNo: integer(d.matchNo, 100000, 999999),
     academyUnderReview: flag(d.academyUnderReview),
     canCancel: flag(d.canCancel),

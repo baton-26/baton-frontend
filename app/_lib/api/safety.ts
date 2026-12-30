@@ -96,6 +96,8 @@ function receipt(input: unknown) {
     );
   return number;
 }
+/** 서버의 신고 사유 길이 제한을 입력과 제출 단계에서 공유한다. */
+export const reportReasonLimit = 2000;
 /** 신고 원문과 대상 사본을 클라이언트에서 합치지 않는다. */
 export async function submitReport(
   user: WebMember,
@@ -103,6 +105,12 @@ export async function submitReport(
   signal: AbortSignal,
 ) {
   const { requestId, caseId, roundId, category, reportType, reason } = input;
+  if (!reason.trim() || reason.length > reportReasonLimit)
+    throw new ApiError(
+      400,
+      "REQUEST_INVALID",
+      "신고 사유를 1~2,000자로 입력해 주세요.",
+    );
   const body = {
     requestId: uuid(requestId),
     caseId: uuid(caseId),
