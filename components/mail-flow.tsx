@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CheckCircle2, ShieldAlert, KeyRound, Mail } from "lucide-react";
-import { passwordHint, type MailChallenge } from "@/app/_lib/api/auth-input";
+import { passwordHint } from "@/app/_lib/api/auth-input";
 import { requestPasswordReset } from "@/app/_lib/api/password-reset";
 import { resendVerification } from "@/app/_lib/api/signup";
 import { ApiError } from "@/app/_lib/api/problem";
@@ -20,7 +20,7 @@ export function EmailRequestForm({
   purpose,
 }: {
   initialEmail?: string;
-  purpose: MailChallenge["action"];
+  purpose: "verify-email" | "reset-password";
 }) {
   const reset = purpose === "reset-password";
   const send = reset ? requestPasswordReset : resendVerification;

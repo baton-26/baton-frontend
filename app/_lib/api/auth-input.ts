@@ -1,6 +1,6 @@
-/** 링크를 연 탭의 메모리에서만 사용하며 인증과 재설정의 목적을 구분한다. */
+/** 링크를 연 탭의 메모리에서만 사용하며 가입·알림 주소 인증과 재설정 목적을 구분한다. */
 export type MailChallenge = {
-  action: "verify-email" | "reset-password";
+  action: "verify-email" | "reset-password" | "verify-notification-email";
   challengeId: string;
   token: string;
 };
@@ -23,7 +23,9 @@ export function parseMailLink(hash: string): MailChallenge | null {
   const token = values.get("token");
   if (
     values.size !== 3 ||
-    (action !== "verify-email" && action !== "reset-password") ||
+    (action !== "verify-email" &&
+      action !== "reset-password" &&
+      action !== "verify-notification-email") ||
     !challengeId ||
     !uuid.test(challengeId) ||
     !token ||
