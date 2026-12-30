@@ -31,6 +31,7 @@ export const privatePages = {
   "/admin/reports": ["신고 관리", "OPERATOR"],
   "/admin/email-deliveries": ["이메일 발송 실패", "OPERATOR"],
   "/account/protection": ["회원 보호", "members"],
+  "/admin/matches/search": ["매칭 관리", "OPERATOR"],
   "/admin/matches": ["채용 이의 확인", "OPERATOR"],
   "/admin/matches/match-101": ["구인·매칭 조율", "OPERATOR"],
   "/admin/matches/482131/result": ["면접 결과 대리 기록", "OPERATOR"],

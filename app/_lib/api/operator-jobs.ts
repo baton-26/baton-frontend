@@ -62,6 +62,15 @@ function jobRow(value: unknown) {
   };
 }
 
+/** 공고·매칭에서 같은 표시 번호 규칙을 적용한다. */
+export function publicNumber(query: URLSearchParams) {
+  const no = query.get("publicNo")?.trim().replace(/^BT-/i, "");
+  if (!no) return "";
+  if (!/^\d+$/.test(no) || Number(no) < 1 || Number(no) > 2147483647)
+    throw new ApiError(400, "INVALID_NUMBER", "공고 번호를 확인해 주세요.");
+  return String(Number(no));
+}
+
 /** 공유할 수 있는 검색 조건만 전달한다. 표시 번호와 상세 UUID를 섞지 않는다. */
 export async function operatorJobs(
   user: WebMember,
@@ -70,12 +79,8 @@ export async function operatorJobs(
   cursor?: string,
 ) {
   const params = new URLSearchParams();
-  const no = query.get("publicNo")?.trim().replace(/^BT-/i, "");
-  if (no) {
-    if (!/^\d+$/.test(no) || Number(no) < 1 || Number(no) > 2147483647)
-      throw new ApiError(400, "INVALID_NUMBER", "공고 번호를 확인해 주세요.");
-    params.set("publicNo", String(integer(Number(no), 1, 2147483647)));
-  }
+  const no = publicNumber(query);
+  if (no) params.set("publicNo", no);
   const status = query.get("status");
   if (status) params.set("status", choice(status, Object.keys(jobActivity)));
   return readPage(

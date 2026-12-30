@@ -29,17 +29,19 @@ import { ActionMessage, useMemberAction, MemberWorkspace } from "./workspace";
 export function AttendanceForm({
   user,
   meeting,
+  onConflict,
   onSaved,
 }: {
   user: WebMember;
   meeting: Meeting;
+  onConflict?: () => void;
   onSaved: (held: boolean) => void;
 }) {
   const [status, setStatus] = useState(""),
     [reason, setReason] = useState(""),
     [next, setNext] = useState(""),
     [prompt, setPrompt] = useState(false);
-  const action = useMemberAction(),
+  const action = useMemberAction(onConflict),
     held = status === "HELD";
   return (
     <fieldset className="cf-card member-stack" disabled={action.busy}>
@@ -181,17 +183,18 @@ function HiringDialog({
   );
 }
 
-/** 운영자가 직접 지정한 대리 보고 대상과 기록 후 동작이다. */
+/** 운영자가 선택한 매칭과 저장·충돌 후 상세 갱신 동작이다. */
 type ProxyReport = {
   user: WebMember;
   id: string;
   undecided: boolean;
+  onConflict?: () => void;
   onSaved: (row: Result) => void;
 };
 
 /** 운영자에게는 원장의 공고 정보 없이 기존 대리 보고 양식만 제공한다. */
 export function ReportHiring(props: ProxyReport) {
-  const action = useMemberAction();
+  const action = useMemberAction(props.onConflict);
   return <HiringForm {...props} action={action} />;
 }
 
