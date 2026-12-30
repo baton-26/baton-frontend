@@ -147,6 +147,7 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
         (role !== "OPERATOR" &&
           [
             "/notifications",
+            "/notifications/notices",
             "/proposals",
             "/matches/[matchId]",
             "/interviews",
@@ -157,6 +158,11 @@ test("역할별 개인 화면과 공통 메뉴의 허용 범위가 일치한다"
   }
   assert.equal(pageLabel("OWNER", "/proposals"), "추천된 강사");
   assert.equal(pageLabel("INSTRUCTOR", "/proposals"), "추천 공고");
+  const subject = "11111111-1111-4111-8111-111111111111";
+  const match = "/notifications/notices?caseId=" + subject;
+  assert.equal(returnPath(match, "INSTRUCTOR"), match);
+  assert.equal(returnPath(match, "OPERATOR"), "/admin");
+  assert.equal(returnPath(match + "&jobRequestId=" + subject), undefined);
   const failures = "/admin/email-deliveries";
   assert.equal(returnPath(failures, "OPERATOR"), failures);
   assert.equal(returnPath(failures, "OWNER"), "/owner");

@@ -13,7 +13,8 @@ import { label } from "@/app/_lib/api/jobs";
 import { useMemberAction, ActionMessage } from "../member/workspace";
 import { AttendanceForm, ReportHiring } from "../member/hiring-panel";
 import { Facts } from "../member/work-controls";
-import { History, Filter, JobNumber, OperatorSearch } from "./operator-search";
+import { OperatorNotes } from "./operator-notes";
+import { Filter, JobNumber, OperatorSearch } from "./operator-search";
 
 /** 대리 기록은 상세에서 확인한 현재 회차만 사용한다. 저장과 충돌 뒤에는 기존 입력을 닫고 다시 읽는다. */
 export function MatchDetail({
@@ -82,7 +83,12 @@ export function MatchDetail({
           }
         />
       )}
-      <History items={item.history} />
+      <OperatorNotes
+        subject={{ kind: "caseId", id: m.id }}
+        closed={m.stage === "CLOSED"}
+        user={user}
+        history={item.history}
+      />
     </div>
   );
 }

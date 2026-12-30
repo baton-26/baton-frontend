@@ -39,6 +39,13 @@ async function destination({ path, params, searchParams }: PageAccess) {
     return (
       returnPath("/owner/academy?verification=" + query.verification) ?? path
     );
+  if (path === "/notifications/notices" && query) {
+    const keys = Object.keys(query);
+    const value = query[keys[0]];
+    if (keys.length === 1 && typeof value === "string")
+      return returnPath(path + "?" + keys[0] + "=" + value) ?? "/notifications";
+    return "/notifications";
+  }
   const key = path === "/account" ? "state" : "tab";
   const value = query?.[key];
   return typeof value === "string"

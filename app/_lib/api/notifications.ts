@@ -103,6 +103,12 @@ export function destination(user: WebMember, value: unknown) {
       return "/interviews?match=" + uuid(d.resourceId);
     case "HIRING_RESULT":
       return "/interviews?result=" + uuid(d.resourceId);
+    case "JOB_NOTICES":
+      return owner
+        ? "/notifications/notices?jobRequestId=" + uuid(d.resourceId)
+        : null;
+    case "MATCH_NOTICES":
+      return "/notifications/notices?caseId=" + uuid(d.resourceId);
     case "JOB_MANAGEMENT":
       return owner ? "/owner/jobs/" + uuid(d.resourceId) : null;
     case "ACADEMY_VERIFICATIONS":
