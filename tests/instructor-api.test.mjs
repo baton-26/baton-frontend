@@ -110,9 +110,20 @@ test("같은 요일의 중복·역전을 막고 인접·다른 요일·자정 �
   assert.equal(form.timeError(slots, 1), undefined);
   slots[1].startMin = 1199;
   assert.ok(form.timeError(slots, 1));
+  assert.equal(form.timeIssue(slots, 1).slot, slots[1]);
+  assert.equal(form.timeIssue(slots, 1).field, "start");
   assert.equal(form.timeError(slots, 3), undefined);
   slots[2].endMin = 960;
   assert.ok(form.timeError(slots, 3));
+  assert.equal(form.timeIssue(slots, 3).field, "end");
+});
+
+test("요일의 빈 시간대에서 수정할 시작과 종료 입력란을 구분한다", () => {
+  const slot = { weekday: 4, startMin: -1, endMin: -1 };
+  assert.equal(form.timeIssue([slot], 4).field, "start");
+  slot.startMin = 600;
+  assert.equal(form.timeIssue([slot], 4).field, "end");
+  assert.equal(form.timeIssue([slot], 5), undefined);
 });
 
 test("저장과 구직 전환은 직전 서버 시각의 마이크로초와 조건 버전을 그대로 전달한다", async (t) => {
