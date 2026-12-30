@@ -51,6 +51,32 @@ test("신고 재전송 시 같은 번호를 쓰며 답변과 내부 정보를 �
   assert.ok(!("internalNote" in result));
   await assert.rejects(api.reply(member, "RPT-../../admin", signal));
 });
+test("접수 직후 결과 조회와 재시도는 신고를 다시 접수하지 않는다", async (t) => {
+  const reportNo = "RPT-2026-0038";
+  const calls = requests(
+    t,
+    Response.json({ reportNo }),
+    Response.json({ status: 404, code: "RESOURCE_NOT_FOUND" }, { status: 404 }),
+    Response.json({ reportNo, status: "NEW", reporterReply: null, internalNote: "내부" }),
+  );
+  const receipt = await api.submitReport(member, {
+    requestId: id, caseId: id, roundId: id,
+    category: "OTHER", reportType: "OTHER", reason: "사유",
+  }, signal);
+  await assert.rejects(api.reply(member, receipt, signal), { status: 404 });
+  assert.deepEqual(await api.reply(member, receipt, signal), {
+    reportNo, status: "NEW", reporterReply: null,
+  });
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+    ["POST", "/api/v1/reports"],
+    ["GET", "/api/v1/reports/" + reportNo],
+    ["GET", "/api/v1/reports/" + reportNo],
+  ]);
+});
+test("다른 번호의 회신은 현재 신고의 결과로 표시하지 않는다", async (t) => {
+  requests(t, Response.json({ reportNo: "RPT-2026-0002", status: "RESOLVED", reporterReply: "답변" }));
+  await assert.rejects(api.reply(member, "RPT-2026-0001", signal));
+});
 test("신고 검토와 조기 해제에는 서로 다른 동작과 본문을 쓴다", async (t) => {
   const calls = requests(
     t,

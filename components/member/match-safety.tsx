@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { ReportLookup } from "./report-lookup";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { matchNumber } from "@/app/_lib/api/recommendations";
@@ -80,14 +80,9 @@ export function ReportForm({
               <br />
             </>
           )}
-          신고를 접수했어요. 접수 번호를 보관해 주세요. · {receipt}
+          신고를 접수했어요. 화면을 떠나기 전에 접수 번호를 보관해 주세요.
         </p>
-        <Link
-          href={inHistory ? "#report-result" : "/account/protection"}
-          prefetch={false}
-        >
-          접수 번호로 처리 결과 조회
-        </Link>
+        <ReportLookup user={user} receipt={receipt} />
       </div>
     );
   return (

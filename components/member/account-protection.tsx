@@ -5,9 +5,7 @@ import type { WebMember } from "@/app/_lib/api/session";
 import {
   blocks,
   unblock,
-  reply,
   withdraw,
-  statuses,
 } from "@/app/_lib/api/safety";
 import { appendPage } from "@/app/_lib/api/member-data";
 import { InterviewReports } from "./interview-reports";
@@ -15,51 +13,8 @@ import { moment } from "@/app/_lib/api/interviews";
 import { MemberWorkspace, useMemberAction, ActionMessage } from "./workspace";
 import { AccountMethod } from "./account-method";
 import { SocialWithdrawalStart, WithdrawalNotice } from "./social-withdrawal";
-import { Entry } from "./work-controls";
+import { ReportLookup } from "./report-lookup";
 import { ConfirmationDialog } from "./confirmation-dialog";
-/** 결과 조회는 입력한 접수 번호로만 한다. */
-function Reply({ user }: { user: WebMember }) {
-  const [number, setNumber] = useState(""),
-    [result, setResult] = useState<Awaited<ReturnType<typeof reply>>>();
-  const action = useMemberAction();
-  return (
-    <fieldset className="cf-card member-stack" disabled={action.busy}>
-      <h2 id="report-result" tabIndex={-1}>
-        내 신고 처리 결과
-      </h2>
-      <Entry
-        name="접수 번호"
-        hint="RPT-로 시작하는 번호를 입력해 주세요."
-        value={number}
-        change={(v) => {
-          setNumber(v);
-          setResult(undefined);
-          action.clear();
-        }}
-        max={64}
-      />
-      <button
-        className="svc-btn outline"
-        disabled={!number.trim()}
-        onClick={() => {
-          setResult(undefined);
-          action.run((s) => reply(user, number, s), setResult);
-        }}
-      >
-        처리 결과 조회
-      </button>
-      <ActionMessage action={action} />
-      {result && (
-        <div role="status">
-          <strong>
-            {result.reportNo} · {statuses[result.status]}
-          </strong>
-          <p>{result.reporterReply}</p>
-        </div>
-      )}
-    </fieldset>
-  );
-}
 /** 이메일 회원의 탈퇴는 직접 입력한 현재 비밀번호와 두 번의 확인을 거친다. */
 function PasswordWithdrawal({ user }: { user: WebMember }) {
   const password = useRef<HTMLInputElement>(null),
@@ -211,7 +166,12 @@ export function AccountProtection() {
         <div className="member-stack">
           <InterviewReports key={user.id} user={user} />
           <BlockList user={user} initial={data} />
-          <Reply user={user} />
+          <section className="cf-card member-stack">
+            <h2 id="report-result" tabIndex={-1}>
+              내 신고 처리 결과
+            </h2>
+            <ReportLookup user={user} />
+          </section>
           <AccountMethod user={user}>
             {(account) =>
               account ? (
