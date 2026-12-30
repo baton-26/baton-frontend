@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AccountMethod } from "./account-method";
+import { NotificationAddress } from "./notification-address";
 import { BulkActions } from "../condition-controls";
 import {
   getSettings,
@@ -153,6 +155,11 @@ function SettingsEditor({
           "이메일 알림",
           "인증한 이메일 주소로 선택한 소식을 받아요.",
         )}
+        <AccountMethod user={user}>
+          {(account) => account && (
+            <NotificationAddress user={user} account={account} />
+          )}
+        </AccountMethod>
         {!draft.email && (
           <p className="member-response">
             이메일 알림을 꺼도 위의 선택은 유지돼요. 필수 계정·인증 안내는 계속

@@ -13,6 +13,7 @@ import {
 } from "./mail-flow";
 import { ApiError } from "@/app/_lib/api/problem";
 import { sessionMessage } from "./session-message";
+import { NotificationEmailLink } from "./notification-email-link";
 import { BatonBrand } from "./site-footer";
 
 const pendingTitles = {
@@ -64,6 +65,7 @@ type LinkState =
   | "invalid"
   | "resend"
   | "verified"
+  | { notification: MailChallenge | null }
   | ResetStep;
 
 /** 인증 링크를 한 곳에서 소비한다. 소셜 복귀 표시는 화면만 고르며 인증은 서버가 확인한다. */
@@ -110,6 +112,9 @@ export function VerificationEntry({
         setState(
           hash === "#action=social-login" ? "social-login" : "social-signup",
         );
+      } else if (params.getAll("action").includes("verify-notification-email")) {
+        setState({ notification: challenge.current });
+        challenge.current = null;
       } else if (params.get("action") === "reset-password") {
         setState(challenge.current ? "reset" : "reset-invalid");
       } else {
@@ -187,6 +192,8 @@ export function VerificationEntry({
     setState("changed");
   }
 
+  if (typeof state === "object")
+    return <NotificationEmailLink key={linkVersion} challenge={state.notification} />;
   if (state === "auth") return children;
   if (state === "social-login" || state === "social-signup") {
     const screen = state === "social-login" ? socialLogin : socialSignup;
