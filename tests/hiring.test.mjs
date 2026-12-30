@@ -8,6 +8,7 @@ const api = await memberModule("hiring"),
   op = { id, role: "OPERATOR" };
 const row = {
   id,
+  roundId: "33333333-3333-4333-8333-333333333333",
   status: "PENDING",
   confirmDueAt: null,
   confirmedAt: null,
@@ -208,4 +209,46 @@ test("이의 처리 응답에서 내부 근거를 보관하지 않는다", async
   assert.deepEqual(calls[0].body, { answer: "DISPUTE" });
   assert.ok(calls[1].body.bothChecked);
   assert.equal("grounds" in result, false);
+});
+
+test("원장의 결과 목록과 강사의 상세는 신고에 사용할 추천 회차를 보존한다", async (t) => {
+  const other = { id, role: "INSTRUCTOR" };
+  requests(
+    t,
+    Response.json({ items: [ownerRow], nextCursor: null }),
+    Response.json(row),
+    Response.json({ ...row, roundId: null }),
+  );
+  const [entry] = (await api.results(owner, signal)).items;
+  assert.equal(entry.roundId, row.roundId);
+  const detail = await api.currentResult(other, id, signal);
+  assert.equal(detail.roundId, row.roundId);
+  assert.notEqual(detail.roundId, detail.id);
+  await assert.rejects(api.currentResult(other, id, signal), {
+    code: "INVALID_RESPONSE",
+  });
+});
+test("채용 결과를 확인한 강사의 신고에는 해당 회차와 매칭 ID만 연결한다", async (t) => {
+  const safety = await memberModule("safety");
+  const member = { id, role: "INSTRUCTOR" };
+  const calls = requests(
+    t,
+    Response.json({ ...row, status: "HIRED" }),
+    Response.json({ reportNo: "RPT-2026-0311" }),
+  );
+  const result = await api.currentResult(member, id, signal);
+  const input = {
+    caseId: result.id,
+    roundId: result.roundId,
+    requestId: "44444444-4444-4444-8444-444444444444",
+    category: "OTHER",
+    reportType: "NO_SHOW",
+    reason: "면접 불참",
+  };
+  await safety.submitReport(member, input, signal);
+  assert.deepEqual(
+    calls.map((c) => c.url),
+    [reportPath, "/api/v1/reports"],
+  );
+  assert.deepEqual(calls[1].body, input);
 });

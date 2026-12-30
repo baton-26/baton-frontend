@@ -233,7 +233,7 @@ function InterviewDetail({ id }: { id: string }) {
                   refresh={() => refresh((n) => n + 1)}
                 />
               )}
-              <MatchSafety id={id} user={user} />
+              <MatchSafety user={user} target={data.item} />
             </>
           ) : (
             <p role="status">

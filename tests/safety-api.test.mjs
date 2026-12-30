@@ -68,3 +68,26 @@ test("탈퇴는 확인과 현재 비밀번호만 보내고 빈 성공 응답을 
   await api.withdraw(member, "test-only", signal);
   assert.deepEqual(calls[0].body, { password: "test-only", confirmed: true });
 });
+test("공백과 길이 초과 신고는 보내지 않고 정확히 2000자인 사유를 허용한다", async (t) => {
+  const calls = requests(t, Response.json({ reportNo: "RPT-2026-0010" }));
+  const input = {
+    caseId: id,
+    roundId: id,
+    requestId: id,
+    category: "OTHER",
+    reportType: "OTHER",
+  };
+  for (const reason of ["   ", "은".repeat(2001)]) {
+    await assert.rejects(
+      api.submitReport(member, { ...input, reason }, signal),
+      { code: "REQUEST_INVALID" },
+    );
+  }
+  await api.submitReport(
+    member,
+    { ...input, reason: "은".repeat(2000) },
+    signal,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.reason.length, 2000);
+});

@@ -42,6 +42,7 @@ test("다른 회차의 선택을 확정으로 표시하지 않는다", () => {
 
 const review = {
   ...item,
+  roundId: "22222222-2222-4222-8222-222222222222",
   academyUnderReview: true,
   subjects: ["MATH"],
   grades: ["M1"],
@@ -107,4 +108,11 @@ test("시작된 확정 면접은 재검수 여부와 관계없이 취소와 재�
       });
   }
   assert.equal(calls.length, 0);
+});
+test("면접 신고 회차는 일정 재조율 횟수나 매칭 번호로 대체하지 않는다", () => {
+  const item = api.readInterview({ ...review, scheduleVersion: 9 });
+  assert.equal(item.roundId, review.roundId);
+  assert.notEqual(item.roundId, item.id);
+  assert.throws(() => api.readInterview({ ...review, roundId: undefined }));
+  assert.throws(() => api.readInterview({ ...review, roundId: 9 }));
 });

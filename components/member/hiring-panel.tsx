@@ -404,7 +404,7 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           </p>
         </ConfirmationDialog>
       )}
-      <MatchSafety user={user} id={row.id} />
+      <MatchSafety user={user} target={row} />
     </section>
   );
 }

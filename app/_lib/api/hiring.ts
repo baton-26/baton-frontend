@@ -33,6 +33,7 @@ function readResult(value: unknown, role: WebMember["role"]) {
   const d = record(value);
   return {
     id: uuid(d.id),
+    roundId: uuid(d.roundId),
     ...(role === "OWNER" ? { jobRequestId: uuid(d.jobRequestId) } : {}),
     matchNo: integer(d.matchNo, 100000, 999999),
     status: choice(d.status, [
