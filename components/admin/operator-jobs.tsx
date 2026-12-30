@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
@@ -64,6 +65,13 @@ export function OpeningDetail({
           ...(j.waiting ? { "추천 대기 시작": j.waiting } : {}),
         }}
       />
+      <Link
+        className="svc-btn outline"
+        href={"/admin/matches/search?publicNo=" + j.publicNo}
+        prefetch={false}
+      >
+        이 공고의 매칭 보기
+      </Link>
       <History items={item.history} />
     </div>
   );
