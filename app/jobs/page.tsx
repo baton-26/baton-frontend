@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { LiveBoard } from "@/components/live-job-board";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import { ClipboardCheck } from "lucide-react";
 import { ServiceNotice } from "@/components/service-notice";
 import { Suspense } from "react";
@@ -13,28 +14,12 @@ import { currentBoardSession, visibleJobs } from "./_lib/board-server";
 async function Listings({ searchParams }: PageProps<"/jobs">) {
   const { role, validUntil } = await currentBoardSession();
   const board = await visibleJobs(role, (await searchParams).mode);
-  if (board.status === "preparing")
+  if (board.status === "live")
     return (
-      <ServiceNotice
-        section="공고 둘러보기"
-        title="공고 둘러보기를 준비하고 있어요"
-        icon={<ClipboardCheck size={32} />}
-        destination="/guide?role=instructor"
-        action="강사 이용 안내"
-        extra={
-          board.canPreview && (
-            <Link
-              className="svc-btn outline"
-              href="/jobs?mode=preview"
-              prefetch={false}
-            >
-              예시 공고 미리보기
-            </Link>
-          )
-        }
-      >
-        게시판이 열리면 학원이 공개한 강사 채용공고를 이곳에서 확인할 수 있어요.
-      </ServiceNotice>
+      <LiveBoard
+        restore={await hasWebSessionCookie()}
+        canPreview={board.canPreview}
+      />
     );
 
   // 검색 전 전체가 비어 있을 때만 필터 없는 안내를 표시한다.
@@ -56,10 +41,10 @@ async function Listings({ searchParams }: PageProps<"/jobs">) {
       role === "instructor" ? { name, localities } : { name },
   );
   return (
-    <>
+    <PublicSession>
       <PreviewBoardHeader role={role} path="/jobs" validUntil={validUntil} />
       <PublicJobBoard role={role} cities={cities} jobs={board.jobs} />
-    </>
+    </PublicSession>
   );
 }
 
@@ -67,9 +52,7 @@ async function Listings({ searchParams }: PageProps<"/jobs">) {
 export default function Page(props: PageProps<"/jobs">) {
   return (
     <Suspense fallback={<Loading />}>
-      <PublicSession>
-        <Listings {...props} />
-      </PublicSession>
+      <Listings {...props} />
     </Suspense>
   );
 }

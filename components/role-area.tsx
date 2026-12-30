@@ -181,7 +181,7 @@ export function RoleArea({
                 ))}
               {role !== "OPERATOR" && (
                 <Link href="/jobs">
-                  공고 둘러보기 (준비 중)
+                  공고 둘러보기
                   <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               )}

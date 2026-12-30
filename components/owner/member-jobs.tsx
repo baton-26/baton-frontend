@@ -104,7 +104,7 @@ function Jobs({
           추천된 강사
         </Link>
         <Link className="svc-btn outline" href="/jobs">
-          공고 둘러보기 (준비 중)
+          공고 둘러보기
         </Link>
       </nav>
       <fieldset disabled={action.busy} className="member-stack">

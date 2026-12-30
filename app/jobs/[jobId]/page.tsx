@@ -1,5 +1,8 @@
 import { Suspense } from "react";
 import { PublicSession } from "@/app/_lib/public-session";
+import { LiveBoard } from "@/components/live-job-board";
+import { jobPublicNo } from "../_lib/board-types";
+import { hasWebSessionCookie } from "@/app/_lib/session-cookie";
 import Loading from "@/app/loading";
 import {
   JobNotFound,
@@ -15,6 +18,13 @@ async function Detail({ params, searchParams }: PageProps<"/jobs/[jobId]">) {
   const { role, validUntil } = await currentBoardSession();
   const query = await searchParams;
   const board = await visibleJobs(role, query.mode);
+  if (board.status === "live") {
+    const publicNo = jobPublicNo(jobId);
+    if (!publicNo) return <JobNotFound />;
+    return (
+      <LiveBoard restore={await hasWebSessionCookie()} publicNo={publicNo} />
+    );
+  }
   const row = findPublishedJob(board, jobId);
   if (!row) return <JobNotFound />;
   const filters = new URLSearchParams();

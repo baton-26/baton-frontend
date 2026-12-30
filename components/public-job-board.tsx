@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { grades, subjects } from "@/app/_lib/api/instructor-profile";
+import { boardDistrict } from "@/app/_lib/api/public-jobs";
+import type { Region } from "@/app/_lib/api/regions";
+import type { Page } from "@/app/_lib/api/member-data";
 import {
   ArrowRight,
   BookOpen,
@@ -45,6 +49,7 @@ type Filters = {
   locality: string;
   subjects: string[];
   days: string[];
+  grade?: string;
   sort: string;
 };
 const initial: Filters = {
@@ -182,12 +187,14 @@ function JobFilters({
   count,
   cities,
   full,
+  live,
 }: {
   filters: Filters;
   change: (values: Partial<Filters>) => void;
   expanded: boolean;
   close: () => void;
-  count: number;
+  count?: number;
+  live?: LiveOptions;
   cities: BoardCity[];
   full: boolean;
 }) {
@@ -206,8 +213,8 @@ function JobFilters({
         </h2>
         <button
           type="button"
-          disabled={!queryString(filters)}
-          onClick={() => change(initial)}
+          disabled={!queryString(filters) && !filters.grade}
+          onClick={() => change({ ...initial, grade: "" })}
         >
           <RotateCcw size={13} /> 초기화
         </button>
@@ -230,40 +237,90 @@ function JobFilters({
           <select
             aria-label="공고 읍·면·동"
             value={filters.locality}
-            disabled={!filters.city}
+            disabled={!filters.city || (!!live && !live.regions)}
             onChange={(event) => change({ locality: event.target.value })}
           >
             <option value="">
-              {filters.city ? "모든 읍·면·동" : "시·군을 먼저 선택"}
+              {!filters.city
+                ? "시·군을 먼저 선택"
+                : live && !live.regions
+                  ? live.regionRetry
+                    ? "지역 조회 실패"
+                    : "지역 조회 중…"
+                  : "모든 읍·면·동"}
             </option>
-            {localities.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
+            {live
+              ? live.regions?.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))
+              : localities.map((name) => <option key={name}>{name}</option>)}
           </select>
         )}
+        {live?.regionRetry && filters.city && (
+          <button
+            className="jb-region-retry"
+            type="button"
+            onClick={live.regionRetry}
+          >
+            지역 다시 불러오기
+          </button>
+        )}
       </fieldset>
-      <fieldset>
-        <legend>과목</legend>
-        <ChoicePopover
-          label="공고 과목"
-          options={SUBJECTS}
-          values={filters.subjects}
-          onChange={(subjects) => change({ subjects })}
-        />
-      </fieldset>
-      {full && (
-        <fieldset>
-          <legend>근무 요일</legend>
-          <ChoicePopover
-            label="공고 근무 요일"
-            options={WEEKDAYS}
-            values={filters.days}
-            onChange={(days) => change({ days })}
+      {live ? (
+        <>
+          <SingleFilter
+            label="과목"
+            names={subjects}
+            value={filters.subjects[0]}
+            change={(subject) => change({ subjects: [subject] })}
           />
-        </fieldset>
+          {full && (
+            <>
+              <SingleFilter
+                label="수강 대상"
+                names={grades}
+                value={filters.grade}
+                change={(grade) => change({ grade })}
+              />
+              <SingleFilter
+                label="근무 요일"
+                names={Object.fromEntries(
+                  WEEKDAYS.map((day, index) => [index + 1, day + "요일"]),
+                )}
+                value={filters.days[0]}
+                change={(day) => change({ days: [day] })}
+              />
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <fieldset>
+            <legend>과목</legend>
+            <ChoicePopover
+              label="공고 과목"
+              options={SUBJECTS}
+              values={filters.subjects}
+              onChange={(subjects) => change({ subjects })}
+            />
+          </fieldset>
+          {full && (
+            <fieldset>
+              <legend>근무 요일</legend>
+              <ChoicePopover
+                label="공고 근무 요일"
+                options={WEEKDAYS}
+                values={filters.days}
+                onChange={(days) => change({ days })}
+              />
+            </fieldset>
+          )}
+        </>
       )}
       <button className="jb-apply" type="button" onClick={close}>
-        공고 {count}건 보기
+        {count === undefined ? "공고 보기" : "공고 " + count + "건 보기"}
       </button>
     </aside>
   );
@@ -287,9 +344,10 @@ export function PublicJobBoard({
   );
   const full = role === "instructor";
   const filters = readFilters(new URLSearchParams(address), cities, full);
-  const guestPreview = role === "guest" && routeParams.get("mode") === "preview";
+  const guestPreview =
+    role === "guest" && routeParams.get("mode") === "preview";
   const suffix = queryString(filters, guestPreview);
-  const [expanded, setExpanded] = useState(false);
+
   /** URL 공유와 뒤로 가기에서 같은 목록을 복원한다. */
   function change(values: Partial<Filters>) {
     window.history.replaceState(
@@ -299,12 +357,180 @@ export function PublicJobBoard({
     );
     window.dispatchEvent(new Event(filterChange));
   }
-  const matches = matchingJobs(jobs, filters);
+  return (
+    <BoardView
+      full={full}
+      cities={cities}
+      filters={filters}
+      change={change}
+      suffix={suffix}
+      matches={matchingJobs(jobs, filters)}
+    />
+  );
+}
+
+/** 실제 검색 조건은 각 분류에 한 항목만 적용한다. */
+function SingleFilter({
+  label,
+  names,
+  value,
+  change,
+}: {
+  label: string;
+  names: Record<string, string>;
+  value?: string;
+  change: (next: string) => void;
+}) {
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <select
+        aria-label={"공고 " + label}
+        value={value ?? ""}
+        onChange={(event) => change(event.target.value)}
+      >
+        <option value="">전체</option>
+        {Object.entries(names).map(([code, name]) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </fieldset>
+  );
+}
+
+/** 실제 조회에서만 사용하는 지역 조회 상태와 페이지 정보다. */
+type LiveOptions = {
+  regions?: Region[];
+  regionRetry?: () => void;
+  page?: Page<BoardJob>;
+  params: URLSearchParams;
+  pending: ReactNode;
+};
+
+/** 서버 필터와 커서를 URL에 보존한다. 조건을 변경할 때 이전 검색의 커서는 폐기한다. */
+export function LiveJobList({
+  full,
+  ...live
+}: LiveOptions & { full: boolean }) {
+  const { params, page } = live;
+  const filters: Filters = {
+    city: params.has("districtId") ? boardDistrict.name : "",
+    locality: params.get("workRegionId") ?? "",
+    subjects: params.getAll("subject"),
+    days: params.getAll("weekday"),
+    grade: params.get("grade") ?? "",
+    q: params.get("q") ?? "",
+    sort: params.get("sort") ?? "latest",
+  };
+  /** 검색어와 정렬은 현재 페이지 안에서만 동작하므로 커서를 바꾸지 않는다. */
+  function change(values: Partial<Filters>) {
+    const next = { ...filters, ...values };
+    const result = new URLSearchParams();
+    if (next.city) result.set("districtId", boardDistrict.id);
+    if (next.locality) result.set("workRegionId", next.locality);
+    if (next.subjects[0]) result.set("subject", next.subjects[0]);
+    if (next.days[0]) result.set("weekday", next.days[0]);
+    if (next.grade) result.set("grade", next.grade);
+    if (next.q) result.set("q", next.q);
+    if (next.sort === "deadline") result.set("sort", next.sort);
+    if (
+      Object.keys(values).every((key) => key === "q" || key === "sort") &&
+      params.has("cursor")
+    )
+      result.set("cursor", params.get("cursor")!);
+    window.history.replaceState(
+      null,
+      "",
+      "/jobs" + (result.size ? "?" + result : ""),
+    );
+  }
+  return (
+    <BoardView
+      full={full}
+      cities={[{ name: boardDistrict.name }]}
+      live={live}
+      filters={filters}
+      change={change}
+      suffix={params.size ? "?" + params : ""}
+      matches={
+        page &&
+        matchingJobs(page.items, {
+          ...initial,
+          q: filters.q,
+          sort: filters.sort,
+        })
+      }
+    />
+  );
+}
+
+/** 이전 페이지에서 받은 커서만 사용하며 조건을 유지한 채 처음으로 돌아갈 수 있다. */
+function BoardPager({
+  params,
+  cursor,
+}: {
+  params: URLSearchParams;
+  cursor?: string | null;
+}) {
+  if (!params.has("cursor") && !cursor) return null;
+  const first = new URLSearchParams(params);
+  first.delete("cursor");
+  const next = new URLSearchParams(first);
+  if (cursor) next.set("cursor", cursor);
+  return (
+    <nav className="jb-pager" aria-label="공고 목록 이동">
+      {params.has("cursor") && (
+        <Link
+          className="svc-btn outline"
+          prefetch={false}
+          href={"/jobs" + (first.size ? "?" + first : "")}
+        >
+          처음으로
+        </Link>
+      )}
+      {cursor && (
+        <Link
+          className="svc-btn primary"
+          href={"/jobs?" + next}
+          prefetch={false}
+        >
+          다음 공고 보기
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+/** 실제 목록과 개발용 미리보기가 같은 카드와 반응형 필터 배치를 사용한다. */
+function BoardView({
+  full,
+  cities,
+  filters,
+  change,
+  suffix,
+  matches,
+  live,
+}: {
+  full: boolean;
+  cities: BoardCity[];
+  filters: Filters;
+  change: (values: Partial<Filters>) => void;
+  suffix: string;
+  matches?: BoardJob[];
+  live?: LiveOptions;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const paginated =
+    live && (live.page?.nextCursor || live.params.has("cursor"));
   const count =
     Number(Boolean(filters.city)) +
     Number(Boolean(filters.locality)) +
+    Number(Boolean(filters.grade)) +
     filters.subjects.length +
     filters.days.length;
+  const firstEmpty = live && !paginated && count === 0 && !filters.q;
   return (
     <>
       <section className="jb-hero">
@@ -312,7 +538,9 @@ export function PublicJobBoard({
           <div className="jb-hero-copy">
             <p>
               <span />
-              구미 · 칠곡
+              {cities
+                .map((city) => city.name.replace(/[시군]$/, ""))
+                .join(" · ")}
             </p>
             <h1>강사 채용공고</h1>
             <div>학원이 공개한 공고를 지역과 과목별로 살펴보세요.</div>
@@ -324,6 +552,7 @@ export function PublicJobBoard({
                 type="search"
                 aria-label="공고 검색"
                 placeholder="과목·동네·수업 형태 검색"
+                maxLength={live ? 60 : undefined}
                 value={filters.q}
                 onChange={(e) => change({ q: e.target.value })}
               />
@@ -350,12 +579,13 @@ export function PublicJobBoard({
           change={change}
           expanded={expanded}
           close={() => setExpanded(false)}
-          count={matches.length}
+          count={matches?.length}
+          live={live}
         />
         <section className="jb-results" aria-label="공고 목록">
           <div className="jb-result-title">
             <h2>
-              모집 중인 공고 <strong>{matches.length}</strong>
+              모집 중인 공고 {matches && <strong>{matches.length}</strong>}
             </h2>
             <select
               aria-label="공고 정렬"
@@ -368,23 +598,47 @@ export function PublicJobBoard({
           </div>
           <p className="jb-notice">
             <LockKeyhole size={15} />
-            익명으로 공개된 공고를 둘러볼 수 있어요.
+            {paginated
+              ? full
+                ? "표시 건수, 검색어와 정렬은 현재 페이지 기준이에요."
+                : "표시 건수와 정렬은 현재 페이지 기준이에요."
+              : "익명으로 공개된 공고를 둘러볼 수 있어요."}
           </p>
-          {matches.length ? (
+          {!matches ? (
+            live?.pending
+          ) : matches.length ? (
             <div className="jb-list">
               {matches.map((job) => (
                 <JobRow key={job.id} job={job} suffix={suffix} />
               ))}
             </div>
-          ) : (
-            <div className="jb-empty">
+          ) : firstEmpty ? (
+            <div className="jb-empty" role="status">
               <Search size={27} />
-              <h3>조건에 맞는 공고가 없어요</h3>
+              <h3>아직 등록된 공고가 없어요</h3>
+              <p>
+                학원이 게시판에 공개한 공고가 생기면 이곳에서 확인할 수 있어요.
+              </p>
+            </div>
+          ) : (
+            <div className="jb-empty" role="status">
+              <Search size={27} />
+              <h3>
+                {paginated
+                  ? "이 페이지에 조건에 맞는 공고가 없어요"
+                  : "조건에 맞는 공고가 없어요"}
+              </h3>
               <p>지역이나 과목을 바꿔 다시 찾아보세요.</p>
-              <button type="button" onClick={() => change(initial)}>
+              <button
+                type="button"
+                onClick={() => change({ ...initial, grade: "" })}
+              >
                 검색 조건 초기화
               </button>
             </div>
+          )}
+          {live?.page && (
+            <BoardPager params={live.params} cursor={live.page.nextCursor} />
           )}
         </section>
       </main>
