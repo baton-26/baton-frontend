@@ -81,12 +81,14 @@ function ContinueLogin({ returnTo }: { returnTo?: string }) {
 /** 서버의 고정 복귀 주소에서 세션 확인과 신규 회원의 명시적 가입을 분리한다. */
 export function SocialReturn({
   action,
+  providers,
   signupEnabled,
 }: {
   action: "login" | "signup";
+  providers: readonly SocialProvider[];
   signupEnabled: boolean;
 }) {
-  const [context] = useState(socialReturn);
+  const [context] = useState(() => socialReturn(providers));
   useEffect(() => {
     clearSocialReturn();
   }, []);
@@ -177,8 +179,19 @@ function AuthForm({
   const [socialNotice, setSocialNotice] = useState("");
   const [restart, setRestart] = useState("");
   const socialRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => socialRequest.current?.abort(), []);
   const submitting = useRef(false);
+
+  useEffect(() => {
+    /** 뒤로 가기로 기존 로그인 화면을 복원하면 세션 재확인 전 이전 제공자 선택을 지운다. */
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted && socialRequest.current) clearSocialReturn();
+    }
+    window.addEventListener("pageshow", restore);
+    return () => {
+      socialRequest.current?.abort();
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
   const [errors, setErrors] = useState<readonly FieldError[]>([]);
   const returnQuery = returnTo
     ? "&returnTo=" + encodeURIComponent(returnTo)
@@ -264,6 +277,7 @@ function AuthForm({
     if (submitting.current || !canStartSocial || !providers.includes(provider))
       return;
     submitting.current = true;
+    clearSocialReturn();
     setStartingProvider(provider);
     setSocialNotice("");
     setPending(true);
@@ -279,6 +293,7 @@ function AuthForm({
     } catch (error) {
       if (controller.signal.aborted) return;
       clearSocialReturn();
+      socialRequest.current = null;
       setSocialNotice(sessionMessage(error, providerName[provider]));
       setStartingProvider(null);
       submitting.current = false;
