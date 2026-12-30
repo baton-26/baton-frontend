@@ -91,11 +91,13 @@ export function MemberWorkspace<T>({
   title,
   description,
   load,
+  controls,
   showInbox = true,
   children,
 }: {
   title: string;
   description: string;
+  controls?: ReactNode;
   showInbox?: boolean;
   load: (user: WebMember, signal: AbortSignal) => Promise<T>;
   children: (user: WebMember, initial: T) => ReactNode;
@@ -145,6 +147,9 @@ export function MemberWorkspace<T>({
               <Link href="/admin" prefetch={false}>
                 인증 검수
               </Link>
+              <Link href="/admin/jobs" prefetch={false}>
+                모집 공고
+              </Link>
               <Link href="/admin/reports" prefetch={false}>
                 신고 관리
               </Link>
@@ -169,6 +174,7 @@ export function MemberWorkspace<T>({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
+        {controls}
         {!result ? (
           <p role="status">불러오는 중…</p>
         ) : "error" in result ? (
