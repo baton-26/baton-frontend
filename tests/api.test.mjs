@@ -654,6 +654,26 @@ for (const [provider, endpoint, other] of [
     assert.deepEqual(JSON.parse(requests[3].body), { rememberMe: true });
   });
 
+  test(`${provider} 복귀 주소는 같은 사이트의 해당 제공자 콜백만 허용한다`, async (t) => {
+    window.location = { origin: "https://www.baton26.kr" };
+    const path = "/api/v1/auth/social/" + provider + "/callback";
+    const callback = window.location.origin + path;
+    const target = endpoint + "?state=sample&redirect_uri=";
+    const urls = [
+      target + encodeURIComponent(callback),
+      target + "https://example.invalid" + path,
+      target + callback + "/other",
+      target + callback + "&redirect_uri=" + callback,
+    ];
+    mockApi(
+      t,
+      ...urls.flatMap((authorizationUrl) => [csrf(), Response.json({ authorizationUrl })]),
+    );
+    assert.equal(await startSocialLogin(provider, false), urls[0]);
+    for (const url of urls.slice(1))
+      await assert.rejects(startSocialLogin(provider, false), { code: "INVALID_RESPONSE" }, url);
+  });
+
   test(`${provider} 인증은 다른 제공자·잘못된 주소를 거부하고 비활성 응답을 재시도하지 않는다`, async (t) => {
     const { origin, pathname } = new URL(endpoint);
     const invalid = [

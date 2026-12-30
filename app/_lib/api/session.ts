@@ -1,6 +1,9 @@
+import { authorizationUrl, isSocialProvider, type SocialProvider } from "./social-redirect";
 import { apiRequest, type ApiRequest } from "./client";
 import { ApiError, invalidResponse } from "./problem";
 import { registration, type Registration } from "./signup";
+
+export type { SocialProvider } from "./social-redirect";
 
 /** 로그인, 재발급, 현재 회원 조회에서 공통으로 받는 공개 필드다. */
 export type WebMember = {
@@ -61,21 +64,13 @@ export function login({ email, password, rememberMe }: LoginInput) {
   });
 }
 
-const authorizationEndpoints = {
-  google: "https://accounts.google.com/o/oauth2/v2/auth",
-  naver: "https://nid.naver.com/oauth2/authorize",
-};
-
-/** 시작 경로와 인증 주소를 확인할 수 있는 웹 로그인 제공자다. */
-export type SocialProvider = keyof typeof authorizationEndpoints;
-
 /** 사용자가 선택한 제공자의 인증 주소만 허용하고 서버가 만든 쿼리를 그대로 전달한다. */
 export async function startSocialLogin(
   provider: SocialProvider,
   rememberMe: boolean,
   signal?: AbortSignal,
 ) {
-  if (!Object.hasOwn(authorizationEndpoints, provider))
+  if (!isSocialProvider(provider))
     throw new TypeError("지원하지 않는 로그인 방법입니다.");
   const result = await apiRequest(`/auth/social/${provider}/start`, {
     method: "POST",
@@ -83,29 +78,7 @@ export async function startSocialLogin(
     expectedStatus: 200,
     signal,
   });
-  if (
-    !result ||
-    typeof result !== "object" ||
-    !("authorizationUrl" in result) ||
-    typeof result.authorizationUrl !== "string"
-  )
-    throw invalidResponse(200);
-  let target: URL;
-  try {
-    target = new URL(result.authorizationUrl);
-  } catch {
-    throw invalidResponse(200);
-  }
-  if (
-    target.origin + target.pathname !== authorizationEndpoints[provider] ||
-    target.username ||
-    target.password ||
-    target.hash ||
-    target.searchParams.getAll("state").length !== 1 ||
-    !target.searchParams.get("state")?.trim()
-  )
-    throw invalidResponse(200);
-  return result.authorizationUrl;
+  return authorizationUrl(provider, result);
 }
 
 /** 본인 확인은 임시 쿠키로만 한다. 한 번 소비한 가입 요청은 재전송하지 않는다. */

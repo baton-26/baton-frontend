@@ -39,12 +39,12 @@ async function Screen({ searchParams }: PageProps<"/auth">) {
     <VerificationEntry
       socialLogin={
         providers.length > 0 && (
-          <SocialReturn action="login" signupEnabled={signupEnabled} />
+          <SocialReturn action="login" providers={providers} signupEnabled={signupEnabled} />
         )
       }
       socialSignup={
         providers.length > 0 && (
-          <SocialReturn action="signup" signupEnabled={signupEnabled} />
+          <SocialReturn action="signup" providers={providers} signupEnabled={signupEnabled} />
         )
       }
     >

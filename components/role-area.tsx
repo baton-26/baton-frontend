@@ -15,8 +15,37 @@ import { BatonBrand } from "./site-footer";
 import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
+import { socialNames } from "@/app/_lib/api/social-account";
+import type { WebMember } from "@/app/_lib/api/session";
+import { AccountMethod } from "./member/account-method";
 import { AccountContact } from "./member/account-contact";
 import { MemberRegionPage } from "./member/region-page";
+
+/** 운영자와 이메일 회원의 재설정 경로를 유지하고 소셜 회원은 가입한 제공자를 안내한다. */
+function LoginMethod({ user }: { user: WebMember }) {
+  const reset = (
+    <Link href="/auth?mode=reset" prefetch={false}>
+      이메일 계정 비밀번호 재설정
+    </Link>
+  );
+  if (user.role === "OPERATOR") return reset;
+  return (
+    <AccountMethod user={user}>
+      {(account) => (
+        <div>
+          <p>
+            로그인 방법 · <strong>{account ? socialNames[account.provider] : "이메일"}</strong>
+          </p>
+          {account ? (
+            <p>비밀번호는 {socialNames[account.provider]} 계정에서 관리해 주세요.</p>
+          ) : (
+            reset
+          )}
+        </div>
+      )}
+    </AccountMethod>
+  );
+}
 
 /** 권한 밖의 URL로 이동했을 때 현재 계정으로 이용 가능한 홈을 안내한다. */
 export function AccessDenied({ role }: { role: Role }) {
@@ -129,7 +158,7 @@ export function RoleArea({
         {path === "/account" ? (
           <>
             {role === "INSTRUCTOR" && <AccountContact user={user} />}
-            <WebMemberCard showPasswordReset />
+            <WebMemberCard accountSettings={<LoginMethod user={user} />} />
           </>
         ) : (
           <section className="mail-card">

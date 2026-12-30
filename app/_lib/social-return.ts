@@ -1,5 +1,5 @@
 import { returnPath } from "./access";
-import type { SocialProvider } from "./api/session";
+import { isSocialProvider, type SocialProvider } from "./api/social-redirect";
 
 const key = "baton:social-return";
 
@@ -25,14 +25,14 @@ export function rememberSocialReturn(
 }
 
 /** 제공자는 화면 표시용이다. 실제 계정과 권한은 서버의 쿠키와 세션으로만 확인한다. */
-export function socialReturn() {
+export function socialReturn(enabled?: readonly SocialProvider[]) {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (!Number.isFinite(value?.savedAt)) return;
     const provider: unknown = value.provider;
-    if (provider !== "google" && provider !== "naver") return;
+    if (!isSocialProvider(provider) || (enabled && !enabled.includes(provider))) return;
     const elapsed = Date.now() - value.savedAt;
-    if (elapsed < 0 || elapsed > 10 * 60 * 1000) return;
+    if (elapsed < 0 || elapsed >= 10 * 60 * 1000) return;
     return {
       provider,
       role: value.role === "instructor" ? "instructor" : "owner",
