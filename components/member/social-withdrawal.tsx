@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import { socialNames, type SocialAccount } from "@/app/_lib/api/social-account";
+import { rememberSocialReturn } from "@/app/_lib/social-return";
 import {
   confirmWithdrawal,
   startWithdrawal,
@@ -42,6 +43,7 @@ export function SocialWithdrawalStart({ user, account }: {
     action.run(
       (signal) => startWithdrawal(user, account.provider, signal),
       (url) => {
+        rememberSocialReturn({ mode: "withdrawal" });
         window.location.assign(url);
         setLeaving(true);
       },
@@ -80,7 +82,7 @@ export function SocialWithdrawalReturn() {
     announceBoardSessionChange();
     setResult(value);
   }
-  return (
+  const screen = (
     <div className="auth-prototype">
       <header className="auth-topbar"><BatonBrand href="/" service /></header>
       <main className="mail-stage">
@@ -96,14 +98,14 @@ export function SocialWithdrawalReturn() {
               <Link href="/" replace prefetch={false}>홈으로</Link>
             </>
           ) : (
-            <WebSession>
-              <WithdrawalReview onComplete={finish} />
-            </WebSession>
+            <WithdrawalReview onComplete={finish} />
           )}
         </section>
       </main>
     </div>
   );
+  // 만료 안내와 탈퇴 확인은 각각 한 화면으로 표시하고, 탈퇴 성공 후에는 세션을 재조회하지 않는다.
+  return result ? screen : <WebSession returnTo="/account/protection">{screen}</WebSession>;
 }
 
 /** 복귀 표시는 인증 증명이 아니다. 현재 세션과 소셜 계정을 확인한 뒤 직접 결정을 받는다. */

@@ -1,8 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, ShieldAlert, Mail } from "lucide-react";
+import { CheckCircle2, CircleX, ShieldAlert, Mail } from "lucide-react";
 import { SocialWithdrawalReturn } from "./member/social-withdrawal";
+import { clearSocialReturn, consumeSocialError } from "@/app/_lib/social-return";
 import { confirmEmail } from "@/app/_lib/api/signup";
 import { parseMailLink, type MailChallenge } from "@/app/_lib/api/auth-input";
 import { confirmPasswordReset } from "@/app/_lib/api/password-reset";
@@ -67,6 +68,7 @@ type LinkState =
   | "invalid"
   | "resend"
   | "verified"
+  | { socialError: NonNullable<ReturnType<typeof consumeSocialError>> }
   | { notification: MailChallenge | null }
   | ResetStep;
 
@@ -104,19 +106,31 @@ export function VerificationEntry({
         "",
         window.location.pathname + window.location.search,
       );
-      challenge.current = parseMailLink(hash);
+      challenge.current = null;
       // 같은 탭에서 다른 링크를 열면 이전 폼에 작성한 비밀번호까지 폐기한다.
       setLinkVersion((previous) => previous + 1);
       submitting.current = false;
       setPending(false);
       setError("");
+      // 소셜 복귀에는 이메일 인증값이 없다. 이전 메일 링크도 재사용하지 않는다.
+      const socialError = consumeSocialError(params);
+      if (socialError) {
+        setState({ socialError });
+        return;
+      }
       if (hash === "#action=social-withdrawal") {
+        clearSocialReturn();
         setState("social-withdrawal");
-      } else if (hash === "#action=social-login" || hash === "#action=social-signup") {
+        return;
+      }
+      if (hash === "#action=social-login" || hash === "#action=social-signup") {
         setState(
           hash === "#action=social-login" ? "social-login" : "social-signup",
         );
-      } else if (params.getAll("action").includes("verify-notification-email")) {
+        return;
+      }
+      challenge.current = parseMailLink(hash);
+      if (params.getAll("action").includes("verify-notification-email")) {
         setState({ notification: challenge.current });
         challenge.current = null;
       } else if (params.get("action") === "reset-password") {
@@ -196,7 +210,7 @@ export function VerificationEntry({
     setState("changed");
   }
 
-  if (typeof state === "object")
+  if (typeof state === "object" && "notification" in state)
     return <NotificationEmailLink key={linkVersion} challenge={state.notification} />;
   if (state === "auth") return children;
   if (state === "social-login" || state === "social-signup") {
@@ -213,11 +227,14 @@ export function VerificationEntry({
         onConfirm={resetPassword}
       />
     );
-  const Icon =
-    state === "verified"
-      ? CheckCircle2
-      : state === "invalid"
-        ? ShieldAlert
+  const socialError = typeof state === "object" ? state.socialError : undefined;
+  const invalid = state === "invalid" || Boolean(socialError && !socialError.cancelled);
+  const Icon = socialError?.cancelled
+    ? CircleX
+    : invalid
+      ? ShieldAlert
+      : state === "verified"
+        ? CheckCircle2
         : Mail;
   return (
     <div className="auth-prototype">
@@ -227,13 +244,27 @@ export function VerificationEntry({
       <main className="mail-stage">
         <section
           className="mail-card"
-          data-invalid={state === "invalid"}
+          data-invalid={invalid}
           aria-labelledby="link-title"
         >
           <div className="mail-label">
             <Icon size={21} aria-hidden="true" />
-            이메일 인증
+            {socialError ? "소셜 인증" : "이메일 인증"}
           </div>
+          {socialError && (
+            <>
+              <h1 id="link-title">
+                {socialError.cancelled
+                  ? "소셜 인증을 취소했습니다."
+                  : "소셜 인증을 완료하지 못했습니다."}
+              </h1>
+              <p role="status">
+                {socialError.cancelled
+                  ? "이전 화면에서 다시 인증할 수 있어요."
+                  : "다시 시도해 주세요."}
+              </p>
+            </>
+          )}
           {state === "confirm" && (
             <>
               <h1 id="link-title">직접 가입을 신청하셨나요?</h1>
@@ -281,12 +312,12 @@ export function VerificationEntry({
             </>
           )}
           <a
-            href="/auth?mode=login"
+            href={socialError?.href ?? "/auth?mode=login"}
             className={
-              state === "verified" ? "auth-submit" : "auth-text-button"
+              socialError || state === "verified" ? "auth-submit" : "auth-text-button"
             }
           >
-            {state === "verified" ? "로그인하러 가기" : "로그인으로 돌아가기"}
+            {socialError?.label ?? (state === "verified" ? "로그인하러 가기" : "로그인으로 돌아가기")}
           </a>
         </section>
       </main>
