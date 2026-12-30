@@ -1,5 +1,6 @@
 import { isMemberId } from "@/components/job-identifiers";
 import { NextRequest, NextResponse } from "next/server";
+import { jobPublicNo } from "@/app/jobs/_lib/board-types";
 import {
   findPublishedJob,
   publishedJobs,
@@ -9,6 +10,31 @@ import {
   findParticipantMatch,
   matchDetail,
 } from "@/app/matches/_lib/match-store";
+
+/** HTML 전송 전에 공개 여부만 확인한다. 쿠키·역할은 보내지 않고 실제 조건은 브라우저가 다시 조회한다. */
+async function missingPublicJob(publicNo: number) {
+  const origin =
+    process.env.BATON_BOARD_API_ORIGIN ||
+    (process.env.NODE_ENV === "production"
+      ? "http://backend:8080"
+      : "http://127.0.0.1:8080");
+  try {
+    const response = await fetch(
+      new URL("/api/v1/public-jobs/" + publicNo, origin),
+      {
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(3000),
+      },
+    );
+    await response.body?.cancel();
+    return response.status === 404;
+  } catch {
+    // 연결 장애는 비공개 판정이 아니다. 화면의 동일 출처 API에서 재시도할 수 있게 한다.
+    return false;
+  }
+}
 
 /** 스트리밍 전에 검사해서 비공개·비당사자 요청과 존재하지 않는 번호가 같은 404를 받게 한다. */
 export async function proxy(request: NextRequest) {
@@ -33,9 +59,14 @@ export async function proxy(request: NextRequest) {
       Date.now(),
       modes.length === 1 ? modes[0] : undefined,
     );
-    if (findPublishedJob(board, id)) return NextResponse.next({ headers });
+    const publicNo = jobPublicNo(id);
+    const visible =
+      board.status === "preview"
+        ? findPublishedJob(board, id)
+        : publicNo && !(await missingPublicJob(publicNo));
+    if (visible) return NextResponse.next({ headers });
 
-    // Vercel에서 공통 404가 표시되지 않도록 상태와 함께 공고 전용 화면을 지정한다.
+    // 공통 404 대신 목록으로 돌아갈 수 있는 공고 전용 화면을 지정한다.
     return NextResponse.rewrite(new URL(unavailablePath, request.url), {
       status: 404,
       headers,

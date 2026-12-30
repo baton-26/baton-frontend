@@ -1,7 +1,7 @@
-/** 게시판 서버가 현재 요청에 확인한 예시 세션이다. */
+/** 게시판에서 요약과 강사 전용 조건을 구분하는 화면 역할이다. */
 export type BoardRole = "guest" | "owner" | "instructor";
 
-/** 비회원과 원장에게 보내는 공고 한 건의 공개 항목이다. */
+/** 비회원·원장·운영자에게 보내는 공고 한 건의 공개 항목이다. */
 export type BoardSummary = {
   id: string;
   city: string;
@@ -23,11 +23,18 @@ export type TeachingConditions = {
 /** 서버가 선택한 항목만 포함하는 목록과 상세의 공통 행이다. */
 export type BoardJob = BoardSummary & { teaching?: TeachingConditions };
 
-/** 반환 주소를 게시판 목록과 네 자리 공고 상세 경로로 제한한다. */
+/** 관리용 UUID나 임의 문자열을 제외하고 서버가 발급하는 양의 정수 공개 번호만 읽는다. */
+export function jobPublicNo(id: string) {
+  if (!/^BT-[1-9]\d{0,9}$/.test(id)) return undefined;
+  const number = Number(id.slice(3));
+  return number <= 2147483647 ? number : undefined;
+}
+
+/** 반환 주소를 게시판 목록과 유효한 공고 상세 경로로 제한한다. */
 export function boardReturnPath(value: unknown) {
   if (typeof value !== "string" || value.length > 2000) return undefined;
-  if (!/^\/jobs(?:\/BT-\d{4})?(?:\?[^#\\\r\n]*)?$/.test(value))
-    return undefined;
+  const match = /^\/jobs(?:\/([^/?]+))?(?:\?[^#\\\r\n]*)?$/.exec(value);
+  if (!match || (match[1] && !jobPublicNo(match[1]))) return undefined;
   return value;
 }
 

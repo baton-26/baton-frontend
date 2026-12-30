@@ -258,13 +258,13 @@ test("운영 게시판은 미리보기 주소와 쿠키에도 목록 HTML과 RSC
     assert.match(rsc.headers.get("content-type"), /text\/x-component/);
     for (const { body, headers } of [html, rsc]) {
       assert.match(headers.get("cache-control"), /no-store/);
-      assert.match(body, /공고 둘러보기를 준비하고 있어요/);
-      assert.doesNotMatch(body, /BT-\d{4}|예시 공고 미리보기|모집 중인 공고|jb-row/);
+      assert.doesNotMatch(body, /공고 둘러보기를 준비하고 있어요|BT-\d+|예시 공고 미리보기|jb-row|daysLeft|workRegionId/);
     }
+    if (!headers.Cookie?.includes("__Host-")) assert.match(html.body, /공고를 불러오고 있어요/);
   }
 });
 
-test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 링크만 반환한다", async () => {
+test("잘못된 공개 번호와 관리용 번호는 같은 404 안내와 목록 링크만 반환한다", async () => {
   // 빈 _rsc는 경로를 다시 쓸 때 Next.js가 주소를 보정한다. 목록에서 이동할 때의 키로 첫 응답을 검사한다.
   const navigation = { RSC: "1", "Next-Url": "/jobs" };
   const initial = await request("/jobs", navigation, 307);
@@ -272,13 +272,13 @@ test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 �
   assert.ok(key);
   let first;
   for (const [id, headers] of [
-    ["BT-1048", {}],
-    ["BT-1046", {}],
-    ["BT-1042", {}],
-    ["BT-1039", {}],
-    ["BT-9999", {}],
-    ["BT-1046", { Cookie: "__Host-baton-access=test" }],
-    ["BT-9999", { Cookie: "__Host-baton-refresh=test" }],
+    ["BT-0", {}],
+    ["BT-01", {}],
+    ["BT-2147483648", {}],
+    ["job-101", {}],
+    ["11111111-1111-4111-8111-111111111111", {}],
+    ["BT-0", { Cookie: "__Host-baton-access=test" }],
+    ["BT-0", { Cookie: "__Host-baton-refresh=test" }],
   ]) {
     const path = "/jobs/" + id;
     const html = await request(path, headers, 404);
@@ -304,7 +304,7 @@ test("예시·비공개·마감·없는 공고는 같은 404 안내와 목록 �
 });
 
 test("공고 상세의 404는 주소 이동 없이 전용 화면을 지정하고 일반 404는 홈으로 연결한다", async () => {
-  const detail = await request("/jobs/BT-1048?mode=preview", { "User-Agent": "Mozilla/5.0" }, 404);
+  const detail = await request("/jobs/BT-0?mode=preview", { "User-Agent": "Mozilla/5.0" }, 404);
   // 상태만 404로 넘긴 이전 구현도 로컬에서는 같은 HTML이 나와서 실제 연결 대상까지 확인한다.
   const rewrite = detail.headers.get("x-middleware-rewrite");
   assert.ok(rewrite);

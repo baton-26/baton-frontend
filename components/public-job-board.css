@@ -368,7 +368,10 @@
 .jb-apply {
   display: none;
 }
-.jb-detail,
+.jb-detail {
+  padding-block: 32px 80px;
+  overflow-wrap: anywhere;
+}
 .jb-back {
   display: inline-flex;
   min-height: 44px;
@@ -400,12 +403,16 @@
 }
 .jb-detail dt {
   color: var(--muted);
+  flex: 0 0 auto;
+  max-width: 40%;
+  word-break: keep-all;
   font-size: 14px;
 }
 .jb-detail dd {
   font-size: 14px;
   font-weight: 650;
   text-align: right;
+  word-break: keep-all;
 }
 .jb-detail .jb-notice {
   margin-top: 20px;
@@ -486,6 +493,9 @@
   .jb-results > .jb-notice {
     font-size: 13px;
   }
+}
+/* 필터 열이 남는 태블릿에서도 근무 시간과 급여가 서로의 너비를 줄이지 않게 한다. */
+@media (max-width: 980px) {
   .jb-row {
     padding: 16px;
     gap: 10px;
@@ -502,6 +512,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
     grid-column: 1/-1;
   }
   .jb-row-end strong {
@@ -513,6 +525,8 @@
   .jb-row-top {
     gap: 7px;
   }
+}
+@media (max-width: 760px) {
   .jb-detail-grid {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -631,4 +645,59 @@
   .jb-teaching {
     font-size: 13px;
   }
+}
+
+.jb-error {
+  max-width: 680px;
+  margin: 12px auto;
+  padding: clamp(20px, 5vw, 44px);
+  text-align: center;
+}
+.jb-error strong,
+.jb-region-retry {
+  color: var(--blue);
+  font-size: 13px;
+}
+.jb-error h2 {
+  font-size: 20px;
+  font-weight: 750;
+  margin-block: 18px 8px;
+  line-height: 1.4;
+}
+.jb-error p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+.jb-error .svc-btn {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+}
+.jb-pager {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.jb-region-retry {
+  min-height: 44px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.jb-row-end {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.jb-result-title {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jb .jb-row .jb-meta span {
+  align-items: flex-start;
+}
+.jb .jb-row .jb-meta svg {
+  margin-top: 3px;
 }

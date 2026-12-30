@@ -218,7 +218,7 @@ export function InstructorHome() {
               추천 공고 보기
             </Link>
             <Link className="svc-btn outline" href="/jobs">
-              공고 둘러보기 (준비 중)
+              공고 둘러보기
             </Link>
           </nav>
         </>

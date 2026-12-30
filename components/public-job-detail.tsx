@@ -111,9 +111,7 @@ export function PublicJobDetail({
   back: string;
 }) {
   const details = job.teaching;
-  const region = details
-    ? "경상북도 " + job.city + " " + details.locality
-    : job.city;
+  const region = details ? job.city + " " + details.locality : job.city;
   const rows = [
     ["과목", job.subjects.join(" · ")],
     ["수업 형태", job.lesson],
@@ -165,7 +163,7 @@ export function PublicJobDetail({
             <h2>요일별 근무 시간</h2>
             <dl>
               {details.schedule.map(({ day, start, end }) => (
-                <div key={day}>
+                <div key={day + start}>
                   <dt>{day}요일</dt>
                   <dd>
                     {start}–{end}
@@ -212,7 +210,10 @@ export function PublicJobDetail({
               }
             >
               <h2>공개 모집 조건을 보고 있어요</h2>
-              <p>이 예시 공고에서는 공개된 조건만 확인할 수 있어요.</p>
+              <p>
+                동네, 수강 대상, 요일별 시간과 경력 등은 강사 회원에게만
+                공개돼요.
+              </p>
             </SessionView>
           </section>
         )}
