@@ -29,11 +29,13 @@ import { ActionMessage, useMemberAction, MemberWorkspace } from "./workspace";
 export function AttendanceForm({
   user,
   meeting,
+  allowReschedule = true,
   onConflict,
   onSaved,
 }: {
   user: WebMember;
   meeting: Meeting;
+  allowReschedule?: boolean;
   onConflict?: () => void;
   onSaved: (held: boolean) => void;
 }) {
@@ -67,7 +69,7 @@ export function AttendanceForm({
             required
             value={next}
             change={setNext}
-            options={followUp}
+            options={allowReschedule ? followUp : { CLOSE: followUp.CLOSE }}
           />
         </>
       )}
@@ -402,7 +404,7 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
           </p>
         </ConfirmationDialog>
       )}
-      <MatchSafety user={user} id={row.id} />
+      <MatchSafety user={user} target={row} />
     </section>
   );
 }

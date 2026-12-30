@@ -44,6 +44,7 @@ export function MemberInterviews({
 }
 /** 원장과 강사에게 각각 다음 동작을 안내한다. */
 function step(i: Interview, owner: boolean) {
+  if (i.academyUnderReview) return "학원 재검수 중";
   if (i.state === "CONFIRMED") return "일정 확정";
   if (i.needsProposal) return owner ? "후보 제안 필요" : "일정 제안 대기";
   if (i.waiting) return owner ? "최종 확인 필요" : "원장 확인 대기";
@@ -68,6 +69,13 @@ function InterviewList({
           href="/interviews?tab=results"
         >
           면접·채용 결과
+        </Link>
+        <Link
+          className="svc-btn outline"
+          prefetch={false}
+          href="/account/protection"
+        >
+          지난 면접 신고
         </Link>
       </div>
       {!data.items.length && (
@@ -117,8 +125,10 @@ function InterviewList({
 function InterviewDetail({ id }: { id: string }) {
   const router = useRouter();
   const [revision, refresh] = useState(0);
+  const [cancelled, setCancelled] = useState(false);
   const load = useCallback(
     async (user: WebMember, s: AbortSignal) => {
+      if (cancelled) return null;
       const data = await interview(user, id, s);
       if (!data) return null;
       const [place] = await resolveRegions(user, [data.item.workRegionId], s);
@@ -126,16 +136,16 @@ function InterviewDetail({ id }: { id: string }) {
         data.changes.map((c) => localizeChange(user, c, s)),
       );
       const confirmed = data.item.state === "CONFIRMED" && data.item.selected;
-      const started =
-        !!confirmed && Date.parse(confirmed.startAt) <= Date.now();
-      const ended = !!confirmed && Date.parse(confirmed.endAt) <= Date.now();
+      // 기기 시간이 달라도 확정 일정의 취소 가능 여부는 서버 응답을 따른다.
+      const started = !!confirmed && !data.item.canCancel;
+      const ended = started && Date.parse(confirmed.endAt) <= Date.now();
       return { ...data, changes, place: place.label, started, ended };
     },
-    [id],
+    [id, cancelled],
   );
   return (
     <MemberWorkspace
-      key={revision}
+      key={cancelled ? "cancelled" : revision}
       title="면접 상세"
       description="시간은 한국 시각 기준이에요."
       load={load}
@@ -150,12 +160,14 @@ function InterviewDetail({ id }: { id: string }) {
             >
               면접 목록
             </Link>
-            <button
-              className="svc-btn outline"
-              onClick={() => refresh((n) => n + 1)}
-            >
-              최신 상태 확인
-            </button>
+            {!cancelled && (
+              <button
+                className="svc-btn outline"
+                onClick={() => refresh((n) => n + 1)}
+              >
+                최신 상태 확인
+              </button>
+            )}
           </div>
           {data ? (
             <>
@@ -181,6 +193,13 @@ function InterviewDetail({ id }: { id: string }) {
                   <Facts rows={data.teacher} />
                 </details>
               </section>
+              {data.item.academyUnderReview && (
+                <p className="member-response" role="status">
+                  학원 정보를 다시 확인하고 있어요. 재승인 후에 일정을 조율하고
+                  정보 공개에 동의할 수 있어요.
+                  {data.item.canCancel && " 지금도 면접을 취소할 수 있어요."}
+                </p>
+              )}
               {data.changes.map((change, index) => (
                 <ChangeNotice key={index} change={change} />
               ))}
@@ -194,12 +213,14 @@ function InterviewDetail({ id }: { id: string }) {
                   user={user}
                   item={data.item}
                   venue={data.venue}
+                  onCancelled={() => setCancelled(true)}
                   refresh={() => refresh((n) => n + 1)}
                 />
               )}
               {data.ended && user.role === "OWNER" && data.item.selected && (
                 <AttendanceForm
                   user={user}
+                  allowReschedule={!data.item.academyUnderReview}
                   meeting={{
                     id,
                     slotId: data.item.selected.id,
@@ -212,17 +233,21 @@ function InterviewDetail({ id }: { id: string }) {
                   }
                 />
               )}
-              {data.item.review && (
+              {!data.item.academyUnderReview && data.item.review && (
                 <DisclosurePanel
                   user={user}
                   id={id}
                   refresh={() => refresh((n) => n + 1)}
                 />
               )}
-              <MatchSafety id={id} user={user} />
+              <MatchSafety user={user} target={data.item} />
             </>
           ) : (
-            <p role="status">진행 중인 면접을 찾을 수 없어요.</p>
+            <p role="status">
+              {cancelled
+                ? "면접을 취소했어요."
+                : "진행 중인 면접을 찾을 수 없어요."}
+            </p>
           )}
         </div>
       )}

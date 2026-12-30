@@ -123,9 +123,12 @@ function InterviewPreview({
             {matchNumber(user, row.matchNo)} · {row.subjects}
           </b>
           <span>
+            {row.academyUnderReview && "학원 재검수 중 · "}
             {row.state === "CONFIRMED" && row.selected
               ? when(row.selected)
-              : "일정 조율하기"}
+              : row.academyUnderReview
+                ? "일정 확인"
+                : "일정 조율하기"}
           </span>
         </Link>
       ) : (

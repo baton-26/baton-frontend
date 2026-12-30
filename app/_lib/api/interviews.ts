@@ -55,7 +55,11 @@ export function readInterview(value: unknown) {
     throw invalidResponse(200);
   return {
     id: uuid(d.id),
+    // 신고는 일정 변경 횟수와 독립적인 추천 회차에 귀속된다.
+    roundId: uuid(d.roundId),
     matchNo: integer(d.matchNo, 100000, 999999),
+    academyUnderReview: flag(d.academyUnderReview),
+    canCancel: flag(d.canCancel),
     scheduleVersion: integer(d.scheduleVersion, 1),
     state,
     workRegionId: str(d.workRegionId),
@@ -79,6 +83,33 @@ export function interviews(
 ) {
   return readPage(user, root, readInterview, signal, cursor);
 }
+/** 신고 가능한 본인 회차만 서버 순서대로 조회한다. 취소·종료 사유나 상대 정보는 보관하지 않는다. */
+export function reportTargets(
+  user: WebMember,
+  signal: AbortSignal,
+  cursor?: string,
+) {
+  if (user.role === "OPERATOR")
+    throw new TypeError("일반 회원 전용 조회입니다.");
+  return readPage(
+    user,
+    root + "/report-targets",
+    (value) => {
+      const row = record(value);
+      const matchedAt = moment(str(row.matchedAt));
+      if (!matchedAt) throw invalidResponse(200);
+      return {
+        // 같은 매칭에서 다시 성사된 회차도 별도의 행이므로 목록 키는 회차 ID다.
+        id: uuid(row.roundId),
+        caseId: uuid(row.caseId),
+        matchNo: integer(row.matchNo, 100000, 999999),
+        matchedAt,
+      };
+    },
+    signal,
+    cursor,
+  );
+}
 /** 면접 상세에서 상대의 장소나 연락처를 미리 받지 않는다. */
 export async function interview(
   user: WebMember,
@@ -98,7 +129,10 @@ export async function interview(
       item,
       job: publicJob(d.job),
       teacher: publicTeacher(d.instructor),
-      venue: user.role === "OWNER" ? nullable(d.venue) : null,
+      venue:
+        user.role === "OWNER" && !item.academyUnderReview
+          ? nullable(d.venue)
+          : null,
       changes: array(d.conditionChanges, conditionNotice),
     };
   } catch (e) {
@@ -135,6 +169,17 @@ export async function schedule(
   signal: AbortSignal,
 ) {
   const { id, scheduleVersion, state, selectedSlotId } = item;
+  // 재검수 중에도 기존 면접 취소에는 조회한 선택과 일정 회차가 필요하다.
+  if (
+    (item.academyUnderReview && cmd.kind !== "cancel") ||
+    (!item.canCancel && (cmd.kind === "cancel" || cmd.kind === "reschedule"))
+  ) {
+    throw new ApiError(
+      409,
+      "STATE_CONFLICT",
+      "현재 면접 상태에서는 요청할 수 없어요.",
+    );
+  }
   const payload: Record<string, unknown> = { scheduleVersion };
   if (cmd.kind === "slots") {
     if (cmd.slots.length !== 3 || rangeErrors(cmd.slots).some(Boolean))

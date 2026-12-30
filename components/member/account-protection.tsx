@@ -10,6 +10,7 @@ import {
   statuses,
 } from "@/app/_lib/api/safety";
 import { appendPage } from "@/app/_lib/api/member-data";
+import { InterviewReports } from "./interview-reports";
 import { moment } from "@/app/_lib/api/interviews";
 import { MemberWorkspace, useMemberAction, ActionMessage } from "./workspace";
 import { AccountMethod } from "./account-method";
@@ -23,7 +24,9 @@ function Reply({ user }: { user: WebMember }) {
   const action = useMemberAction();
   return (
     <fieldset className="cf-card member-stack" disabled={action.busy}>
-      <h2>내 신고 처리 결과</h2>
+      <h2 id="report-result" tabIndex={-1}>
+        내 신고 처리 결과
+      </h2>
       <Entry
         name="접수 번호"
         hint="RPT-로 시작하는 번호를 입력해 주세요."
@@ -201,19 +204,22 @@ export function AccountProtection() {
   return (
     <MemberWorkspace
       title="회원 보호"
-      description="차단 내역과 신고 결과를 확인할 수 있어요."
+      description="면접 이력을 보고 신고하거나 차단 내역과 신고 결과를 확인할 수 있어요."
       load={blocks}
     >
       {(user, data) => (
         <div className="member-stack">
+          <InterviewReports key={user.id} user={user} />
           <BlockList user={user} initial={data} />
           <Reply user={user} />
           <AccountMethod user={user}>
-            {(account) => account ? (
-              <SocialWithdrawalStart user={user} account={account} />
-            ) : (
-              <PasswordWithdrawal user={user} />
-            )}
+            {(account) =>
+              account ? (
+                <SocialWithdrawalStart user={user} account={account} />
+              ) : (
+                <PasswordWithdrawal user={user} />
+              )
+            }
           </AccountMethod>
         </div>
       )}

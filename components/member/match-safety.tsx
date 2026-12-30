@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { matchNumber } from "@/app/_lib/api/recommendations";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
   block,
@@ -10,6 +11,7 @@ import {
   generalTypes,
   categories,
   reportTypes,
+  reportReasonLimit,
   type Submission,
 } from "@/app/_lib/api/safety";
 import { label } from "@/app/_lib/api/jobs";
@@ -17,14 +19,18 @@ import { CodeField, Entry } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { ActionMessage, useMemberAction } from "./workspace";
 /** 매칭의 실제 추천 회차가 제공되는 화면에서만 신고 사본을 특정한다. */
-function ReportForm({
+export function ReportForm({
   user,
-  id,
+  caseId,
   roundId,
+  targetLabel,
+  inHistory = false,
 }: {
   user: WebMember;
-  id: string;
+  caseId: string;
   roundId: string;
+  targetLabel: string;
+  inHistory?: boolean;
 }) {
   const owner = user.role === "OWNER",
     category = owner ? "PROFILE_CONTENT" : "JOB_CONTENT",
@@ -34,6 +40,7 @@ function ReportForm({
     [reason, setReason] = useState(""),
     [receipt, setReceipt] = useState(""),
     [prompt, setPrompt] = useState(false);
+  const tooLong = reason.length > reportReasonLimit;
   const retry = useRef<Submission | null>(null),
     action = useMemberAction();
   /** 같은 내용의 실패 후 재시도에는 이전 요청 번호를 쓴다. */
@@ -49,7 +56,7 @@ function ReportForm({
       category: kind,
       reportType: issue,
       reason: reason.trim(),
-      caseId: id,
+      caseId,
       roundId,
       requestId: same ? previous.requestId : crypto.randomUUID(),
     };
@@ -67,17 +74,27 @@ function ReportForm({
     return (
       <div className="member-stack">
         <p role="status">
+          {inHistory && (
+            <>
+              {targetLabel}
+              <br />
+            </>
+          )}
           신고를 접수했어요. 접수 번호를 보관해 주세요. · {receipt}
         </p>
-        <Link href="/account/protection" prefetch={false}>
+        <Link
+          href={inHistory ? "#report-result" : "/account/protection"}
+          prefetch={false}
+        >
           접수 번호로 처리 결과 조회
         </Link>
       </div>
     );
   return (
-    <details>
-      <summary>신고하기</summary>
+    <details name={inHistory ? "interview-report" : undefined}>
+      <summary>{inHistory ? targetLabel + " · 신고하기" : "신고하기"}</summary>
       <fieldset className="member-stack" disabled={action.busy}>
+        <p>신고할 매칭 · {targetLabel}</p>
         <CodeField
           name="신고 대상"
           value={kind}
@@ -105,16 +122,20 @@ function ReportForm({
         <Entry
           name="신고 사유"
           type="textarea"
-          max={2000}
+          max={reportReasonLimit}
           value={reason}
           change={setReason}
-          error={action.field("reason")}
-          hint="연락처와 실명은 적지 마세요."
+          error={
+            tooLong
+              ? "신고 사유는 2,000자까지 입력할 수 있어요."
+              : action.field("reason")
+          }
+          hint={`연락처와 실명은 적지 마세요. · ${reason.length}/${reportReasonLimit}자`}
           required
         />
         <button
           className="svc-btn outline"
-          disabled={!kind || !issue || !reason.trim()}
+          disabled={!kind || !issue || !reason.trim() || tooLong}
           onClick={() => setPrompt(true)}
         >
           신고 접수
@@ -127,6 +148,7 @@ function ReportForm({
             onClose={() => setPrompt(false)}
             onConfirm={submit}
           >
+            <p>{targetLabel}</p>
             <p>
               {label(categories, kind)} · {label(reportTypes, issue)}
             </p>
@@ -140,13 +162,12 @@ function ReportForm({
 /** 차단과 학원 제외, 신고의 효과를 분리한다. */
 export function MatchSafety({
   user,
-  id,
-  roundId,
+  target,
 }: {
   user: WebMember;
-  id: string;
-  roundId?: string;
+  target: { id: string; roundId: string; matchNo: number };
 }) {
+  const { id, roundId, matchNo } = target;
   const router = useRouter(),
     action = useMemberAction();
   const [preview, setPreview] =
@@ -156,9 +177,13 @@ export function MatchSafety({
   return (
     <section className="cf-card member-stack">
       <h3>회원 보호</h3>
-      {roundId && (
-        <ReportForm key={roundId} user={user} id={id} roundId={roundId} />
-      )}
+      <ReportForm
+        key={roundId}
+        user={user}
+        caseId={id}
+        roundId={roundId}
+        targetLabel={matchNumber(user, matchNo)}
+      />
       <div className="member-actions">
         <button
           className="svc-btn outline"
