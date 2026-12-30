@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useState } from "react";
+import { use, useCallback, useState, useTransition } from "react";
 import { applyJob, previewJob } from "@/app/_lib/api/condition-impact";
 import { ImpactList, Differences } from "../member/condition-review";
 import Link from "next/link";
@@ -77,16 +77,25 @@ function Jobs({
   user: WebMember;
   initial: Awaited<ReturnType<typeof home>>;
 }) {
-  const [page, setPage] = useState(initial.page),
-    [status, setStatus] = useState(""),
-    action = useMemberAction();
+  const action = useMemberAction();
+  const [view, setView] = useState<{
+    source: typeof initial.page;
+    page: typeof initial.page;
+    status: string;
+  }>();
+  // 홈을 다시 조회하면 이전 목록에 적용한 필터·더보기 결과도 함께 만료한다.
+  const { page, status } =
+    view?.source === initial.page ? view : { page: initial.page, status: "" };
   /** 실패한 조회로 목록이나 현재 필터를 교체하지 않는다. */
   function load(next: string, cursor?: string) {
     action.run(
       (signal) => listJobs(user, signal, next, cursor),
       (result) => {
-        setStatus(next);
-        setPage(cursor ? appendPage(page, result) : result);
+        setView({
+          source: initial.page,
+          page: cursor ? appendPage(page, result) : result,
+          status: next,
+        });
       },
     );
   }
@@ -117,11 +126,11 @@ function Jobs({
               onClick={() => load(s)}
             >
               {name}
-              {s === "OPEN" &&
+              {(s === "DRAFT" || s === "OPEN") &&
                 " · " +
                   countLabel(
-                    status === "OPEN" ? page : initial.page,
-                    (row) => row.status === "OPEN",
+                    !status || status === s ? page : initial.page,
+                    (row) => row.status === s,
                   )}
             </button>
           ))}
@@ -198,10 +207,12 @@ async function newData(user: WebMember, signal: AbortSignal) {
       options.length === 1 ? await defaults(user, options[0].id, signal) : null,
   };
 }
-/** 새 공고는 첫 임시 저장 전까지 서버에 생성하지 않는다. */
+/** 새 작성 링크로 들어올 때마다 이전 학원 선택과 입력 상태를 분리한다. */
 export function NewJob() {
+  const { bfcacheId } = useRouter();
   return (
     <MemberWorkspace
+      key={bfcacheId}
       title="구인 조건 작성"
       description="인증 전에도 임시 저장할 수 있어요. 모집은 학원 승인 후에 시작할 수 있어요."
       load={newData}
@@ -312,6 +323,7 @@ function JobPanel({
 }) {
   const router = useRouter(),
     action = useMemberAction();
+  const [openingDraft, startOpeningDraft] = useTransition();
   const [job, setJob] = useState(original),
     [places, setPlaces] = useState(initial);
   const [details, setDetails] = useState(
@@ -351,7 +363,13 @@ function JobPanel({
     }
     action.run(
       (s) => saveDraft(user, school.id, details, job, s),
-      (next) => {
+      (result) => {
+        // 새 작성 경로에 저장된 공고를 남기면 다음 작성이 그 초안을 덮어쓴다.
+        if (result.created) {
+          startOpeningDraft(() => router.replace("/owner/jobs/" + result.id));
+          return;
+        }
+        const next = result.job;
         setJob(next);
         setDetails(next.details);
         if (review)
@@ -363,7 +381,6 @@ function JobPanel({
               ]),
             ),
           );
-        if (!job) router.replace("/owner/jobs/" + next.id);
       },
       "초안을 저장했어요.",
     );
@@ -391,7 +408,7 @@ function JobPanel({
   }
   const dirty = details !== job?.details;
   return (
-    <fieldset className="member-stack" disabled={action.busy}>
+    <fieldset className="member-stack" disabled={action.busy || openingDraft}>
       <div className="cf-card member-row">
         <h2>
           {school.details.alias || school.details.name || "내 학원"}{" "}
