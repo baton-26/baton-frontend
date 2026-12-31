@@ -3,7 +3,7 @@ import { reportTargets } from "@/app/_lib/api/interviews";
 import { appendPage } from "@/app/_lib/api/member-data";
 import { matchNumber } from "@/app/_lib/api/recommendations";
 import type { WebMember } from "@/app/_lib/api/session";
-import { ReportForm } from "./match-safety";
+import { ReportForm, ReportPeriod } from "./match-safety";
 import { ActionMessage, useMemberAction } from "./workspace";
 
 /** 회원이 요청할 때만 신고할 수 있는 회차를 읽고, 다음 페이지 오류에도 열어 둔 양식을 유지한다. */
@@ -20,10 +20,8 @@ export function InterviewReports({ user }: { user: WebMember }) {
   return (
     <section className="cf-card member-stack">
       <h2>면접 이력에서 신고하기</h2>
-      <p>
-        면접이 취소되거나 채용 절차가 끝난 뒤에도 신고할 수 있어요. 매칭 번호와
-        성사 일시를 확인해 주세요.
-      </p>
+      <p>취소된 면접도 매칭 번호와 성사 일시를 확인해 신고할 수 있어요.</p>
+      <ReportPeriod />
       {page && !page.items.length && (
         <p role="status">신고할 수 있는 면접 이력이 없어요.</p>
       )}

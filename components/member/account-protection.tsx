@@ -76,7 +76,10 @@ function PasswordWithdrawal({ user }: { user: WebMember }) {
             onClose={() => setPrompt(false)}
             onConfirm={submit}
           >
-            <p>현재 계정으로 다시 로그인할 수 없어요.</p>
+            <p>
+              탈퇴하면 현재 계정으로 로그인할 수 없고, 다시 가입해도 이전 정보는
+              복구되지 않아요.
+            </p>
           </ConfirmationDialog>
         )}
       </fieldset>

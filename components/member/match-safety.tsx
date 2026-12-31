@@ -2,6 +2,7 @@
 import { ReportLookup } from "./report-lookup";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { support } from "@/app/_lib/business";
 import { matchNumber } from "@/app/_lib/api/recommendations";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
@@ -12,12 +13,39 @@ import {
   categories,
   reportTypes,
   reportReasonLimit,
+  reportPeriodEnded,
   type Submission,
 } from "@/app/_lib/api/safety";
 import { label } from "@/app/_lib/api/jobs";
 import { CodeField, Entry } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { ActionMessage, useMemberAction } from "./workspace";
+
+/** 상담 링크에 접수 번호, 매칭 정보나 회원이 작성한 사유를 넣지 않는다. */
+function ReportSupport() {
+  return (
+    <a className="svc-btn outline" href={support.emailHref}>
+      고객센터에 이메일로 문의하기
+    </a>
+  );
+}
+
+/** 이력에서 이미 사라진 회차도 상담 경로를 찾을 수 있도록 기한을 함께 안내한다. */
+export function ReportPeriod() {
+  return (
+    <div>
+      <p>
+        매칭이 끝난 뒤 <strong>90일</strong>이 지나기 전까지 신고할 수 있어요.
+        종료 후 30일이 지나면 당시 조건은 첨부되지 않지만 신고 사유는 전달돼요.
+      </p>
+      <div className="member-actions">
+        <span>신고 기한이 지났나요?</span>
+        <ReportSupport />
+      </div>
+    </div>
+  );
+}
+
 /** 매칭의 실제 추천 회차가 제공되는 화면에서만 신고 사본을 특정한다. */
 export function ReportForm({
   user,
@@ -43,9 +71,11 @@ export function ReportForm({
   const tooLong = reason.length > reportReasonLimit;
   const retry = useRef<Submission | null>(null),
     action = useMemberAction();
+  const expired = reportPeriodEnded(action.error);
   /** 같은 내용의 실패 후 재시도에는 이전 요청 번호를 쓴다. */
   function submit() {
     setPrompt(false);
+    if (expired) return;
     const previous = retry.current;
     const same =
       previous &&
@@ -88,8 +118,9 @@ export function ReportForm({
   return (
     <details name={inHistory ? "interview-report" : undefined}>
       <summary>{inHistory ? targetLabel + " · 신고하기" : "신고하기"}</summary>
-      <fieldset className="member-stack" disabled={action.busy}>
+      <fieldset className="member-stack" disabled={action.busy || expired}>
         <p>신고할 매칭 · {targetLabel}</p>
+        {!inHistory && !expired && <ReportPeriod />}
         <CodeField
           name="신고 대상"
           value={kind}
@@ -135,7 +166,7 @@ export function ReportForm({
         >
           신고 접수
         </button>
-        <ActionMessage action={action} />
+        {!expired && <ActionMessage action={action} />}
         {prompt && (
           <ConfirmationDialog
             title="신고를 접수할까요?"
@@ -151,6 +182,12 @@ export function ReportForm({
           </ConfirmationDialog>
         )}
       </fieldset>
+      {expired && (
+        <div className="member-actions" role="alert">
+          <p>매칭 종료 후 90일이 지나 신고 기한이 끝났어요.</p>
+          <ReportSupport />
+        </div>
+      )}
     </details>
   );
 }

@@ -67,6 +67,7 @@ export function ReportLookup({
           max={64}
         />
       )}
+      <p>신고 처리가 끝나고 30일이 지나면 답변 원문이 삭제돼요.</p>
       <div className="member-actions">
         {receipt && (
           <button type="button" className="svc-btn outline" onClick={copyReceipt}>
@@ -89,7 +90,9 @@ export function ReportLookup({
           <strong>
             {result.reportNo} · {statuses[result.status]}
           </strong>
-          {result.reporterReply && <p>{result.reporterReply}</p>}
+          {result.status === "RESOLVED" && (
+            <p>{result.reporterReply || "현재 확인할 수 있는 답변 원문이 없어요."}</p>
+          )}
         </div>
       )}
     </div>

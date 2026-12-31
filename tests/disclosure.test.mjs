@@ -67,3 +67,24 @@ test("불완전하거나 다른 역할의 필드는 동의할 수 없다", async
     api.consent(user, id, { ...seen, complete: false }, signal),
   );
 });
+test("안내문이 바뀌면 동의를 자동 재시도하지 않고 새로 확인한 버전으로만 제출한다", async (t) => {
+  const next = { ...preview, revision: 2, noticeVersion: "v2" };
+  const calls = requests(t,
+    Response.json({ status: 409, code: "STATE_CONFLICT", detail: "다시 확인" }, { status: 409 }),
+    Response.json({
+      preview: next, own, complete: true, notice: "채용 확정 후 최대 7일",
+      status: { myConsent: false, bothConsented: false },
+      counterpartFields: ["ACADEMY_NAME"],
+    }),
+    Response.json(status),
+  );
+  await assert.rejects(api.consent(user, id, seen, signal), { status: 409 });
+  assert.equal(calls.length, 1);
+  const updated = await api.review(user, id, signal);
+  assert.equal(updated.notice, "채용 확정 후 최대 7일");
+  assert.equal(updated.status.myConsent, false);
+  assert.equal(calls.length, 2);
+  await api.consent(user, id, updated, signal);
+  assert.deepEqual(calls[2].body, { agree: true, preview: next });
+  assert.deepEqual(calls.map((call) => call.method), ["POST", "GET", "POST"]);
+});

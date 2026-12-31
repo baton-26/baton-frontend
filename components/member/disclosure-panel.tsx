@@ -94,6 +94,12 @@ export function DisclosurePanel({
     action = useMemberAction(),
     privateView = usePrivateView(user, id);
   const editing = person !== undefined || place !== undefined;
+  // 오래 열린 화면에서 동의가 거절되면 최신 안내를 보기 전에는 다시 제출할 수 없다.
+  const staleReview =
+    seen && !editing && action.error?.status === 409 &&
+    action.error.code === "STATE_CONFLICT";
+  const accessLost =
+    privateView.lost || (seen && !editing && action.error?.status === 404);
   /** 동의나 연락처가 바뀔 수 있는 동작 전에 상대 정보를 비운다. */
   function reset() {
     privateView.hide();
@@ -108,10 +114,8 @@ export function DisclosurePanel({
   function open() {
     reset();
     setSeen(undefined);
-    action.run((s) => review(user, id, s), (next) => {
-      privateView.clearLost();
-      setSeen(next);
-    });
+    privateView.clearLost();
+    action.run((s) => review(user, id, s), setSeen);
   }
   /** 연락처 변경 후 이전 미리보기는 버린다. 장소 변경은 일정 상세를 갱신한다. */
   function update() {
@@ -132,9 +136,13 @@ export function DisclosurePanel({
   return (
     <fieldset className="cf-card member-stack" disabled={action.busy}>
       <h2>정보 공개 동의</h2>
-      {privateView.lost || (seen && !editing && action.error?.status === 404) ? (
+      {accessLost || staleReview ? (
         <>
-          <p role="alert">상대 정보를 닫았어요. 공개 상태를 다시 확인해 주세요.</p>
+          <p role="alert">
+            {staleReview
+              ? "공개 정보나 동의 조건이 바뀌었어요. 최신 안내를 확인하고 다시 동의해 주세요."
+              : "상대 정보를 닫았어요. 공개 상태를 다시 확인해 주세요."}
+          </p>
           <button className="svc-btn outline" onClick={open}>
             공개 상태 다시 확인
           </button>
@@ -233,6 +241,7 @@ export function DisclosurePanel({
                     <p>내 정보를 먼저 채워 주세요.</p>
                   ) : !seen.status.myConsent ? (
                     <>
+                      <p>공개 안내가 바뀌면 이전에 동의했어도 다시 동의해야 해요.</p>
                       <label className="member-check">
                         <input
                           type="checkbox"
@@ -295,7 +304,7 @@ export function DisclosurePanel({
           )}
         </>
       )}
-      <ActionMessage action={action} />
+      {!staleReview && !accessLost && <ActionMessage action={action} />}
       {prompt && (
         <ConfirmationDialog
           title={
