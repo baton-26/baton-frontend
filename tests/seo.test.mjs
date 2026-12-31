@@ -1,5 +1,31 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test, { after, before } from "node:test";
+
+const hostname = "127.0.0.1";
+const server = createServer();
+let app;
+
+/** 다른 서버를 건드리지 않도록 OS가 배정한 로컬 포트에서 이번 빌드만 실행한다. */
+async function startTestServer() {
+  process.env.NODE_ENV = "production";
+  const { default: next } = await import("next");
+  server.listen(0, hostname);
+  await once(server, "listening");
+  app = next({ dev: false, hostname, port: server.address().port });
+  await app.prepare();
+  server.on("request", app.getRequestHandler());
+}
+
+/** 준비나 검증이 실패해도 이 테스트가 연 서버와 Next.js 자원을 정리한다. */
+async function stopTestServer() {
+  await server[Symbol.asyncDispose]();
+  await app?.close();
+}
+
+before(startTestServer, { timeout: 30_000 });
+after(stopTestServer);
 
 const origin = "https://www.baton26.kr";
 const defaultTitle = "바톤 | 학원과 강사를 잇는 비공개 매칭";
@@ -31,7 +57,8 @@ const pages = [
 
 /** 운영 주소로 요청을 보내거나 리다이렉트를 따라가지 않고 로컬 빌드만 읽는다. */
 async function request(path, headers = {}, status = 200) {
-  const response = await fetch("http://127.0.0.1:13669" + path, {
+  const url = `http://${hostname}:${server.address().port}${path}`;
+  const response = await fetch(url, {
     headers: { "User-Agent": "Yeti/1.1", ...headers },
     redirect: "manual",
     signal: AbortSignal.timeout(5000),
