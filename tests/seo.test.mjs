@@ -37,7 +37,7 @@ const pages = [
     url: origin,
     title: "바톤 | 학원 강사 구인구직·비공개 매칭",
     description:
-      "바톤은 근무 조건에 맞춰 학원에는 강사를, 강사에게는 채용 공고를 추천합니다. 서로의 조건을 익명으로 확인하고 양쪽 모두 면접을 원하면 일정을 조율합니다.",
+      "바톤은 학원과 강사의 근무 조건을 바탕으로 채용을 연결하는 비공개 매칭 서비스입니다. 서로 동의하면 면접까지 이어집니다.",
   },
   {
     path: "/guide?role=owner",
@@ -56,7 +56,7 @@ const pages = [
 ];
 
 /** 운영 주소로 요청을 보내거나 리다이렉트를 따라가지 않고 로컬 빌드만 읽는다. */
-async function request(path, headers = {}, status = 200) {
+async function fetchLocal(path, headers = {}, status = 200) {
   const url = `http://${hostname}:${server.address().port}${path}`;
   const response = await fetch(url, {
     headers: { "User-Agent": "Yeti/1.1", ...headers },
@@ -64,10 +64,39 @@ async function request(path, headers = {}, status = 200) {
     signal: AbortSignal.timeout(5000),
   });
   assert.equal(response.status, status, path);
+  return response;
+}
+
+/** 텍스트 응답에서 검색 로봇이 처음 받는 head와 문서 전체를 구분한다. */
+async function request(path, headers, status) {
+  const response = await fetchLocal(path, headers, status);
   const body = await response.text();
   const head = body.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "";
   return { body, head, headers: response.headers };
 }
+
+test("기본 파비콘은 브라우저와 검색용 크기 다섯 개를 담은 ICO로 응답한다", async () => {
+  const response = await fetchLocal("/favicon.ico");
+  assert.match(response.headers.get("content-type"), /^image\/(?:x-icon|vnd\.microsoft\.icon)\b/i);
+  const icon = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(icon.subarray(0, 4), Buffer.from([0, 0, 1, 0]));
+
+  // ICO는 6바이트 헤더 뒤에 이미지별 16바이트 항목을 두고 256px을 0으로 기록한다.
+  const count = icon.readUInt16LE(4);
+  assert.equal(count, 5);
+  const sizes = [];
+  for (let index = 0; index < count; index++) {
+    const entry = 6 + index * 16;
+    const width = icon[entry] || 256;
+    const height = icon[entry + 1] || 256;
+    const length = icon.readUInt32LE(entry + 8);
+    const offset = icon.readUInt32LE(entry + 12);
+    assert.equal(width, height);
+    assert.ok(offset >= 6 + count * 16 && length > 0 && offset + length <= icon.length);
+    sizes.push(width);
+  }
+  assert.deepEqual(sizes.sort((a, b) => a - b), [16, 32, 48, 96, 256]);
+});
 
 for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
   test(agent + " 요청의 첫 head에 공개 화면별 검색 정보와 공유 주소가 있다", async () => {
@@ -77,7 +106,11 @@ for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
       assert.ok(head.includes(`<title>${title}</title>`), path);
       const actualDescription = head.match(/name="description" content="([^"]+)"/)?.[1];
       assert.equal(actualDescription, description, path);
+      if (path === "/") assert.ok(actualDescription.length <= 80, "홈 설명은 공백 포함 80자 이내");
       descriptions.add(actualDescription);
+      const icons = head.match(/<link\b[^>]*\brel="(?:shortcut )?icon"[^>]*>/g) ?? [];
+      assert.equal(icons.length, 1, path);
+      assert.match(icons[0], /href="\/favicon\.ico(?:\?[^"]*)?"/, path);
       assert.ok(head.includes(`rel="canonical" href="${url}"`), path);
       assert.ok(head.includes(`property="og:url" content="${url}"`), path);
       assert.ok(head.includes(`property="og:title" content="${title}"`), path);
@@ -85,6 +118,7 @@ for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
       assert.ok(head.includes(`name="twitter:title" content="${title}"`), path);
       assert.ok(head.includes(`name="twitter:description" content="${description}"`), path);
       assert.ok(head.includes(`property="og:image" content="${origin}/brand/baton-approved-icon.jpeg"`));
+      assert.ok(head.includes(`name="twitter:image" content="${origin}/brand/baton-approved-icon.jpeg"`));
       assert.equal(body.match(/rel="canonical"/g)?.length, 1, path);
       assert.ok(!body.includes('name="robots" content="noindex'), path);
       assert.doesNotMatch(headers.get("x-robots-tag") ?? "", /noindex/);
