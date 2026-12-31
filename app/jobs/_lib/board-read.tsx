@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/app/_lib/api/problem";
+import { observeBoard, type BoardRefresh } from "./board-refresh";
 
 /** 조회 시작 시 받은 함수로 다른 필터의 응답과 현재 데이터를 구분한다. */
 type Read<T> = (signal: AbortSignal) => Promise<T>;
@@ -10,8 +11,8 @@ type Read<T> = (signal: AbortSignal) => Promise<T>;
 /** 공개 여부나 권한이 바뀌면 이전 데이터를 유지하지 않는다. 요청 중에는 중복 갱신을 막는다. */
 export function useBoardRead<T>(
   read: Read<T> | null,
+  refresh: BoardRefresh,
   sessionError?: (error: unknown) => boolean,
-  refresh = true,
 ) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -44,19 +45,11 @@ export function useBoardRead<T>(
         busy = false;
       }
     }
-    /** 비활성 탭에서는 주기적으로 공고를 조회하지 않는다. */
-    function reloadVisible() {
-      if (!document.hidden) void load();
-    }
     void load();
-    const timer = refresh
-      ? window.setInterval(reloadVisible, 60000)
-      : undefined;
-    if (refresh) document.addEventListener("visibilitychange", reloadVisible);
+    const stop = observeBoard(refresh, load);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", reloadVisible);
+      stop();
     };
   }, [read, attempt, refresh, sessionError]);
 

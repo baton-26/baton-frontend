@@ -21,6 +21,21 @@ const view = {
   rowVersion: 6,
 };
 
+test("구인 목록과 편집에 필요한 모든 학원을 커서 순서대로 중복 없이 읽는다", async (t) => {
+  const first = { id, name: "본원", alias: null, status: "APPROVED", rowVersion: 1 };
+  const second = { ...first, id: "22222222-2222-4222-8222-222222222222", alias: "분원" };
+  const calls = requests(
+    t,
+    Response.json({ items: [first], nextCursor: "next/2" }),
+    Response.json({ items: [first, second], nextCursor: null }),
+  );
+  assert.deepEqual(await api.listAllAcademies(user, signal), [first, second]);
+  assert.deepEqual(calls.map((call) => call.url), [
+    "/api/v1/academies",
+    "/api/v1/academies?cursor=next%2F2",
+  ]);
+});
+
 test("신청 전 빈 입력, 형식 오류, 승인 후 주요 변경을 구분한다", () => {
   const input = {
     ...details,

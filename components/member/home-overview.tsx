@@ -9,7 +9,7 @@ import { recommendations, matchNumber } from "@/app/_lib/api/recommendations";
 import { countLabel, needsResult, upcoming } from "@/app/_lib/api/home";
 import { getProfile } from "@/app/_lib/api/instructor-profile";
 import type { WebMember } from "@/app/_lib/api/session";
-import { useSessionError } from "../web-session";
+import { useSessionError, useWebMember } from "../web-session";
 import { MemberWorkspace } from "./workspace";
 import "./home-overview.css";
 
@@ -142,10 +142,11 @@ function InterviewPreview({
   );
 }
 
-/** 원장과 강사는 본인의 모든 매칭을 기준으로 다음 업무를 확인한다. */
-export function MemberOverview({ user }: { user: WebMember }) {
+/** 공고·프로필과 독립적으로 조회해 한 영역의 지연이나 재시도가 다른 요약을 막지 않게 한다. */
+export function MemberOverview() {
+  const user = useWebMember();
+  if (!user || user.role === "OPERATOR") return null;
   const role = user.role;
-  if (role === "OPERATOR") return null;
   return (
     <div className="home-overview" key={user.id}>
       <Summary
@@ -196,10 +197,10 @@ export function InstructorHome() {
       title="내 추천 현황"
       description="추천 조건과 응답 기한을 확인하고 면접을 준비하세요."
       load={getProfile}
+      controls={<MemberOverview />}
     >
-      {(user, profile) => (
+      {(_, profile) => (
         <>
-          <MemberOverview user={user} />
           <section className="cf-card member-row">
             <div>
               <h2>내 구직 상태</h2>
