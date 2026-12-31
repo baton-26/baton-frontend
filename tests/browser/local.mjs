@@ -102,7 +102,29 @@ export function screenTest(title, scenario) {
           "화면 너비 초과",
         );
       }
-      await scenario({ page, open, reply, calls, fits });
+      /** 존재 여부만 확인하는 로컬 쿠키와 서버의 현재 회원 응답을 별도로 준비한다. */
+      async function member(role) {
+        await context.addCookies([
+          {
+            name: "__Host-baton-access",
+            value: "local-only",
+            url: origin.replace("http:", "https:") + "/",
+            secure: true,
+            httpOnly: true,
+            sameSite: "Lax",
+          },
+        ]);
+        // 헤더의 알림 수는 본문과 병렬로 조회되며 본문 요청의 순서와 무관하다.
+        await page.route(
+          origin + "/api/v1/notifications/unread-count",
+          (route) =>
+            route.request().method() === "GET"
+              ? route.fulfill({ json: { unreadCount: 0 } })
+              : route.fallback(),
+        );
+        reply("GET /auth/me", 200, { id, role });
+      }
+      await scenario({ page, open, reply, calls, fits, member });
       assert.deepEqual(unexpected, []);
       assert.deepEqual(
         responses.map((r) => r.path),

@@ -61,24 +61,6 @@ export function RoleArea({
   )
     return <MemberRegionPage key={path} path={path} user={user} />;
   const home = roleHome[role];
-  if (path === "/owner/jobs/[jobId]/candidates") {
-    return (
-      <ServiceNotice
-        section={pageLabel(role, path)}
-        title="공고별 추천 목록을 준비하고 있어요"
-        icon={<Clock3 size={32} />}
-        destination="/proposals"
-        action={role === "OWNER" ? "전체 추천 강사 보기" : "추천 공고 보기"}
-        extra={
-          <Link className="svc-btn outline" href={home} prefetch={false}>
-            내 구인 공고 보기
-          </Link>
-        }
-      >
-        지금은 모든 공고에 추천된 강사를 한곳에서 확인할 수 있어요.
-      </ServiceNotice>
-    );
-  }
   if (path !== home) {
     const title = pageLabel(role, path);
     return (
