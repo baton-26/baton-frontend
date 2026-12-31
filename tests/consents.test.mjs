@@ -9,6 +9,20 @@ const {
   setChoices,
   changedExample,
 } = await webModule("components/consents/selection");
+const { afterConfirmation, initialRecord } = await webModule("components/consents/record");
+
+test("선택 동의의 철회와 재동의는 별도로 처리하고 기존 기록은 그대로 둔다", () => {
+  const revoked = afterConfirmation(initialRecord, { item: "marketing", agree: false }, "철회일");
+  assert.deepEqual(revoked.marketing, { agreed: false, date: "철회일" });
+  assert.equal(initialRecord.marketing.agreed, true);
+  assert.deepEqual(revoked.email, { agreed: false });
+  const added = afterConfirmation(revoked, { item: "email", agree: true }, "동의일");
+  assert.deepEqual(added.email, { agreed: true, date: "동의일" });
+  assert.deepEqual(added.marketing, revoked.marketing);
+  const changed = afterConfirmation(added, { item: "renewal" }, "재동의일");
+  assert.deepEqual(changed, { ...added, renewedOn: "재동의일" });
+  assert.equal(added.renewedOn, undefined);
+});
 
 test("처리방침은 열람 전용이고 선택 두 항목 없이 필수만 확인할 수 있다", () => {
   assert.deepEqual(required, ["age", "terms", "collection"]);

@@ -1,4 +1,5 @@
 "use client";
+import { ConsentManagement } from "../consents/management";
 import { AccountSafety, type SafetyProps } from "./account-safety";
 import { saveDetails } from "@/app/account/actions";
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -21,12 +22,16 @@ export function Account({
   profile,
   safety,
   preferences,
+  showRevision,
+  retryExample,
   tab,
 }: {
   role: MatchRole;
   profile: AccountSummary;
   safety: SafetyProps | null;
   preferences: NoticePreferences;
+  showRevision: boolean;
+  retryExample: boolean;
   tab: string;
 }) {
   const router = useRouter();
@@ -49,7 +54,9 @@ export function Account({
           ? "&state=security"
           : next === "차단·신고"
             ? "&state=safety"
-            : "";
+            : next === "약관 및 동의 관리"
+              ? "&state=consents"
+              : "";
     router.replace("/account?role=" + role + state, { scroll: false });
     setSaved(false);
     setError("");
@@ -96,7 +103,7 @@ export function Account({
       setBusy(false);
     }
   }
-  const tabs = ["기본 정보", "로그인·보안", "알림 설정", "차단·신고"];
+  const tabs = ["기본 정보", "로그인·보안", "알림 설정", "차단·신고", "약관 및 동의 관리"];
   return (
     <>
       <Heading
@@ -285,6 +292,13 @@ export function Account({
           )}
           {tab === "알림 설정" && (
             <NotificationSettings initial={preferences} />
+          )}
+          {tab === "약관 및 동의 관리" && (
+            <ConsentManagement
+              showRevision={showRevision}
+              retryExample={retryExample}
+              openAlerts={() => changeTab("알림 설정")}
+            />
           )}
           {tab === "차단·신고" && safety && (
             <AccountSafety owner={role === "owner"} data={safety} />
