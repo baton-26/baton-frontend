@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { cycleDialogFocus, useModalDialog } from "../modal-focus";
 import { Action } from "./ui";
 
 /** 네이티브 대화상자로 초점 이동, 모달 경계와 Escape 닫기를 제공한다. */
@@ -27,17 +28,14 @@ export function ConfirmationDialog({
   onClose: () => void;
   disabled?: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
+  const dialog = useModalDialog();
+  const titleId = useId();
   return (
     <dialog
       className={`svc2-modal member-dialog ${className}`}
       ref={dialog}
-      aria-labelledby="member-dialog-title"
+      aria-labelledby={titleId}
+      onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -51,7 +49,7 @@ export function ConfirmationDialog({
       >
         <X size={18} />
       </button>
-      <h2 id="member-dialog-title">{title}</h2>
+      <h2 id={titleId}>{title}</h2>
       {children}
       <div className="member-dialog-actions">
         <Action onClick={onConfirm} disabled={disabled}>

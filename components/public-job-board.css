@@ -39,10 +39,11 @@
   border-bottom: 1px solid var(--line);
 }
 .jb-header > div {
-  height: 68px;
+  min-height: 68px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 48px;
+  gap: 4px 48px;
 }
 .jb-header nav {
   display: flex;
@@ -163,6 +164,7 @@
 }
 .jb-filter-title,
 .jb-result-title {
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
 }
@@ -199,11 +201,12 @@
 }
 .jb-city {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 0 0 9px;
 }
 .jb-city button {
-  flex: 1;
+  flex: 1 1 3.6em;
   min-height: 44px;
   padding: 8px 3px;
   border: 1px solid var(--line);
@@ -432,8 +435,8 @@
     width: calc(100% - 36px);
   }
   .jb-header > div {
-    gap: 20px;
-    height: 58px;
+    gap: 4px 12px;
+    min-height: 58px;
   }
   .jb-header nav {
     gap: 0;
@@ -698,10 +701,6 @@
 .jb-row-end {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.jb-result-title {
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .jb .jb-row .jb-meta span {
   align-items: flex-start;

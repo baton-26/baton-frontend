@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -10,6 +12,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Check, ChevronDown, LockKeyhole, Search, X } from "lucide-react";
+import { cycleDialogFocus, useModalDialog } from "./modal-focus";
 
 import { WEEKDAYS, DEFAULT_RANGE, type DayTimes } from "./weekly-hours";
 export { WEEKDAYS };
@@ -29,12 +32,19 @@ export const GRADES = [
 ];
 export { SUBJECTS, LESSONS, DUTIES } from "./job-options";
 
+/** 같은 선택기를 단독으로 쓰거나 입력 그룹 안에 넣어도 가장 가까운 안내를 연결한다. */
+const FieldFeedback = createContext<{
+  description?: string;
+  invalid: boolean;
+}>({ invalid: false });
+
 /** Display a form field with a persistent label, required marker, and inline feedback. */
 export function ConditionField({
   label,
   required = false,
   hint,
   error,
+  feedbackId,
   children,
   wide = false,
 }: {
@@ -42,29 +52,33 @@ export function ConditionField({
   required?: boolean;
   hint?: string;
   error?: string;
+  feedbackId?: string;
   children: ReactNode;
   wide?: boolean;
 }) {
   const id = useId();
+  const description = error || hint ? (feedbackId ?? `${id}-hint`) : undefined;
   return (
     <div
       className={`cf-field ${wide ? "cf-wide" : ""} ${error ? "cf-invalid" : ""}`}
       role="group"
       aria-labelledby={id}
-      aria-describedby={error || hint ? `${id}-hint` : undefined}
+      aria-describedby={description}
     >
       <div className="cf-label" id={id}>
         {label}
         {required && <span aria-label="필수"> *</span>}
       </div>
-      {children}
+      <FieldFeedback value={{ description, invalid: Boolean(error) }}>
+        {children}
+      </FieldFeedback>
       {error ? (
-        <small className="cf-error" role="alert" id={`${id}-hint`}>
+        <small className="cf-error" role="alert" id={description}>
           {error}
         </small>
       ) : (
         hint && (
-          <small className="cf-hint" id={`${id}-hint`}>
+          <small className="cf-hint" id={description}>
             {hint}
           </small>
         )
@@ -89,10 +103,13 @@ export function ConditionSelect({
   onChange: (value: string) => void;
   placeholder?: string;
 }) {
+  const feedback = useContext(FieldFeedback);
   return (
     <div className="cf-select">
       <select
         aria-label={label}
+        aria-describedby={feedback.description}
+        aria-invalid={feedback.invalid || undefined}
         value={value}
         disabled={!options.length}
         onChange={(event) => onChange(event.target.value)}
@@ -210,12 +227,19 @@ export function ChoicePopover({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const feedback = useContext(FieldFeedback);
+  const hasError = invalid || feedback.invalid;
   useEffect(() => {
     const element = root.current;
     if (!open || !element) return;
-    element
-      .querySelector(".cf-popover-panel")
-      ?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const panel = element.querySelector<HTMLElement>(".cf-popover-panel");
+    panel?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    // 키보드로 열면 현재 선택값부터 시작한다. 포인터로 열 때는 첫 탭 위치를 유지한다.
+    if (!search && trigger.current?.matches(":focus-visible")) {
+      const option = panel?.querySelector<HTMLInputElement>("input:checked")
+        ?? panel?.querySelector<HTMLInputElement>("input");
+      option?.focus();
+    }
 
     /**
      * 레이블을 누르면 체크박스가 선택되기 전에 기존 포커스가 잠시 풀린다.
@@ -228,7 +252,7 @@ export function ChoicePopover({
     };
     /** Escape로 닫은 뒤 포커스를 열기 버튼으로 돌린다. */
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         event.preventDefault();
         setOpen(false);
         trigger.current?.focus();
@@ -242,7 +266,7 @@ export function ChoicePopover({
       document.removeEventListener("focusin", dismissOutside);
       element.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, search]);
   /** 코드는 선택에만 쓰고 화면 표시와 검색은 해당 이름으로 처리한다. */
   function optionName(value: string) {
     return optionLabels?.get(value) ?? value;
@@ -282,10 +306,10 @@ export function ChoicePopover({
         className="cf-popover-trigger"
         data-multiple={single ? undefined : true}
         aria-label={label}
-        aria-describedby={`${id}-value`}
+        aria-describedby={[`${id}-value`, feedback.description].filter(Boolean).join(" ")}
         aria-expanded={open}
-        aria-controls={id}
-        data-invalid={invalid || undefined}
+        aria-controls={open ? id : undefined}
+        data-invalid={hasError || undefined}
         onClick={() => {
           setOpen(!open);
           setQuery("");
@@ -310,7 +334,7 @@ export function ChoicePopover({
             <b>
               {label} {single ? "선택" : "복수 선택"}
             </b>
-            <span>{values.length}개 선택</span>
+            <span role="status">{values.length}개 선택</span>
           </div>
           {!single && (
             <BulkActions
@@ -332,6 +356,12 @@ export function ChoicePopover({
                 placeholder={`${label} 검색`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // 한글 조합을 끝내는 Enter와 검색을 폼 제출로 보내지 않는다.
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  root.current?.querySelector<HTMLInputElement>(".cf-choice-options input")?.focus();
+                }}
               />
             </label>
           )}
@@ -364,7 +394,7 @@ export function ChoicePopover({
             ))}
             {!filtered.length && (
               <p className="cf-empty" role="status">
-                일치하는 지역이 없어요. 다른 이름으로 검색해 주세요.
+                일치하는 항목이 없어요. 다른 이름으로 검색해 주세요.
               </p>
             )}
           </div>
@@ -588,14 +618,8 @@ export function ConditionDialog({
   title: string;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog(open);
   const id = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element || !open) return;
-    element.showModal();
-    return () => element.close();
-  }, [open]);
   return (
     <dialog
       ref={dialog}
@@ -605,7 +629,7 @@ export function ConditionDialog({
         event.preventDefault();
         onClose();
       }}
-      onClose={onClose}
+      onKeyDown={cycleDialogFocus}
     >
       <div className="cf-dialog-head">
         <div>

@@ -624,6 +624,7 @@ button:disabled {
   font-weight: 750;
 }
 .svc-mobile-menu-heading button {
+  flex: none;
   width: 44px;
   height: 44px;
   display: grid;
@@ -636,6 +637,8 @@ button:disabled {
 }
 .svc-mobile-menu-items {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   padding-top: 18px;
 }
@@ -3703,10 +3706,6 @@ body {
     max-width: 540px;
   }
 }
-.auth-prototype .auth-social-grid button {
-  white-space: nowrap;
-}
-
 @media (max-width: 720px) {
   .guide-journey {
     grid-template-columns: minmax(0, 1fr);

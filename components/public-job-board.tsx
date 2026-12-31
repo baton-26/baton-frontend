@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { grades, subjects } from "@/app/_lib/api/instructor-profile";
 import { boardDistrict } from "@/app/_lib/api/public-jobs";
 import type { Region } from "@/app/_lib/api/regions";
@@ -200,11 +206,24 @@ function JobFilters({
 }) {
   const localities =
     cities.find((item) => item.name === filters.city)?.localities ?? [];
+  const allCities = useRef<HTMLButtonElement>(null);
   return (
     <aside
       className={"jb-panel jb-filters" + (expanded ? " expanded" : "")}
       id="job-filters"
       aria-label="공고 필터"
+      onKeyDown={(event) => {
+        // 안쪽 선택기가 먼저 Escape를 처리하면 필터는 열린 채로 둔다.
+        if (
+          expanded &&
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          close();
+        }
+      }}
     >
       <div className="jb-filter-title">
         <h2>
@@ -214,7 +233,11 @@ function JobFilters({
         <button
           type="button"
           disabled={!queryString(filters) && !filters.grade}
-          onClick={() => change({ ...initial, grade: "" })}
+          onClick={() => {
+            // 초기화 직후 비활성화되는 버튼 대신 첫 선택지에 초점을 둔다.
+            allCities.current?.focus();
+            change({ ...initial, grade: "" });
+          }}
         >
           <RotateCcw size={13} /> 초기화
         </button>
@@ -225,6 +248,7 @@ function JobFilters({
           {["", ...cities.map((city) => city.name)].map((city) => (
             <button
               type="button"
+              ref={city ? undefined : allCities}
               aria-pressed={filters.city === city}
               onClick={() => change({ city, locality: "" })}
               key={city}
@@ -522,6 +546,26 @@ function BoardView({
   live?: LiveOptions;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const resultsTitle = useRef<HTMLHeadingElement>(null);
+
+  /** 적용 버튼이 사라질 때 초점을 잃지 않고 다음 Tab으로 결과에 접근한다. */
+  function closeFilters() {
+    setExpanded(false);
+    filterButton.current?.focus();
+  }
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    /** 데스크톱에서는 항상 노출하고, 좁아질 때 사용 중인 필터를 숨기지 않는다. */
+    function resize() {
+      setExpanded(
+        mobile.matches && !!document.activeElement?.closest("#job-filters"),
+      );
+    }
+    mobile.addEventListener("change", resize);
+    return () => mobile.removeEventListener("change", resize);
+  }, []);
   const paginated =
     live && (live.page?.nextCursor || live.params.has("cursor"));
   const count =
@@ -532,7 +576,7 @@ function BoardView({
     filters.days.length;
   const firstEmpty = live && !paginated && count === 0 && !filters.q;
   return (
-    <>
+    <main>
       <section className="jb-hero">
         <div className="jb-inner">
           <div className="jb-hero-copy">
@@ -560,13 +604,17 @@ function BoardView({
           )}
         </div>
       </section>
-      <main className="jb-inner jb-layout">
+      <div className="jb-inner jb-layout">
         <button
+          ref={filterButton}
           type="button"
           className="jb-mobile-filter"
           aria-expanded={expanded}
           aria-controls="job-filters"
           onClick={() => setExpanded(!expanded)}
+          onKeyDown={(event) => {
+            if (expanded && event.key === "Escape") closeFilters();
+          }}
         >
           <SlidersHorizontal size={16} /> 상세 필터
           {count ? " · " + count : ""}
@@ -578,13 +626,18 @@ function BoardView({
           filters={filters}
           change={change}
           expanded={expanded}
-          close={() => setExpanded(false)}
+          close={closeFilters}
           count={matches?.length}
           live={live}
         />
         <section className="jb-results" aria-label="공고 목록">
           <div className="jb-result-title">
-            <h2>
+            <h2
+              ref={resultsTitle}
+              tabIndex={-1}
+              aria-live="polite"
+              aria-atomic="true"
+            >
               모집 중인 공고 {matches && <strong>{matches.length}</strong>}
             </h2>
             <select
@@ -631,7 +684,10 @@ function BoardView({
               <p>지역이나 과목을 바꿔 다시 찾아보세요.</p>
               <button
                 type="button"
-                onClick={() => change({ ...initial, grade: "" })}
+                onClick={() => {
+                  resultsTitle.current?.focus();
+                  change({ ...initial, grade: "" });
+                }}
               >
                 검색 조건 초기화
               </button>
@@ -641,7 +697,7 @@ function BoardView({
             <BoardPager params={live.params} cursor={live.page.nextCursor} />
           )}
         </section>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }
