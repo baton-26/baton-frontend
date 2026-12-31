@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  memo,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -122,9 +124,10 @@ function matchingJobs(jobs: BoardJob[], filters: Filters) {
         )) &&
       (!filters.days.length ||
         details?.schedule.some(({ day }) => filters.days.includes(day))) &&
-      searchable(
-        [positionName(job), job.city, details?.locality, job.lesson].join(" "),
-      ).includes(term)
+      (!term ||
+        searchable(
+          [positionName(job), job.city, details?.locality, job.lesson].join(" "),
+        ).includes(term))
     );
   });
   // 서버가 준 최신순을 유지하고, 마감순의 동률도 같은 순서로 표시한다.
@@ -136,12 +139,13 @@ function matchingJobs(jobs: BoardJob[], filters: Filters) {
 /** 전달된 공개 범위에 맞춰 공고 한 행을 그린다. */
 function JobRow({ job, suffix }: { job: BoardJob; suffix: string }) {
   const details = job.teaching;
+  const title = positionName(job);
   return (
     <Link
       className="jb-row"
       href={`/jobs/${job.id}${suffix}`}
       prefetch={false}
-      aria-label={positionName(job) + " " + job.id + " 공고 상세"}
+      aria-label={title + " " + job.id + " 공고 상세"}
     >
       <div className="jb-row-content">
         <div className="jb-row-top">
@@ -151,7 +155,7 @@ function JobRow({ job, suffix }: { job: BoardJob; suffix: string }) {
           </span>
           <small>익명 공고 · {job.id}</small>
         </div>
-        <h3>{positionName(job)}</h3>
+        <h3>{title}</h3>
         <div className="jb-meta">
           <span>
             <BookOpen />
@@ -183,6 +187,23 @@ function JobRow({ job, suffix }: { job: BoardJob; suffix: string }) {
     </Link>
   );
 }
+
+/** 필터 패널만 열고 닫을 때는 목록과 상세 복귀 주소가 그대로다. */
+const JobRows = memo(function JobRows({
+  matches,
+  suffix,
+}: {
+  matches: BoardJob[];
+  suffix: string;
+}) {
+  return (
+    <div className="jb-list">
+      {matches.map((job) => (
+        <JobRow key={job.id} job={job} suffix={suffix} />
+      ))}
+    </div>
+  );
+});
 
 /** 시·군과 동네, 과목, 요일 필터를 데스크톱 사이드바와 모바일 접이식 패널에서 공유한다. */
 function JobFilters({
@@ -448,6 +469,13 @@ export function LiveJobList({
     q: params.get("q") ?? "",
     sort: params.get("sort") ?? "latest",
   };
+  const { q, sort } = filters;
+  const matches = useMemo(() => {
+    if (!page) return undefined;
+    // 서버에서 필터링한 기본 순서라면 같은 목록을 다시 순회하지 않는다.
+    if (!q && sort === "latest") return page.items;
+    return matchingJobs(page.items, { ...initial, q, sort });
+  }, [page, q, sort]);
   /** 검색어와 정렬은 현재 페이지 안에서만 동작하므로 커서를 바꾸지 않는다. */
   function change(values: Partial<Filters>) {
     const next = { ...filters, ...values };
@@ -464,11 +492,9 @@ export function LiveJobList({
       params.has("cursor")
     )
       result.set("cursor", params.get("cursor")!);
-    window.history.replaceState(
-      null,
-      "",
-      "/jobs" + (result.size ? "?" + result : ""),
-    );
+    const href = "/jobs" + (result.size ? "?" + result : "");
+    if (href !== window.location.pathname + window.location.search)
+      window.history.replaceState(null, "", href);
   }
   return (
     <BoardView
@@ -478,14 +504,7 @@ export function LiveJobList({
       filters={filters}
       change={change}
       suffix={params.size ? "?" + params : ""}
-      matches={
-        page &&
-        matchingJobs(page.items, {
-          ...initial,
-          q: filters.q,
-          sort: filters.sort,
-        })
-      }
+      matches={matches}
     />
   );
 }
@@ -660,11 +679,7 @@ function BoardView({
           {!matches ? (
             live?.pending
           ) : matches.length ? (
-            <div className="jb-list">
-              {matches.map((job) => (
-                <JobRow key={job.id} job={job} suffix={suffix} />
-              ))}
-            </div>
+            <JobRows matches={matches} suffix={suffix} />
           ) : firstEmpty ? (
             <div className="jb-empty" role="status">
               <Search size={27} />

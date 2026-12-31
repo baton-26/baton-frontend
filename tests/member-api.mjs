@@ -2,16 +2,26 @@ import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
 import { beforeEach, afterEach } from "node:test";
 
-/** 실제 웹 클라이언트를 Node에서 읽을 수 있도록 API 폴더 내부의 상대 import만 해석한다. */
-export async function memberModule(name) {
-  const base = new URL("../app/_lib/api/", import.meta.url);
+/** 공통 API 폴더에서 이름으로 회원 API를 불러온다. */
+export function memberModule(name) {
+  return webModule("app/_lib/api/" + name);
+}
+
+/** 의존성을 추가하지 않고 프론트 모듈의 경로 별칭과 확장자 없는 상대 import를 해석한다. */
+export async function webModule(name) {
+  const base = new URL("../", import.meta.url);
   const hooks = registerHooks({
     /** 테스트 대상 외의 모듈에는 Node 기본 해석을 적용한다. */
     resolve(specifier, context, next) {
-      const relative =
-        context.parentURL?.startsWith(base.href) && specifier.startsWith("./");
-      const result = next(relative ? specifier + ".ts" : specifier, context);
-      return result.url.startsWith(base.href)
+      const local =
+        context.parentURL?.startsWith(base.href) &&
+        !context.parentURL.includes("/node_modules/");
+      if (local && specifier.startsWith("@/"))
+        specifier = new URL(specifier.slice(2) + ".ts", base).href;
+      if (local && specifier.startsWith("./") && !specifier.endsWith(".ts"))
+        specifier += ".ts";
+      const result = next(specifier, context);
+      return result.url.startsWith(base.href) && result.url.endsWith(".ts")
         ? { ...result, format: "module-typescript" }
         : result;
     },

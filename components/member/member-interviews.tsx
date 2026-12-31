@@ -15,8 +15,8 @@ import {
   type Interview,
 } from "@/app/_lib/api/interviews";
 import { matchNumber } from "@/app/_lib/api/recommendations";
-import { resolveRegions } from "./region-names";
-import { ChangeNotice, localizeChange } from "./condition-review";
+import { resolveMatchRegions } from "./region-names";
+import { ChangeNotice } from "./condition-review";
 import { MemberWorkspace, ActionMessage, useMemberAction } from "./workspace";
 import { Facts } from "./work-controls";
 import { ScheduleEditor } from "./schedule-editor";
@@ -131,15 +131,17 @@ function InterviewDetail({ id }: { id: string }) {
       if (cancelled) return null;
       const data = await interview(user, id, s);
       if (!data) return null;
-      const [place] = await resolveRegions(user, [data.item.workRegionId], s);
-      const changes = await Promise.all(
-        data.changes.map((c) => localizeChange(user, c, s)),
+      const { place, changes } = await resolveMatchRegions(
+        user,
+        data.item.workRegionId,
+        data.changes,
+        s,
       );
       const confirmed = data.item.state === "CONFIRMED" && data.item.selected;
       // 기기 시간이 달라도 확정 일정의 취소 가능 여부는 서버 응답을 따른다.
       const started = !!confirmed && !data.item.canCancel;
       const ended = started && Date.parse(confirmed.endAt) <= Date.now();
-      return { ...data, changes, place: place.label, started, ended };
+      return { ...data, changes, place, started, ended };
     },
     [id, cancelled],
   );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import {
   boardDistrict,
   boardSearch,
@@ -21,8 +21,17 @@ type BoardProps = { publicNo?: number; canPreview?: boolean; restore: boolean };
 
 /** 다른 탭의 로그인과 로그아웃도 감지한다. 쿠키가 없으면 회원 API를 호출하지 않는다. */
 export function LiveBoard({ restore, ...props }: BoardProps) {
+  const [visit, setVisit] = useState(0);
+  // Next.js가 이전 경로를 숨겨 둔 사이의 세션으로 목록을 먼저 읽지 않는다.
+  // 검색 조건은 URL에서 복원하고, 복귀 시에는 인증이 끝난 뒤에만 회원용 요청을 보낸다.
+  useLayoutEffect(() => {
+    return () => {
+      if (restore) setVisit((n) => n + 1);
+    };
+  }, [restore]);
   return (
     <WebSession
+      key={visit}
       restore={restore}
       guest={<CurrentBoard {...props} user={null} />}
     >
@@ -75,7 +84,7 @@ function CurrentBoard({
         : null,
     [user, publicNo],
   );
-  const detail = useBoardRead(read, sessionError);
+  const detail = useBoardRead(read, user ? "session" : "visible", sessionError);
   if (detail.error === "missing") return <JobNotFound />;
   return (
     <>
@@ -131,7 +140,7 @@ function Listings({
       ),
     [user, query],
   );
-  const page = useBoardRead(read, sessionError);
+  const page = useBoardRead(read, user ? "session" : "visible", sessionError);
   const full = user?.role === "INSTRUCTOR";
   const readRegions = useMemo(
     () =>
@@ -142,8 +151,8 @@ function Listings({
   );
   const regions = useBoardRead(
     full && params.has("districtId") ? readRegions : null,
+    "manual",
     sessionError,
-    false,
   );
   return (
     <LiveJobList

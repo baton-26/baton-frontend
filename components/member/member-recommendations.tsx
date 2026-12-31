@@ -1,5 +1,5 @@
 "use client";
-import { ChangeNotice, localizeChange } from "./condition-review";
+import { ChangeNotice } from "./condition-review";
 import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { useCallback, useState } from "react";
@@ -12,7 +12,7 @@ import {
 } from "@/app/_lib/api/recommendations";
 import type { WebMember } from "@/app/_lib/api/session";
 import { appendPage } from "@/app/_lib/api/member-data";
-import { resolveRegions } from "./region-names";
+import { resolveMatchRegions, resolveRegions } from "./region-names";
 import { MemberWorkspace, useMemberAction, ActionMessage } from "./workspace";
 import { Facts } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -104,12 +104,13 @@ function List({
 async function detail(user: WebMember, id: string, signal: AbortSignal) {
   const row = await recommendation(user, id, signal);
   if (!row) return null;
-  const [region] = await resolveRegions(user, [row.item.workRegionId], signal);
-  return {
-    ...row,
-    change: row.change ? await localizeChange(user, row.change, signal) : null,
-    place: region.label,
-  };
+  const { place, changes } = await resolveMatchRegions(
+    user,
+    row.item.workRegionId,
+    row.change ? [row.change] : [],
+    signal,
+  );
+  return { ...row, change: changes[0] ?? null, place };
 }
 /** 경로가 바뀌면 이전 회차의 확인 상태를 제거한다. */
 export function RecommendationDetail({ id }: { id: string }) {

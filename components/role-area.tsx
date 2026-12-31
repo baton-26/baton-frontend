@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { MemberAlertSettings } from "./member/member-alert-settings";
+import dynamic from "next/dynamic";
 import { ArrowRight, ChevronRight, Clock3 } from "lucide-react";
 import {
   canVisit,
@@ -14,38 +13,12 @@ import {
 import { MemberFrame } from "./member/member-frame";
 import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
-import { useWebMember, WebMemberCard } from "./web-session";
-import { socialNames } from "@/app/_lib/api/social-account";
-import type { WebMember } from "@/app/_lib/api/session";
-import { AccountMethod } from "./member/account-method";
-import { AccountContact } from "./member/account-contact";
-import { MemberRegionPage } from "./member/region-page";
+import { useWebMember } from "./web-session";
 
-/** 운영자와 이메일 회원의 재설정 경로를 유지하고 소셜 회원은 가입한 제공자를 안내한다. */
-function LoginMethod({ user }: { user: WebMember }) {
-  const reset = (
-    <Link href="/auth?mode=reset" prefetch={false}>
-      이메일 계정 비밀번호 재설정
-    </Link>
-  );
-  if (user.role === "OPERATOR") return reset;
-  return (
-    <AccountMethod user={user}>
-      {(account) => (
-        <div>
-          <p>
-            로그인 방법 · <strong>{account ? socialNames[account.provider] : "이메일"}</strong>
-          </p>
-          {account ? (
-            <p>비밀번호는 {socialNames[account.provider]} 계정에서 관리해 주세요.</p>
-          ) : (
-            reset
-          )}
-        </div>
-      )}
-    </AccountMethod>
-  );
-}
+// 실제 편집 화면이 없는 경로에서만 지역 선택 안내가 필요하다.
+const MemberRegionPage = dynamic(() =>
+  import("./member/region-page").then((page) => page.MemberRegionPage),
+);
 
 /** 권한 밖의 URL로 이동했을 때 현재 계정으로 이용 가능한 홈을 안내한다. */
 export function AccessDenied({ role }: { role: Role }) {
@@ -76,17 +49,9 @@ export function RoleArea({
   children?: React.ReactNode;
 }) {
   const user = useWebMember();
-  const params = useSearchParams();
   if (!user) return null;
   const { role } = user;
   if (!canVisit(role, path)) return <AccessDenied role={role} />;
-  if (
-    path === "/account" &&
-    role !== "OPERATOR" &&
-    params.getAll("state").length === 1 &&
-    params.get("state") === "alerts"
-  )
-    return <MemberAlertSettings />;
   if (children) return children;
   // 실제 업무 화면은 권한 확인 뒤에만 마운트한다. 미연동 경로는 준비 중 안내를 유지한다.
   if (
@@ -114,7 +79,7 @@ export function RoleArea({
       </ServiceNotice>
     );
   }
-  if (path !== home && path !== "/account") {
+  if (path !== home) {
     const title = pageLabel(role, path);
     return (
       <ServiceNotice
@@ -151,31 +116,24 @@ export function RoleArea({
   ];
   return (
     <MemberFrame user={user} title={pageLabel(role, path)}>
-      {path === "/account" ? (
-        <>
-          {role === "INSTRUCTOR" && <AccountContact user={user} />}
-          <WebMemberCard accountSettings={<LoginMethod user={user} />} />
-        </>
-      ) : (
-        <section className="mail-card">
-          <nav aria-label="회원 메뉴" className="role-menu">
-            {menu
-              .filter((item) => canVisit(role, item))
-              .map((item) => (
-                <Link key={item} href={item} prefetch={false}>
-                  {pageLabel(role, item)}
-                  <ChevronRight size={17} aria-hidden="true" />
-                </Link>
-              ))}
-            {role !== "OPERATOR" && (
-              <Link href="/jobs">
-                공고 둘러보기
-                <ArrowRight size={17} aria-hidden="true" />
+      <section className="mail-card">
+        <nav aria-label="회원 메뉴" className="role-menu">
+          {menu
+            .filter((item) => canVisit(role, item))
+            .map((item) => (
+              <Link key={item} href={item} prefetch={false}>
+                {pageLabel(role, item)}
+                <ChevronRight size={17} aria-hidden="true" />
               </Link>
-            )}
-          </nav>
-        </section>
-      )}
+            ))}
+          {role !== "OPERATOR" && (
+            <Link href="/jobs">
+              공고 둘러보기
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          )}
+        </nav>
+      </section>
     </MemberFrame>
   );
 }
