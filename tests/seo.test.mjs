@@ -585,3 +585,11 @@ test("회원·운영자의 하위 경로도 운영 빌드에서 시연용 기록
     assert.equal(new Set(visible).size, 1, suffix);
   }
 });
+
+test("운영에서는 검토용 약관을 요청해도 현행 가입 설정만 표시한다",async () => {
+  for (const state of ["consents", "consents-changed"]) {
+    const { body } = await request("/auth?mode=signup&state=" + state);
+    assert.ok(!body.includes("실제 가입이나 정보 저장은"));
+    assert.ok(!body.includes("만 19세 이상입니다."));
+  }
+});

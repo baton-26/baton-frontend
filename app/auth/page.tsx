@@ -13,7 +13,23 @@ import { previewOptions } from "@/app/_preview";
 
 /** 로그인과 회원가입 화면을 표시한다. */
 async function Screen({ searchParams }: PageProps<"/auth">) {
-  const { role, mode } = await previewOptions(searchParams, "owner");
+  const { role, mode, state } = await previewOptions(searchParams, "owner");
+  // 현행 약관과 호환되지 않는 시안은 실제 가입 및 소셜 인증 처리와 분리한다.
+  if (
+    process.env.NODE_ENV === "development" &&
+    mode === "signup" &&
+    (state === "consents" || state === "consents-changed") &&
+    !(await hasWebSessionCookie())
+  ) {
+    const { SignupPreview } =
+      await import("@/components/consents/signup-preview");
+    return (
+      <SignupPreview
+        initialRole={role}
+        simulateRevision={state === "consents-changed"}
+      />
+    );
+  }
   const requested = (await searchParams).returnTo;
   const returnTo = returnPath(requested);
   const signupEnabled =
