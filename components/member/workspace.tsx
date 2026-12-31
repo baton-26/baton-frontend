@@ -1,14 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { roleHome } from "@/app/_lib/access";
 import { ApiError } from "@/app/_lib/api/problem";
 import type { WebMember } from "@/app/_lib/api/session";
 import { useSessionError, useWebMember } from "../web-session";
-import { NotificationLink } from "./notification-link";
-import { BatonBrand } from "../site-footer";
-import "./workspace.css";
+import { MemberFrame } from "./member-frame";
 
 /** 현재 화면에서 진행 중인 사용자 요청 하나를 관리한다. 취소된 요청은 다음 화면을 변경하지 않는다. */
 export function useMemberAction(onConflict?: () => void) {
@@ -137,78 +133,32 @@ export function MemberWorkspace<T>({
   }, [user, handleError, load, attempt]);
   if (!user) return null;
   return (
-    <div className="member-workspace cf-form-page">
-      <header className="member-topbar">
-        <BatonBrand href="/" service />
-        <nav className="member-actions" aria-label="내 메뉴">
-          {user.role !== "OPERATOR" && (
-            <Link href={roleHome[user.role]} prefetch={false}>
-              내 홈
-            </Link>
-          )}
-          {user.role !== "OPERATOR" && (
-            <Link href="/interviews" prefetch={false}>
-              내 면접
-            </Link>
-          )}
-          {user.role === "OPERATOR" && (
-            <>
-              <Link href="/admin" prefetch={false}>
-                업무 현황
-              </Link>
-              <Link href="/admin/verifications" prefetch={false}>
-                인증 검수
-              </Link>
-              <Link href="/admin/jobs" prefetch={false}>
-                모집 공고
-              </Link>
-              <Link href="/admin/matches/search" prefetch={false}>
-                매칭 관리
-              </Link>
-              <Link href="/admin/reports" prefetch={false}>
-                신고 관리
-              </Link>
-              <Link href="/admin/matches" prefetch={false}>
-                채용 이의
-              </Link>
-              <Link href="/admin/email-deliveries" prefetch={false}>
-                이메일 발송 실패
-              </Link>
-            </>
-          )}
-          {showInbox && user.role !== "OPERATOR" && (
-            <NotificationLink user={user} />
-          )}
-          <Link href="/account" prefetch={false}>
-            내 계정
-          </Link>
-        </nav>
-      </header>
-      <main className="member-content">
-        <div className="member-heading">
-          <h1>{title}</h1>
-          <p>{description}</p>
-        </div>
-        {controls}
-        {!result ? (
-          <p role="status">불러오는 중…</p>
-        ) : "error" in result ? (
-          <section className="cf-card member-stack">
-            <p role="alert">{result.error}</p>
-            <button
-              className="svc-btn outline"
-              onClick={() => {
-                setResult(undefined);
-                setAttempt((n) => n + 1);
-              }}
-            >
-              다시 시도
-            </button>
-          </section>
-        ) : (
-          children(user, result.data)
-        )}
-      </main>
-    </div>
+    <MemberFrame
+      user={user}
+      title={title}
+      description={description}
+      showInbox={showInbox}
+    >
+      {controls}
+      {!result ? (
+        <p className="member-loading" role="status">불러오는 중…</p>
+      ) : "error" in result ? (
+        <section className="cf-card member-stack member-load-error">
+          <p role="alert">{result.error}</p>
+          <button
+            type="button"
+            className="svc-btn outline"
+            onClick={() => {
+              setResult(undefined);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            다시 시도
+          </button>
+        </section>
+      ) : (
+        children(user, result.data)
+      )}
+    </MemberFrame>
   );
 }

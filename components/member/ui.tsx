@@ -1,7 +1,7 @@
 "use client";
 import { NotificationBell } from "./notification-bell";
 
-import Image from "next/image";
+import { BatonBrand } from "../site-footer";
 import { MobileMenuDrawer } from "../mobile-menu-drawer";
 import Link from "next/link";
 import {
@@ -52,20 +52,6 @@ export const Action = ({
       {children}
     </button>
   );
-/** 사이드바에 바톤 홈 링크를 표시한다. */
-const BrandMark = () => (
-  <Link href="/" className="svc-brand">
-    <span className="svc-brand-icon">
-      <Image
-        src="/brand/baton-approved-icon.jpeg"
-        width={40}
-        height={40}
-        alt=""
-      />
-    </span>
-    <b>바톤</b>
-  </Link>
-);
 const navItems = [
   { label: "홈", href: "/instructor", icon: House },
   { label: "공고 둘러보기", href: "/jobs", icon: FileText },
@@ -92,7 +78,7 @@ export function InstructorFrame({
   return (
     <div className="svc-app svc2-app">
       <aside className="svc-sidebar svc2-sidebar">
-        <BrandMark />
+        <BatonBrand href="/" service />
         <div className="svc-side-label">강사님 메뉴</div>
         <nav aria-label="강사 메뉴">
           {navItems.map(({ label, href, icon: Icon }) => (
@@ -171,18 +157,4 @@ export function Heading({
     </div>
   );
 }
-/** 상태를 색과 텍스트로 함께 표시한다. */
-export function Pill({
-  children,
-  tone = "blue",
-}: {
-  children: React.ReactNode;
-  tone?: string;
-}) {
-  return (
-    <span className={`svc-status ${tone}`}>
-      <span />
-      {children}
-    </span>
-  );
-}
+export { StatusBadge as Pill } from "../status-badge";

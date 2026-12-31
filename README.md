@@ -31,6 +31,22 @@
 - 운영 빌드와 Vercel 미리보기 배포에서는 개발용 세션을 발급하거나 읽지 않습니다. 실제 로그인에는 같은 출처의 `/api/v1` 경로를 Spring Boot로 연결하는 환경이 필요합니다.
 - Node.js 26에서 `node --test tests/api.test.mjs tests/access.test.mjs`로 API와 역할별 접근 규칙을 확인합니다.
 
+## 전체 테스트와 CI
+
+Node.js 26에서 다음 순서로 실행합니다. [GitHub Actions CI](.github/workflows/ci.yml)도 `develop`과 `release` 대상 PR 및 `develop` 푸시에서 같은 검사를 수행합니다.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npm test
+```
+
+- `npm run typecheck`는 Next.js 라우트 타입을 먼저 생성하므로 첫 빌드 전에도 실행할 수 있습니다.
+- `npm test`는 `tests/` 아래의 모든 `*.test.mjs`를 실행합니다. 웹 응답 테스트는 직전 프로덕션 빌드를 사용하므로 앱 코드를 바꿨다면 먼저 다시 빌드하세요.
+- CI는 회원가입, 구글·네이버 로그인과 검색 소유 확인 태그를 켠 상태에서도 웹 응답을 한 번 더 검사합니다. 이 단계에서만 테스트용 설정을 사용하며 실제 로그인이나 메일 발송은 하지 않습니다.
+
 ## 검색 노출과 로컬 검증
 
 [공개 페이지 목록](app/_lib/seo.ts)에 등록한 홈, 원장 이용 안내, 강사 이용 안내만 [사이트맵](app/sitemap.ts)에 포함합니다. 대표 주소는 `https://www.baton26.kr`로 고정합니다. [robots.txt](app/robots.ts)는 검색로봇이 각 화면의 `noindex`를 읽을 수 있게 합니다. 회원의 접근 권한은 기존 세션과 권한 검사로 확인합니다.
@@ -39,14 +55,13 @@
 - [Next.js 설정](next.config.ts)에서 첫 HTML의 `head`에 검색 정보를 포함합니다. 응답을 늦추지 않도록 메타데이터를 정할 때는 요청의 쿼리와 쿠키만 확인하고 외부 API를 호출하지 않습니다.
 - HTML 태그로 사이트 소유를 확인할 때는 운영 환경에 `GOOGLE_SITE_VERIFICATION` 또는 `NAVER_SITE_VERIFICATION`을 설정합니다. 발급된 태그의 공개 `content` 값만 넣습니다. 값이 없거나 공백이면 해당 태그를 생략합니다. Vercel에서 EC2로 이전할 때도 서버 실행 환경에 같은 값을 전달하고, 비회원 홈에서 태그를 다시 확인합니다.
 
-`npm ci` 후 아래 명령으로 로컬 서버를 실행합니다.
+위 빌드 후 웹 응답 테스트만 실행할 수도 있습니다.
 
 ```sh
-npm run build
-npm run start -- --hostname 127.0.0.1 --port 13669
+node --test tests/seo.test.mjs
 ```
 
-다른 터미널에서 같은 소유 확인 환경변수로 `node --test tests/seo.test.mjs`를 실행합니다. 기본 검증에서는 두 변수를 비워 둡니다. [검사 코드](tests/seo.test.mjs)는 로컬 서버의 실제 응답만 확인합니다. 검색엔진 소유 확인과 사이트맵 제출은 운영 배포 후 별도로 진행합니다.
+[검사 코드](tests/seo.test.mjs)가 `127.0.0.1`의 빈 포트에서 Next.js 서버를 열고 완료 후 종료합니다. 별도 터미널에서 서버를 실행할 필요가 없습니다. 검색엔진 소유 확인과 사이트맵 제출은 운영 배포 후 별도로 진행합니다.
 
 ## Docker로 실행하기
 

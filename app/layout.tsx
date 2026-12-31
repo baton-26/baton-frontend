@@ -49,7 +49,7 @@ export default function RootLayout({
             </Suspense>
           )}
           <div className="baton-route-content">{children}</div>
-          <SiteFooter />
+          <SiteFooter siteOrigin={siteOrigin} />
         </div>
       </body>
     </html>

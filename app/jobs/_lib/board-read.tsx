@@ -77,23 +77,27 @@ export function BoardPending({
   failed: boolean;
   retry: () => void;
 }) {
-  if (!failed)
-    return (
-      <p className="jb-empty" role="status">
-        공고를 불러오고 있어요.
-      </p>
-    );
   return (
-    <div className="jb-panel jb-error">
+    <div className="jb-panel jb-state">
       <strong>바톤　/　공고 둘러보기</strong>
-      <h2 role="alert">공고를 불러오지 못했어요</h2>
-      <p>연결 상태를 확인한 뒤 다시 시도해 주세요.</p>
-      <button className="svc-btn primary" type="button" onClick={retry}>
-        다시 시도하기
-      </button>
-      <Link className="svc-btn outline" href="/jobs" prefetch={false}>
-        공고 목록으로
-      </Link>
+      <div role={failed ? "alert" : "status"}>
+        <h2>{failed ? "공고를 불러오지 못했어요" : "공고를 불러오고 있어요"}</h2>
+        <p>
+          {failed
+            ? "연결 상태를 확인한 뒤 다시 시도해 주세요."
+            : "잠시만 기다려 주세요."}
+        </p>
+      </div>
+      {failed && (
+        <>
+          <button className="svc-btn primary" type="button" onClick={retry}>
+            다시 시도하기
+          </button>
+          <Link className="svc-btn outline" href="/jobs" prefetch={false}>
+            공고 목록으로
+          </Link>
+        </>
+      )}
     </div>
   );
 }

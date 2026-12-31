@@ -1,5 +1,31 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test, { after, before } from "node:test";
+
+const hostname = "127.0.0.1";
+const server = createServer();
+let app;
+
+/** 다른 서버를 건드리지 않도록 OS가 배정한 로컬 포트에서 이번 빌드만 실행한다. */
+async function startTestServer() {
+  process.env.NODE_ENV = "production";
+  const { default: next } = await import("next");
+  server.listen(0, hostname);
+  await once(server, "listening");
+  app = next({ dev: false, hostname, port: server.address().port });
+  await app.prepare();
+  server.on("request", app.getRequestHandler());
+}
+
+/** 준비나 검증이 실패해도 이 테스트가 연 서버와 Next.js 자원을 정리한다. */
+async function stopTestServer() {
+  await server[Symbol.asyncDispose]();
+  await app?.close();
+}
+
+before(startTestServer, { timeout: 30_000 });
+after(stopTestServer);
 
 const origin = "https://www.baton26.kr";
 const defaultTitle = "바톤 | 학원과 강사를 잇는 비공개 매칭";
@@ -31,7 +57,8 @@ const pages = [
 
 /** 운영 주소로 요청을 보내거나 리다이렉트를 따라가지 않고 로컬 빌드만 읽는다. */
 async function request(path, headers = {}, status = 200) {
-  const response = await fetch("http://127.0.0.1:13669" + path, {
+  const url = `http://${hostname}:${server.address().port}${path}`;
+  const response = await fetch(url, {
     headers: { "User-Agent": "Yeti/1.1", ...headers },
     redirect: "manual",
     signal: AbortSignal.timeout(5000),
@@ -134,7 +161,7 @@ test("홈 WebSite의 발행자는 공개된 사업장과 한국어 고객센터�
 
 test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행자 정보와 일치한다", async () => {
   const { body } = await request("/");
-  const { address, email, telephone, legalName } = websiteFrom(body).publisher;
+  const { address, email, telephone, legalName, url } = websiteFrom(body).publisher;
   const phone = telephone.replace(/^\+82-/, "0");
   const mail = 'href="mailto:' + email + '"';
   const footer = body.match(/<footer\b[^>]*class="site-footer business-footer"[^>]*>.*?<\/footer>/s)?.[0];
@@ -145,6 +172,7 @@ test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행�
   assert.match(footer, /<dt>사업자등록번호<\/dt><dd>\d{3}-\d{2}-\d{5}<\/dd>/);
   assert.match(footer, /<dt>유료직업소개사업 등록번호<\/dt><dd>제[\d-]+호<\/dd>/);
   assert.ok(footer.includes([address.addressRegion, address.addressLocality, address.streetAddress].join(" ")));
+  assert.ok(footer.includes('href="' + url + '">' + new URL(url).host + "</a>"));
   assert.ok(footer.includes('href="tel:' + phone.replaceAll("-", "") + '"'));
   assert.ok(footer.includes(">" + phone + "</a>"));
   assert.ok(footer.includes(mail + ">" + email + "</a>"));
@@ -152,6 +180,8 @@ test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행�
 
   const auth = await request("/auth");
   assert.ok(auth.body.includes('class="auth-help-link" ' + mail));
+  const header = auth.body.match(/<header\b.*?<\/header>/s)?.[0];
+  assert.ok(header?.includes('href="/jobs">공고 둘러보기</a>'));
   const privacy = await request("/legal/privacy?tab=privacy");
   const article = privacy.body.match(/<article\b.*?<\/article>/s)?.[0];
   assert.ok(article?.includes(mail + ">" + email + "</a>"));

@@ -1,23 +1,192 @@
-:root {
-  --muted-foreground: #58667e;
-  --baton-surface: #fff;
-  --baton-background: #f5f7fb;
-  --baton-border: #e0e6f0;
-  --baton-muted: #58667e;
-  --baton-ink: #182139;
-  --baton-stroke: #e0e6f0;
+/* 기본 작업과 보조 동작은 크기를 공유하고 색상으로 우선순위를 구분한다. */
+.baton-shell :is(.cf-button, .svc-btn, .auth-submit, .button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--control-radius);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  transition: background-color 160ms, border-color 160ms, color 160ms;
 }
+.baton-shell :is(.cf-button, .svc-btn, .auth-submit, .button) svg {
+  flex-shrink: 0;
+}
+.baton-shell :is(.cf-button.primary, .svc-btn.primary, .auth-submit) {
+  background: var(--baton-blue);
+  color: white;
+  border: 1px solid transparent;
+}
+.baton-shell :is(.cf-button.primary, .svc-btn.primary, .auth-submit):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--baton-link);
+}
+.baton-shell :is(.cf-button, .svc-btn).outline {
+  background: var(--baton-surface);
+  color: var(--baton-body);
+  border: 1px solid var(--baton-border);
+}
+/* Tailwind의 동명 유틸리티가 보조 버튼에 두 번째 테두리를 그리지 않게 한다. */
+.baton-shell :is(.cf-button, .svc-btn).outline:not(:focus-visible) {
+  outline: none;
+}
+.baton-shell :is(.cf-button, .svc-btn).quiet {
+  color: var(--baton-body);
+  background: transparent;
+}
+.baton-shell :is(.cf-button, .svc-btn):is(.outline, .quiet):hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--baton-link);
+  border-color: var(--baton-blue);
+  background: var(--baton-tint);
+}
+.baton-shell .svc-btn:is(.danger, .destructive) {
+  background: var(--baton-danger);
+  border: 1px solid transparent;
+  color: white;
+}
+.baton-shell .svc-btn:is(.danger, .destructive):hover:not(:disabled) {
+  background: #922934;
+}
+.baton-shell .svc-btn.success {
+  color: white;
+  background: var(--baton-success);
+  border: 1px solid transparent;
+}
+.baton-shell .svc-btn.success:hover:not(:disabled) {
+  background: #104d40;
+}
+.baton-shell :is(.svc-btn, .cf-button, .auth-submit):is(:disabled, [aria-disabled="true"]) {
+  color: var(--baton-muted);
+  background: var(--baton-background);
+  border-color: var(--baton-border);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.baton-shell :is(.svc-status, .member-badge, .work-priority) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: 20px;
+  max-width: 100%;
+  white-space: normal;
+}
+.svc-status > span {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.baton-shell :is(.svc-status.blue, .member-badge) {
+  color: var(--baton-link);
+  background: var(--baton-tint);
+}
+.baton-shell .svc-status.green {
+  color: var(--baton-success);
+  background: #e9f8f2;
+}
+.baton-shell :is(.svc-status.amber, .work-priority) {
+  color: var(--baton-warning);
+  background: #fff4df;
+}
+.baton-shell .svc-status.red {
+  color: var(--baton-danger);
+  background: #fff2f1;
+}
+.baton-shell .svc-status.gray {
+  color: var(--baton-muted);
+  background: var(--baton-background);
+}
+.baton-shell :is(.svc-panel, .cf-card, .member-content .mail-card, .jb-panel) {
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--baton-border);
+  background: var(--baton-surface);
+}
+.baton-shell :is(.cf-dialog, .member-dialog) {
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  color: var(--baton-ink);
+  padding: clamp(20px, 4vw, 28px);
+  max-block-size: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.baton-shell :is(.cf-dialog, .member-dialog)::backdrop {
+  background: rgb(24 33 57 / 48%);
+  backdrop-filter: none;
+}
+.baton-shell :is(.cf-dialog, .member-dialog) h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.baton-shell :is(.cf-field, .svc-field, .auth-field, .admin-field)
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select, .cf-popover-trigger) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  border-radius: var(--control-radius);
+  border-color: var(--baton-border);
+  color: var(--baton-ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.baton-shell :is(.cf-field, .svc-field, .auth-field, .admin-field)
+  :is(input, select, textarea, .cf-popover-trigger):focus-visible {
+  border-color: var(--baton-blue);
+}
+.baton-shell :is(.cf-field, .svc-field, .auth-field, .admin-field)
+  :is(input, select, textarea, .cf-popover-trigger)[aria-invalid="true"] {
+  border-color: var(--baton-danger);
+  box-shadow: 0 0 0 2px #b4384014;
+}
+.baton-shell :is(.member-check, .auth-options, .auth-consents, .cf-check, .cf-choice-options, .jb-filters, .svc-field, .admin-field, .admin-check-list)
+  :is(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  accent-color: var(--baton-blue);
+  cursor: pointer;
+}
+.baton-shell input[type="checkbox"][aria-invalid="true"]:not(:focus-visible) {
+  outline: 2px solid var(--baton-danger);
+  outline-offset: 1px;
+}
+.baton-shell :is(.cf-field, .auth-field, .svc-field) :is(input, textarea)::placeholder {
+  color: var(--baton-muted);
+  opacity: 1;
+}
+.baton-shell :is(.svc-empty-state, .rec-empty, .svc2-empty, .jb-empty) {
+  overflow-wrap: anywhere;
+  border-radius: var(--panel-radius);
+}
+
 .baton-shell :is(h1, h2, h3, p, button, label, dt, dd) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .baton-shell :is(input, textarea, select, button, a):focus-visible {
-  outline: 3px solid #4564de;
+  outline: 3px solid var(--baton-blue);
   outline-offset: 3px;
 }
 .baton-shell .svc-page-heading h1 {
-  font-size: clamp(22px, 2.4vw, 28px);
-  line-height: 1.43;
+  font-size: var(--page-title);
+  line-height: var(--page-leading);
   font-weight: 700;
 }
 .baton-shell .svc-page-heading p,
@@ -28,8 +197,6 @@
 }
 .baton-shell
   :is(
-    .svc-btn,
-    .auth-submit,
     .auth-role-cards button,
     .auth-mode-tabs a,
     .svc2-account-nav button
@@ -37,10 +204,10 @@
   min-height: 48px;
   white-space: normal;
 }
-.baton-shell .svc-panel h2 {
-  font-size: 20px;
+.baton-shell :is(.svc-panel, .cf-card) h2 {
+  font-size: var(--panel-title);
   font-weight: 700;
-  line-height: 28px;
+  line-height: 26px;
   letter-spacing: -0.025em;
 }
 .baton-shell
@@ -56,7 +223,7 @@
   line-height: 20px;
 }
 .baton-shell :is(.svc-field input, .auth-field input) {
-  height: 48px;
+  min-height: var(--control-height);
   min-width: 0;
 }
 .auth-options,
@@ -106,6 +273,7 @@
   padding: 70px 16px;
 }
 .mail-card {
+  width: 100%;
   max-width: 552px;
   margin: auto;
   padding: 36px;
@@ -189,9 +357,6 @@
   }
   .mail-card h1 {
     font-size: 22px;
-  }
-  .baton-shell .svc-panel h2 {
-    font-size: 18px;
   }
   .baton-shell input:not([type="checkbox"], [type="radio"]),
   .baton-shell select,
@@ -495,18 +660,28 @@
   min-height: 48px;
   justify-content: center;
 }
-.auth-topbar .auth-home,
-.auth-topbar .auth-route-label {
+.auth-help-link > span:last-child {
   display: none;
 }
 @media (max-width: 760px) {
-  .auth-prototype .auth-layout .auth-aside {
-    display: none;
-  }
   .auth-prototype .auth-layout {
-    width: 100%;
-    padding: 24px 16px 36px;
+    width: min(100%, 572px);
+    padding: 20px 16px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .auth-prototype .auth-layout .auth-aside {
     display: block;
+    max-width: none;
+    padding: 18px;
+    background: var(--baton-background);
+    border: 1px solid var(--baton-border);
+    border-radius: var(--panel-radius);
+  }
+  .auth-prototype .auth-aside h2 {
+    font-size: 24px;
+    line-height: 1.35;
   }
   .auth-prototype .auth-card {
     width: 100%;
@@ -515,28 +690,36 @@
   .auth-prototype .auth-topbar {
     min-height: 64px;
     width: calc(100% - 32px);
-    gap: 8px;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .auth-topbar:has(.auth-home) :is(nav, .auth-help-link) {
+  .auth-topbar nav {
+    display: flex;
+    margin-left: auto;
+  }
+  .auth-topbar .auth-help-link {
+    display: inline-flex;
+    margin: 0;
+  }
+  .auth-topbar nav a:not([href="/jobs"]),
+  .auth-help-link > span:first-child {
     display: none;
   }
-  .auth-topbar .auth-home {
-    display: inline-flex;
-    margin-left: auto;
-    padding-inline: 12px;
-  }
-  .auth-topbar .auth-route-label {
+  .auth-help-link > span:last-child {
     display: inline;
-    font-size: 13px;
+  }
+  .baton-shell :is(.svc-btn, .cf-button, .auth-submit, .button) {
+    padding-inline: 12px;
   }
 }
 @media (max-width: 680px) {
   .auth-prototype .auth-social-grid {
     grid-template-columns: 1fr;
   }
-  .auth-prototype .auth-social-grid button:disabled {
+  .auth-prototype .auth-social-grid button {
     justify-content: flex-start;
     padding-inline: 14px;
+    flex-direction: row;
   }
   .auth-social-grid small {
     display: block;

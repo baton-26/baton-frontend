@@ -440,16 +440,14 @@ function AuthForm({
     <div className="auth-prototype">
       <header className="auth-topbar">
         <BatonBrand href="/" service />
-        <span className="auth-route-label">바톤 계정</span>
-        <Link href="/" className="svc-btn outline auth-home">
-          메인으로
-        </Link>
         <nav aria-label="로그인 안내">
           <Link href={`/guide?role=${role}`}>이용 방법</Link>
           <Link href="/legal/privacy">개인정보 안내</Link>
+          <Link href="/jobs">공고 둘러보기</Link>
         </nav>
         <a className="auth-help-link" href={support.emailHref}>
-          도움이 필요하신가요?
+          <span>도움이 필요하신가요?</span>
+          <span>고객센터</span>
         </a>
       </header>
       {verification ? (
@@ -472,11 +470,11 @@ function AuthForm({
               <LockKeyhole size={22} />
             </span>
             <span className="svc-label">비공개 조건 매칭</span>
-            <h1>
+            <h2>
               필요한 조건부터
               <br />
               차근차근 연결해요.
-            </h1>
+            </h2>
             <p>
               면접 일정이 확정되고 양쪽이 각각 동의하기 전까지 상대의 이름과
               연락처는 공개되지 않습니다.

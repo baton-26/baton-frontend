@@ -11,7 +11,7 @@ import {
   type PrivatePath,
   type Role,
 } from "@/app/_lib/access";
-import { BatonBrand } from "./site-footer";
+import { MemberFrame } from "./member/member-frame";
 import { ServiceNotice } from "./service-notice";
 import { BackButton } from "./page-recovery";
 import { useWebMember, WebMemberCard } from "./web-session";
@@ -150,45 +150,32 @@ export function RoleArea({
     "/account",
   ];
   return (
-    <div className="auth-prototype">
-      <header className="auth-topbar">
-        <BatonBrand href="/" service />
-      </header>
-      <main className="mail-stage">
-        {path === "/account" ? (
-          <>
-            {role === "INSTRUCTOR" && <AccountContact user={user} />}
-            <WebMemberCard accountSettings={<LoginMethod user={user} />} />
-          </>
-        ) : (
-          <section className="mail-card">
-            <span className="mail-label">
-              {role === "OPERATOR"
-                ? "운영 관리"
-                : role === "INSTRUCTOR"
-                  ? "강사 서비스"
-                  : "원장 서비스"}
-            </span>
-            <h1>{pageLabel(role, path)}</h1>
-            <nav aria-label="회원 메뉴" className="role-menu">
-              {menu
-                .filter((item) => canVisit(role, item))
-                .map((item) => (
-                  <Link key={item} href={item} prefetch={false}>
-                    {pageLabel(role, item)}
-                    <ChevronRight size={17} aria-hidden="true" />
-                  </Link>
-                ))}
-              {role !== "OPERATOR" && (
-                <Link href="/jobs">
-                  공고 둘러보기
-                  <ArrowRight size={17} aria-hidden="true" />
+    <MemberFrame user={user} title={pageLabel(role, path)}>
+      {path === "/account" ? (
+        <>
+          {role === "INSTRUCTOR" && <AccountContact user={user} />}
+          <WebMemberCard accountSettings={<LoginMethod user={user} />} />
+        </>
+      ) : (
+        <section className="mail-card">
+          <nav aria-label="회원 메뉴" className="role-menu">
+            {menu
+              .filter((item) => canVisit(role, item))
+              .map((item) => (
+                <Link key={item} href={item} prefetch={false}>
+                  {pageLabel(role, item)}
+                  <ChevronRight size={17} aria-hidden="true" />
                 </Link>
-              )}
-            </nav>
-          </section>
-        )}
-      </main>
-    </div>
+              ))}
+            {role !== "OPERATOR" && (
+              <Link href="/jobs">
+                공고 둘러보기
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            )}
+          </nav>
+        </section>
+      )}
+    </MemberFrame>
   );
 }

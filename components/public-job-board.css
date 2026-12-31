@@ -1,9 +1,9 @@
 .jb {
-  --ink: #19233b;
-  --muted: #58667d;
-  --line: #dce3ee;
-  --blue: #405edb;
-  background: #f7f8fc;
+  --ink: var(--baton-ink);
+  --muted: var(--baton-muted);
+  --line: var(--baton-border);
+  --blue: var(--baton-blue);
+  background: var(--baton-background);
   color: var(--ink);
   min-height: 75vh;
   font-family: inherit;
@@ -347,7 +347,7 @@
   color: #7c8ba6;
 }
 .jb-empty {
-  padding: 58px 20px;
+  padding: clamp(24px, 4vw, 48px) 20px;
   text-align: center;
 }
 .jb-empty svg {
@@ -362,7 +362,16 @@
   font-size: 14px;
 }
 .jb-empty button {
-  padding: 12px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  min-height: var(--control-height);
+  border-radius: var(--control-radius);
+  background: var(--blue);
+  color: white;
+  font-weight: 700;
+}
+.jb-empty button:hover {
+  background: var(--baton-link);
 }
 .jb-mobile-filter,
 .jb-apply {
@@ -647,33 +656,32 @@
   }
 }
 
-.jb-error {
-  max-width: 680px;
+.jb-panel.jb-state {
+  max-width: 552px;
   margin: 12px auto;
-  padding: clamp(20px, 5vw, 44px);
-  text-align: center;
+  padding: var(--panel-padding);
+  text-align: start;
 }
-.jb-error strong,
+.jb-state strong,
 .jb-region-retry {
   color: var(--blue);
   font-size: 13px;
 }
-.jb-error h2 {
-  font-size: 20px;
-  font-weight: 750;
-  margin-block: 18px 8px;
+.jb-state h2 {
+  font-size: var(--panel-title);
+  font-weight: 700;
+  margin-block: 8px;
   line-height: 1.4;
 }
-.jb-error p {
-  color: var(--muted);
+.jb-state p {
+  color: var(--baton-body);
   font-size: 14px;
-  margin-bottom: 20px;
+  line-height: 1.6;
 }
-.jb-error .svc-btn {
+.jb-state .svc-btn {
   display: flex;
   width: 100%;
-  min-height: 48px;
-  margin-top: 10px;
+  margin-top: 16px;
 }
 .jb-pager {
   display: flex;
