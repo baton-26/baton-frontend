@@ -40,33 +40,8 @@ export function BatonBrand({
   );
 }
 
-const identity = {
-  상호명: business.name,
-  대표자: business.representative,
-  "사업장 주소": business.fullAddress,
-};
-
-const registrations = {
-  사업자등록번호: business.registrationNumber,
-  "유료직업소개사업 등록번호": business.agencyRegistrationNumber,
-};
-
-/** Present business details with their labels in a consistent reading order. */
-function BusinessFields({ fields }: { fields: Record<string, string> }) {
-  return (
-    <dl className="bf-fields">
-      {Object.entries(fields).map(([label, value]) => (
-        <div className="bf-field" key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** Keep navigation, business identification, and quiet contact links together in the footer. */
-export function SiteFooter() {
+export function SiteFooter({ siteOrigin }: { siteOrigin: string }) {
   return (
     <footer className="site-footer business-footer">
       <div className="bf-nav-band">
@@ -85,34 +60,47 @@ export function SiteFooter() {
       </div>
       <div className="bf-wrap">
         <div className="bf-body">
-          <div className="bf-brand">
-            <BatonBrand href="/#top" />
-            <p>학원과 강사를 잇는 비공개 매칭, 바톤</p>
-          </div>
+          <BatonBrand href="/#top" />
           <section className="bf-business" aria-labelledby="bf-company-title">
             <h2 id="bf-company-title">사업자 정보</h2>
-            <div className="bf-columns">
-              <BusinessFields fields={identity} />
-              <BusinessFields fields={registrations} />
-            </div>
+            <dl className="bf-identity">
+              <div>
+                <dt>상호명</dt>
+                <dd>{business.name}</dd>
+              </div>
+              <div>
+                <dt>대표자</dt>
+                <dd>{business.representative}</dd>
+              </div>
+              <div>
+                <dt>사업자등록번호</dt>
+                <dd>{business.registrationNumber}</dd>
+              </div>
+            </dl>
+            <dl className="bf-details">
+              <div>
+                <dt>사업장 주소</dt>
+                <dd>{business.fullAddress}</dd>
+              </div>
+              <div>
+                <dt>유료직업소개사업 등록번호</dt>
+                <dd>{business.agencyRegistrationNumber}</dd>
+              </div>
+            </dl>
+            <a className="bf-site" href={siteOrigin}>
+              {new URL(siteOrigin).host}
+            </a>
           </section>
         </div>
         <div className="bf-bottom">
-          <span className="bf-copyright">
-            <span>© 2026 {business.alternateName}.</span>{" "}
-            <span>모두의 다음을 잇다.</span>
-          </span>
           <div className="bf-contact" role="group" aria-label="고객센터">
-            <a
-              className="bf-phone"
-              href={support.phoneHref}
-              aria-label={`바톤 고객센터 전화 ${support.phone}`}
-            >
+            <strong>고객센터</strong>
+            <a href={support.phoneHref} aria-label={`바톤 고객센터 전화 ${support.phone}`}>
               {support.phone}
             </a>
-            <span aria-hidden="true">·</span>
             <a href={support.emailHref}>{support.email}</a>
           </div>
+          <span>© 2026 {business.alternateName}. 모두의 다음을 잇다.</span>
         </div>
       </div>
     </footer>

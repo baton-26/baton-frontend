@@ -161,7 +161,7 @@ test("홈 WebSite의 발행자는 공개된 사업장과 한국어 고객센터�
 
 test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행자 정보와 일치한다", async () => {
   const { body } = await request("/");
-  const { address, email, telephone, legalName } = websiteFrom(body).publisher;
+  const { address, email, telephone, legalName, url } = websiteFrom(body).publisher;
   const phone = telephone.replace(/^\+82-/, "0");
   const mail = 'href="mailto:' + email + '"';
   const footer = body.match(/<footer\b[^>]*class="site-footer business-footer"[^>]*>.*?<\/footer>/s)?.[0];
@@ -172,6 +172,7 @@ test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행�
   assert.match(footer, /<dt>사업자등록번호<\/dt><dd>\d{3}-\d{2}-\d{5}<\/dd>/);
   assert.match(footer, /<dt>유료직업소개사업 등록번호<\/dt><dd>제[\d-]+호<\/dd>/);
   assert.ok(footer.includes([address.addressRegion, address.addressLocality, address.streetAddress].join(" ")));
+  assert.ok(footer.includes('href="' + url + '">' + new URL(url).host + "</a>"));
   assert.ok(footer.includes('href="tel:' + phone.replaceAll("-", "") + '"'));
   assert.ok(footer.includes(">" + phone + "</a>"));
   assert.ok(footer.includes(mail + ">" + email + "</a>"));
@@ -179,6 +180,8 @@ test("푸터의 사업자 정보와 각 화면의 고객센터 링크가 발행�
 
   const auth = await request("/auth");
   assert.ok(auth.body.includes('class="auth-help-link" ' + mail));
+  const header = auth.body.match(/<header\b.*?<\/header>/s)?.[0];
+  assert.ok(header?.includes('href="/jobs">공고 둘러보기</a>'));
   const privacy = await request("/legal/privacy?tab=privacy");
   const article = privacy.body.match(/<article\b.*?<\/article>/s)?.[0];
   assert.ok(article?.includes(mail + ">" + email + "</a>"));
