@@ -101,8 +101,30 @@ a {
 button {
   font: inherit;
 }
+.skip-to-content {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 1000;
+  max-width: calc(100% - 24px);
+  padding: 12px 18px;
+  border-radius: var(--control-radius);
+  background: var(--baton-link);
+  color: white;
+  font-weight: 700;
+}
+.skip-to-content:not(:focus) {
+  transform: translateY(calc(-100% - 24px));
+}
+.baton-shell:not(:has(main)) .skip-to-content {
+  display: none;
+}
+.baton-shell main[tabindex="-1"]:focus-visible {
+  outline: 3px solid var(--baton-blue);
+  outline-offset: -3px;
+}
 .site-header {
-  height: 76px;
+  container: home-header / inline-size;
+  min-height: 76px;
   border-bottom: 1px solid #edf0f5;
   background: #fff;
 }
@@ -114,8 +136,15 @@ button {
   display: flex;
   align-items: center;
 }
+.header-inner {
+  min-height: inherit;
+  height: auto;
+  column-gap: 8px;
+}
 .brand {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   min-height: 44px;
   align-items: center;
   gap: 9px;
@@ -141,8 +170,9 @@ button {
 }
 .main-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 34px;
+  gap: 4px 34px;
   margin: 0 auto;
   padding-left: 95px;
   color: #59647a;
@@ -163,6 +193,7 @@ button {
 .header-actions {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 23px;
   font-size: 14px;
   font-weight: 700;
@@ -563,6 +594,7 @@ button {
   width: min(690px, 100%);
   min-height: 68px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 19px;
@@ -604,21 +636,29 @@ button {
   background: #71809e;
 }
 .flow-track {
-  width: 132px;
-  height: 1px;
-  position: relative;
-  border-top: 1px dashed #aab5cc;
+  display: flex;
+  align-items: center;
+  min-width: min(132px, 100%);
+  max-width: 100%;
   text-align: center;
 }
+.flow-track::before,
+.flow-track::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed #aab5cc;
+}
 .flow-track span {
-  position: relative;
-  top: -12px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
   padding: 0 7px;
   background: #fbfcff;
   color: var(--baton-muted, #4f5c73);
   font-size: 10px;
 }
 .flow-result {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
   padding: 6px 9px;
   border-radius: 6px;
   color: #3e60da;
@@ -858,7 +898,7 @@ button {
 }
 @media (max-width: 900px) {
   .main-nav {
-    gap: 18px;
+    gap: 4px 18px;
     padding-left: 25px;
     font-size: 12px;
   }
@@ -883,7 +923,7 @@ button {
 }
 @media (max-width: 680px) {
   .site-header {
-    height: 64px;
+    min-height: 64px;
     position: relative;
     z-index: 5;
   }
@@ -891,12 +931,19 @@ button {
   .footer-inner {
     width: calc(100% - 40px);
   }
+  .header-inner {
+    width: calc(100% - 32px);
+    padding-block: 6px;
+  }
   .brand {
     font-size: 20px;
   }
   .header-actions {
     margin-left: auto;
-    margin-right: 12px;
+  }
+  .baton-shell .header-actions .button {
+    padding-inline: 8px;
+    gap: 4px;
   }
   .header-actions .login-link {
     display: none;
@@ -916,13 +963,15 @@ button {
   }
   .main-nav {
     position: absolute;
-    top: 63px;
-    max-height: calc(100dvh - 63px);
+    top: 100%;
+    max-height: calc(100dvh - 100%);
+    overscroll-behavior: contain;
     overflow-y: auto;
     left: 0;
     right: 0;
     display: none;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 0;
     padding: 7px 20px 12px;
@@ -1075,19 +1124,16 @@ button {
     height: 20px;
   }
   .flow-track {
-    width: auto;
-    min-width: 57px;
-    flex: 1;
+    min-width: min(8em, 100%);
+    flex: 1 1 auto;
   }
   .flow-track span {
     font-size: 9px;
     padding: 0 3px;
-    white-space: nowrap;
   }
   .flow-result {
     padding: 5px 6px;
     font-size: 9px;
-    white-space: nowrap;
   }
   .audience-section {
     padding: 0 0 65px;
@@ -1182,6 +1228,24 @@ button {
     flex-basis: 100%;
     margin-left: 0;
     gap: 20px 22px;
+  }
+}
+/* 글자를 키워 로고와 시작 버튼을 나란히 놓기 어려울 때만 두 줄로 나눈다. */
+@media (max-width: 680px) {
+  @container home-header (width < 20em) {
+    .header-inner:has(.header-actions) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 44px;
+      row-gap: 6px;
+    }
+    .header-inner .header-actions {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    .header-actions .button {
+      width: 100%;
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {

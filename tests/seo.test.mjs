@@ -308,6 +308,38 @@ test("세션 쿠키가 있는 요청의 검색 제외 설정이 다음 비회원
   }
 });
 
+test("공개 화면의 첫 조작 요소는 본문 바로가기이며 공고 제목과 필터도 본문 안에 있다", async () => {
+  for (const path of ["/", "/auth", "/jobs", "/guide?role=owner", "/legal/privacy"]) {
+    const { body } = await request(path);
+    const control = body.match(/<(?:a|button|input|select|textarea)\b[^>]*>[^<]*/)?.[0];
+    assert.match(control ?? "", /^<button\b[^>]*>본문 바로가기$/, path);
+    const mains = body.match(/<main\b[^>]*>[\s\S]*?<\/main>/g) ?? [];
+    assert.equal(mains.length, 1, path);
+    if (path !== "/jobs") continue;
+    assert.match(mains[0], /<h1>강사 채용공고<\/h1>/);
+    assert.match(mains[0], /<button\b[^>]*aria-expanded="false"[^>]*aria-controls="job-filters"/);
+    assert.match(mains[0], /<aside\b[^>]*id="job-filters"/);
+    assert.match(mains[0], /<h2\b[^>]*aria-live="polite"/);
+  }
+});
+
+test("로그인과 가입의 필수 입력 및 선택 동의를 구분한다", async () => {
+  const signup = process.env.BATON_SIGNUP_ENABLED === "true";
+  for (const path of signup ? ["/auth", "/auth?mode=signup"] : ["/auth"]) {
+    const { body } = await request(path);
+    const fields = body.match(/<input\b[^>]*>/g) ?? [];
+    for (const type of ["email", "password"]) {
+      const input = fields.find((field) => field.includes(`type="${type}"`));
+      assert.match(input ?? "", /\srequired\b/);
+      assert.ok(input.includes(`aria-labelledby="auth-${type}-label"`));
+      assert.ok(body.includes(`id="auth-${type}-label"`));
+    }
+    const checks = fields.filter((field) => field.includes('type="checkbox"'));
+    assert.deepEqual(checks.map((field) => /\srequired\b/.test(field)),
+      path === "/auth" ? [false] : [true, false]);
+  }
+});
+
 test("운영 게시판은 미리보기 주소와 쿠키에도 목록 HTML과 RSC에 예시를 보내지 않는다", async () => {
   const preview = "/jobs?mode=preview&role=instructor";
   for (const [path, headers] of [

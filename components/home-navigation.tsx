@@ -81,7 +81,7 @@ function MemberHeaderActions({
           ref={trigger}
           aria-label={`${member.name} 계정 메뉴`}
           aria-expanded={open}
-          aria-controls="member-account-panel"
+          aria-controls={open ? "member-account-panel" : undefined}
           onClick={() => setOpen(!open)}
         >
           <span className="member-avatar">{member.name[0]}</span>
