@@ -25,4 +25,14 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
+      - run: npm test
+      - name: 회원가입·소셜 로그인과 검색 소유 확인 태그를 켠 상태 검증
+        run: node --test tests/seo.test.mjs
+        env:
+          BATON_SIGNUP_ENABLED: 'true'
+          BATON_GOOGLE_ENABLED: 'true'
+          BATON_NAVER_ENABLED: 'true'
+          GOOGLE_SITE_VERIFICATION: ci-google-check
+          NAVER_SITE_VERIFICATION: ci-naver-check
