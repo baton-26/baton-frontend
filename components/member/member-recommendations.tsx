@@ -36,6 +36,11 @@ export function RecommendationInbox() {
     <MemberWorkspace
       title={user?.role === "OWNER" ? "추천된 강사" : "추천 공고"}
       description="원장과 강사에게 동시에 추천되며 응답 기한이 같아요."
+      controls={
+        <Link className="svc-btn outline" href="/proposals?tab=past" prefetch={false}>
+          지난 추천 보기
+        </Link>
+      }
       load={page}
     >
       {(member, data) => <List user={member} initial={data} />}

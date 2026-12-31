@@ -40,18 +40,32 @@ export function Proposals({
   return (
     <div className="rec-page">
       {jobId && (
-        <Link href={"/owner/jobs/" + jobId} className="svc-back" prefetch={false}>
+        <Link
+          href={"/owner/jobs/" + jobId}
+          className="svc-back"
+          prefetch={false}
+        >
           <ArrowLeft size={16} aria-hidden />
           {publicNumber(jobId)} 구인 상세
         </Link>
       )}
       <Heading
         eyebrow={owner ? "원장 서비스" : "강사 서비스"}
-        title={owner ? (jobId ? "추천된 익명 강사" : "추천함") : "추천 공고함"}
+        title={
+          past
+            ? "지난 추천"
+            : owner
+              ? jobId
+                ? "추천된 익명 강사"
+                : "추천함"
+              : "추천 공고함"
+        }
         description={
-          owner
-            ? "공고 조건에 맞는 강사를 바톤이 추천해요. 양쪽이 면접을 희망하면 일정을 조율해요."
-            : "바톤이 희망 조건에 맞는 공고를 추천해요. 조건을 살펴보고 면접 의사를 선택해 주세요."
+          past
+            ? "응답이 끝난 추천을 확인할 수 있어요."
+            : owner
+              ? "공고 조건에 맞는 강사를 바톤이 추천해요. 양쪽이 면접을 희망하면 일정을 조율해요."
+              : "바톤이 희망 조건에 맞는 공고를 추천해요. 조건을 살펴보고 면접 의사를 선택해 주세요."
         }
       />
       <nav className="rec-tabs" aria-label="추천 구분">
@@ -83,18 +97,22 @@ export function Proposals({
             <div>
               <h2>
                 {past
-                  ? "지난 추천"
+                  ? owner
+                    ? "추천 강사"
+                    : "추천 공고"
                   : owner
                     ? jobId
                       ? "이 공고에 추천된 강사"
                       : "내 공고에 추천된 강사"
                     : "나에게 추천된 공고"}
               </h2>
-              <p>
-                {owner
-                  ? recommendationGuide
-                  : "원장과 강사에게 동시에 추천되며 응답 기한이 같아요"}
-              </p>
+              {!past && (
+                <p>
+                  {owner
+                    ? recommendationGuide
+                    : "원장과 강사에게 동시에 추천되며 응답 기한이 같아요"}
+                </p>
+              )}
             </div>
             <Pill>
               {shown.length}

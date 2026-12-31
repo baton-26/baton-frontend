@@ -34,7 +34,7 @@ export function ResponseBadge({ status }: Pick<Recommendation, "status">) {
             : "blue"
       }
     >
-      {matchStatusLabels[status]}
+      {status === "unmatched" ? "매칭되지 않았습니다" : matchStatusLabels[status]}
     </Pill>
   );
 }
@@ -154,14 +154,14 @@ export function EmptyRecommendations({
       </span>
       <h2>
         {past
-          ? "지난 추천이 없어요"
+          ? "아직 지난 추천이 없어요."
           : owner
             ? "조건에 맞는 강사를 찾고 있어요"
             : "아직 추천된 공고가 없어요"}
       </h2>
       <p>
         {past
-          ? "종료된 추천을 이곳에서 확인할 수 있어요."
+          ? "종료된 추천이 여기에 표시돼요."
           : owner
             ? "추천할 강사를 찾으면 이곳과 알림함에 알려드려요."
             : "희망 조건을 등록해 두면 조건이 맞는 공고가 도착해요."}
