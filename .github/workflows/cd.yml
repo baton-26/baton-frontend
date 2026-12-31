@@ -57,7 +57,8 @@ jobs:
           account=$(aws sts get-caller-identity --query Account --output text)
           registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
           image="$registry/$REPOSITORY:$GITHUB_SHA"
-          docker build --platform linux/amd64 --tag "$image" .
+          docker build --platform linux/amd64 --build-arg BATON_DEPLOYMENT_ID="$GITHUB_SHA" --tag "$image" .
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$GITHUB_SHA"
           export DOCKER_CONFIG="$RUNNER_TEMP/baton-docker"
           mkdir -m 700 "$DOCKER_CONFIG"
           trap 'docker logout "$registry" >/dev/null' EXIT

@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
 
+// 같은 release 이미지를 다시 실행해도 브라우저의 파일·서버 요청은 같은 버전을 가리킨다.
+const deploymentId =
+  process.env.BATON_DOCKER === "1" && process.env.BATON_DEPLOYMENT_ID
+    ? process.env.BATON_DEPLOYMENT_ID
+    : undefined;
+if (deploymentId && !/^[a-f0-9]{40}$/.test(deploymentId)) {
+  throw new Error("배포 버전에는 전체 Git 커밋 SHA가 필요합니다.");
+}
+
 const nextConfig: NextConfig = {
+  ...(deploymentId ? { deploymentId } : {}),
   // Docker 이미지에만 독립 실행 서버를 포함하고 Vercel과 로컬 빌드 방식은 유지한다.
   output: process.env.BATON_DOCKER === "1" ? "standalone" : undefined,
   cacheComponents: true,

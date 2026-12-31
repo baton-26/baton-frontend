@@ -88,3 +88,11 @@ docker run --rm -p 127.0.0.1:13000:3000 baton-front:stage3
 4. Docker 상태와 Nginx를 거친 홈·정적 파일 응답을 검증합니다. Actions 성공과 SSM 최종 결과를 모두 확인합니다. 실패하면 마지막 정상 이미지로 복귀하지만 해당 CD는 실패로 남습니다. 첫 배포에 실패하면 해당 앱을 중지합니다. 시간 초과나 취소 시 기존 명령 ID로 상태를 확인합니다.
 
 이 워크플로는 Vercel 연결, 도메인과 인증서를 변경하지 않습니다.
+
+### Docker에서 프론트엔드를 전환할 때
+
+Release CD는 이미지 태그와 동일한 전체 커밋 SHA를 `BATON_DEPLOYMENT_ID` 빌드 인수로 전달합니다. [Next.js 배포 버전](https://nextjs.org/docs/app/api-reference/config/next-config-js/deploymentId)은 이미지 안에 고정됩니다. 일반 로컬 빌드와 Vercel 설정은 유지합니다. 식별자를 생략한 로컬 이미지는 기존 단일 배포 시험에만 사용합니다.
+
+서버에서 [Blue-Green 전환 도구](https://github.com/baton-26/baton-backend/blob/develop/infra/scripts/bluegreen/README.md)를 별도로 설치하고 활성화해야 합니다. 기존 화면도 버전이 있어야 하므로 최초 전환 전에 현재 서비스에 식별자가 포함된 이미지를 먼저 배포합니다. 새 문서 요청은 최신 앱으로, 이전 탭의 버전이 붙은 정적 파일과 화면 이동·서버 액션 요청은 직전 앱으로 보냅니다. Spring API와 로그인 세션은 그대로 유지합니다.
+
+직전 버전 한 개를 다음 프론트 배포 준비 또는 운영자의 정리 시점까지 보존합니다. 그보다 오래된 탭이나 명시적인 새로고침까지 입력 유지를 보장하지 않습니다. 운영 전 로컬에서 서로 다른 두 빌드로 기존 탭의 공고 입력·저장 및 새 탭의 조회를 확인합니다. 구버전과 신버전 모두 같은 Spring API와 호환돼야 합니다.
