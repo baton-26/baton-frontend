@@ -12,7 +12,7 @@ export const publicPages = {
     url: siteOrigin,
     title: "바톤 | 학원 강사 구인구직·비공개 매칭",
     description:
-      "바톤은 근무 조건에 맞춰 학원에는 강사를, 강사에게는 채용 공고를 추천합니다. 서로의 조건을 익명으로 확인하고 양쪽 모두 면접을 원하면 일정을 조율합니다.",
+      "바톤은 학원과 강사의 근무 조건을 바탕으로 채용을 연결하는 비공개 매칭 서비스입니다. 서로 동의하면 면접까지 이어집니다.",
   },
   owner: {
     url: `${siteOrigin}/guide?role=owner`,

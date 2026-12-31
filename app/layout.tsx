@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { currentPreview } from "@/app/jobs/_lib/preview-store";
 import { PreviewNotice } from "@/components/preview-notice";
 import type { Metadata, Viewport } from "next";
-import { brandIcon, siteOrigin } from "@/app/_lib/seo";
+import { siteOrigin } from "@/app/_lib/seo";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 import "@/components/baton-prototype.css";
@@ -20,7 +20,6 @@ export const metadata: Metadata = {
   title: "바톤 | 학원과 강사를 잇는 비공개 매칭",
   description:
     "바톤은 학원과 강사가 근무 조건을 먼저 확인하고 면접까지 이어가는 비공개 매칭 서비스입니다.",
-  icons: { icon: brandIcon },
   // 새 회원 화면에 별도 설정이 없어도 기본적으로 검색에서 제외한다.
   robots: { index: false, follow: false },
 };
