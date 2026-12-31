@@ -5,11 +5,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-fund --no-audit
 COPY . .
-RUN BATON_DOCKER=1 npm run build
+# Release CD가 ECR 태그와 같은 공개 SHA를 전달한다. 기존 로컬 빌드에서는 생략할 수 있다.
+ARG BATON_DEPLOYMENT_ID
+RUN BATON_DOCKER=1 BATON_DEPLOYMENT_ID="$BATON_DEPLOYMENT_ID" npm run build
 
 FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+ARG BATON_DEPLOYMENT_ID
+LABEL org.opencontainers.image.revision="$BATON_DEPLOYMENT_ID"
 
 # Next.js가 런타임 캐시를 쓸 수 있도록 하고, 별도로 배포되는 두 정적 경로도 포함한다.
 COPY --from=build --chown=node:node /app/.next/standalone ./
