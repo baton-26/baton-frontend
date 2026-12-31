@@ -332,6 +332,12 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
       )}
       {row.due && <p>확인 기한 · {deadline(row.due)}</p>}
       {row.confirmed && <p>확정 · {moment(row.confirmed)}</p>}
+      {(row.status === "HIRED" || row.status === "AWAITING_CONFIRMATION") && (
+        <p className="member-response">
+          양쪽의 공개 동의가 유지되면 채용 확정 후 최대 7일간 상대 연락처를
+          볼 수 있어요. 차단·정지·탈퇴 등으로 열람 권한이 사라지면 즉시 비공개로 바뀌어요.
+        </p>
+      )}
       <div className="member-actions">
         <button
           disabled={action.busy}

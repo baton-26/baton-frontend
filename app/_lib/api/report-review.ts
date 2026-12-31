@@ -47,6 +47,21 @@ export function reports(
     cursor,
   );
 }
+/** 파기된 사본은 현재 공고나 프로필로 복원하지 않는다. 일반 사본은 필수 조건을 모두 검증한다. */
+function reportConditions(value: unknown) {
+  const snap = record(value);
+  if (snap.erased === true) return null;
+  return {
+    region: str(snap.region),
+    job: {
+      과목: codes(subjects, snap.subjects),
+      "수강 대상": codes(grades, snap.grades),
+      ...publicJob(snap.job),
+    },
+    teacher: publicTeacher(snap.instructor),
+  };
+}
+
 /** 신고가 접수된 시점의 익명 조건과 처리에 필요한 이력만 읽는다. */
 export async function reportDetail(
   user: WebMember,
@@ -60,9 +75,15 @@ export async function reportDetail(
     }),
   );
   if (d.id !== id) throw invalidResponse(200);
-  const snap = record(d.reportedSnapshot),
+  const conditions = reportConditions(d.reportedSnapshot),
     decision = d.decision === null ? null : record(d.decision),
     measure = d.measure === null ? null : record(d.measure);
+  // 매칭 조건만 사라진 신고에는 작성자가 입력한 사유와 처리 결과가 남아 있다.
+  const erased =
+    !conditions &&
+    d.status === "RESOLVED" &&
+    d.reason === "파기됨" &&
+    decision?.resolution === "파기됨";
   return {
     id,
     number: str(d.reportNo),
@@ -71,14 +92,8 @@ export async function reportDetail(
     mine: d.handler === user.id,
     category: label(categories, str(d.category)),
     type: label(reportTypes, str(d.reportType)),
-    reason: str(d.reason),
-    region: str(snap.region),
-    job: {
-      과목: codes(subjects, snap.subjects),
-      "수강 대상": codes(grades, snap.grades),
-      ...publicJob(snap.job),
-    },
-    teacher: publicTeacher(snap.instructor),
+    reason: erased ? null : str(d.reason),
+    conditions,
     history: array(d.history, (v) => {
       const h = record(v);
       return { type: str(h.type), at: str(h.at) };
@@ -86,9 +101,9 @@ export async function reportDetail(
     decision: decision
       ? {
           조치: label(measures, str(decision.action)),
-          "처리 근거": str(decision.resolution),
-          "전달한 답변": str(decision.reporterReply),
-          "내부 기록": nullable(decision.internalNote),
+          "처리 근거": erased ? null : str(decision.resolution),
+          "전달한 답변": erased ? null : str(decision.reporterReply),
+          "내부 기록": erased ? null : nullable(decision.internalNote),
         }
       : null,
     measure: measure

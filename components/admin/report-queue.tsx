@@ -39,8 +39,9 @@ export async function readReport(
   signal: AbortSignal,
 ) {
   const item = await reportDetail(user, id, signal);
-  const [region] = await resolveRegions(user, [item.region], signal);
-  return { ...item, region: region.label };
+  if (!item.conditions) return item;
+  const [region] = await resolveRegions(user, [item.conditions.region], signal);
+  return { ...item, conditions: { ...item.conditions, region: region.label } };
 }
 /** 처리 근거와 전달용 답변, 운영 메모를 별도 필드에 저장한다. */
 export function CaseEditor({
@@ -91,15 +92,25 @@ export function CaseEditor({
         <p>
           {item.category} · {item.type}
         </p>
-        <h3>신고 사유</h3>
-        <p>{item.reason}</p>
-        <details>
-          <summary>신고 당시 익명 조건</summary>
-          <h3>공고 조건</h3>
-          <Facts rows={{ "근무 지역": item.region, ...item.job }} />
-          <h3>강사 조건</h3>
-          <Facts rows={item.teacher} />
-        </details>
+        {item.reason === null ? (
+          <p>보관 기간이 지나 신고 사유와 처리 근거, 답변 원문이 삭제됐어요.</p>
+        ) : (
+          <>
+            <h3>신고 사유</h3>
+            <p>{item.reason}</p>
+          </>
+        )}
+        {item.conditions ? (
+          <details>
+            <summary>신고 당시 익명 조건</summary>
+            <h3>공고 조건</h3>
+            <Facts rows={{ "근무 지역": item.conditions.region, ...item.conditions.job }} />
+            <h3>강사 조건</h3>
+            <Facts rows={item.conditions.teacher} />
+          </details>
+        ) : (
+          <p>이 회차의 익명 조건은 더 이상 보관하지 않아요.</p>
+        )}
         <details>
           <summary>매칭 진행 이력</summary>
           {item.history.map((event, i) => (
@@ -170,7 +181,11 @@ export function CaseEditor({
       ) : (
         <section className="cf-card member-stack">
           <h2>처리 결과</h2>
-          {item.decision && <Facts rows={item.decision} />}
+          {item.decision && (
+            <Facts
+              rows={item.reason === null ? { 조치: item.decision.조치 } : item.decision}
+            />
+          )}
           {measure && (
             <>
               <p>
@@ -180,7 +195,8 @@ export function CaseEditor({
               </p>
               {measure.revokedAt ? (
                 <p>
-                  {moment(measure.revokedAt)} 해제 · {measure.reason}
+                  {moment(measure.revokedAt)} 해제 ·{" "}
+                  {measure.reason === "파기됨" ? "해제 사유 보관 기간 종료" : measure.reason}
                 </p>
               ) : (
                 measure.kind === "SUSPENSION" && (
