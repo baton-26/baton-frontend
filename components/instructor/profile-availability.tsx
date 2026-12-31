@@ -1,4 +1,5 @@
-import { asMinutes, asTime, weekdays } from "@/app/_lib/api/profile-input";
+import { useId } from "react";
+import { asMinutes, asTime, timeIssue, weekdays } from "@/app/_lib/api/profile-input";
 import type { Slot } from "@/app/_lib/api/instructor-profile";
 import { BulkActions, ConditionField } from "../condition-controls";
 
@@ -14,6 +15,7 @@ export function ProfileAvailability({
   onChange: (next: Slot[]) => void;
   error: (key: string) => string | undefined;
 }) {
+  const id = useId();
   const active = weekdays
     .map((_, index) => index + 1)
     .filter((day) => slots.some((slot) => slot.weekday === day));
@@ -70,6 +72,8 @@ export function ProfileAvailability({
         const name = weekdays[day - 1] + "요일";
         const rows = slots.filter((slot) => slot.weekday === day);
         const issue = error("day" + day);
+        const problem = issue ? timeIssue(rows, day) : undefined;
+        const errorId = id + "-day-" + day;
         return (
           <div key={day} className="member-list-item member-stack">
             <div className="member-row">
@@ -86,6 +90,7 @@ export function ProfileAvailability({
             </div>
             {rows.map((slot, index) => {
               const label = name + " " + (index + 1);
+              const invalid = problem?.slot === slot ? problem.field : undefined;
               return (
                 <div key={index} className="cf-grid">
                   <label>
@@ -93,6 +98,8 @@ export function ProfileAvailability({
                     <input
                       type="time"
                       aria-label={label + " 시작 시간"}
+                      aria-invalid={invalid === "start" || undefined}
+                      aria-describedby={invalid === "start" ? errorId : undefined}
                       value={asTime(slot.startMin)}
                       onChange={(event) =>
                         update(slot, {
@@ -108,6 +115,8 @@ export function ProfileAvailability({
                     ) : (
                       <input
                         aria-label={label + " 종료 시간"}
+                        aria-invalid={invalid === "end" || undefined}
+                        aria-describedby={invalid === "end" ? errorId : undefined}
                         type="time"
                         value={asTime(slot.endMin)}
                         onChange={(event) =>
@@ -148,7 +157,7 @@ export function ProfileAvailability({
               );
             })}
             {issue && (
-              <p className="cf-error" role="alert">
+              <p className="cf-error" role="alert" id={errorId}>
                 {issue}
               </p>
             )}

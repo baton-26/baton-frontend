@@ -23,6 +23,7 @@ export function CodeField({
       <select
         disabled={disabled}
         aria-label={name}
+        aria-invalid={error ? true : undefined}
         value={value ?? ""}
         onChange={(e) => change(e.target.value)}
       >
@@ -60,6 +61,7 @@ export function Entry({
 }) {
   const attrs = {
     "aria-label": name,
+    "aria-invalid": error ? true : undefined,
     value: value ?? "",
     maxLength: max,
     disabled,

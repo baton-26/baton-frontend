@@ -33,18 +33,27 @@ export function asMinutes(value: string) {
 }
 
 /** 같은 요일만 정렬해서 비교한다. 끝과 시작이 같은 인접 수업은 허용한다. */
-export function timeError(slots: Slot[], day: number) {
+export function timeIssue(slots: Slot[], day: number) {
   const entries = slots
     .filter((slot) => slot.weekday === day)
     .sort((a, b) => a.startMin - b.startMin);
   for (const [index, slot] of entries.entries()) {
     if (slot.startMin < 0 || slot.endMin < 0)
-      return "시작과 종료 시간을 입력해 주세요.";
+      return {
+        slot,
+        field: slot.startMin < 0 ? "start" : "end",
+        message: "시작과 종료 시간을 입력해 주세요.",
+      };
     if (slot.endMin <= slot.startMin)
-      return "종료 시간은 시작 시간보다 늦어야 해요.";
+      return { slot, field: "end", message: "종료 시간은 시작 시간보다 늦어야 해요." };
     if (index > 0 && entries[index - 1].endMin > slot.startMin)
-      return "같은 요일의 시간대가 겹쳐요.";
+      return { slot, field: "start", message: "같은 요일의 시간대가 겹쳐요." };
   }
+}
+
+/** 기존 검토 요약에는 해당 요일의 오류 문구만 전달한다. */
+export function timeError(slots: Slot[], day: number) {
+  return timeIssue(slots, day)?.message;
 }
 
 /** 중지 상태의 임시 저장과 구직 시작·유지의 필수 입력을 구분한다. */

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   cleanContact,
+  contactChanged,
   contactErrors,
   personal,
   updateContact,
@@ -23,9 +25,7 @@ export function AccountContact({ user }: { user: WebMember }) {
   if (user.role !== "INSTRUCTOR") return null;
   const errors = attempted && input ? contactErrors(input) : undefined;
   const clean = input && cleanContact(input);
-  const original = saved && cleanContact(saved);
-  const changed =
-    clean?.name !== original?.name || clean?.phone !== original?.phone;
+  const changed = saved && input && contactChanged(saved, input);
   /** 조회와 저장이 성공했을 때만 입력과 비교 기준을 함께 갱신한다. */
   function accept(value: Awaited<ReturnType<typeof personal>>) {
     setSaved(value);
@@ -44,7 +44,7 @@ export function AccountContact({ user }: { user: WebMember }) {
     action.run(
       (signal) => updateContact(user, clean, signal),
       accept,
-      "저장했어요. 정보 공개가 필요한 면접에서 다시 동의해 주세요.",
+      "성명과 연락처를 저장했어요. 각 면접 상세에서 ‘내 공개 정보 확인’을 누르고 다시 동의해 주세요.",
     );
   }
   return (
@@ -118,6 +118,11 @@ export function AccountContact({ user }: { user: WebMember }) {
         </form>
       )}
       <ActionMessage action={action} />
+      {action.notice && (
+        <Link href="/interviews" className="member-chip" prefetch={false}>
+          면접 목록으로
+        </Link>
+      )}
       {action.error?.status === 409 && (
         <button className="member-chip" onClick={() => setPrompt("reload")}>
           최신 정보 불러오기

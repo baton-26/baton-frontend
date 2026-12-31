@@ -6,6 +6,8 @@ import {
   counterpart,
   review,
   personal,
+  cleanContact,
+  contactChanged,
   updateContact,
   relocate,
   type Review,
@@ -71,7 +73,7 @@ function usePrivateView(user: WebMember, id: string) {
       },
     );
   }
-  return { value, lost, hide, reveal };
+  return { value, lost, hide, reveal, clearLost: () => setLost(false) };
 }
 /** 현재 면접에서 동의할 내 정보와 상대 열람을 명확히 구분한다. */
 export function DisclosurePanel({
@@ -87,6 +89,7 @@ export function DisclosurePanel({
     [agree, setAgree] = useState(false);
   const [place, setPlace] = useState<string>(),
     [person, setPerson] = useState<Awaited<ReturnType<typeof personal>>>();
+  const [original, setOriginal] = useState<typeof person>();
   const [prompt, setPrompt] = useState(false),
     action = useMemberAction(),
     privateView = usePrivateView(user, id);
@@ -97,6 +100,7 @@ export function DisclosurePanel({
     setAgree(false);
     setPlace(undefined);
     setPerson(undefined);
+    setOriginal(undefined);
     setPrompt(false);
     action.clear();
   }
@@ -104,21 +108,37 @@ export function DisclosurePanel({
   function open() {
     reset();
     setSeen(undefined);
-    action.run((s) => review(user, id, s), setSeen);
+    action.run((s) => review(user, id, s), (next) => {
+      privateView.clearLost();
+      setSeen(next);
+    });
   }
-  /** 변경 후 회차와 동의 상태를 새로 읽는다. */
+  /** 연락처 변경 후 이전 미리보기는 버린다. 장소 변경은 일정 상세를 갱신한다. */
   function update() {
     setPrompt(false);
     privateView.hide();
-    if (person) action.run((s) => updateContact(user, person, s), refresh);
-    else if (seen && place !== undefined)
+    if (person && original && contactChanged(original, person)) {
+      action.run(
+        (s) => updateContact(user, cleanContact(person), s),
+        () => {
+          reset();
+          setSeen(undefined);
+        },
+        "성명과 연락처를 저장했어요. ‘내 공개 정보 확인’을 누르고 변경된 정보로 다시 동의해 주세요. 다른 면접도 각각 동의가 필요해요.",
+      );
+    } else if (seen && place !== undefined)
       action.run((s) => relocate(user, id, seen, place, s), refresh);
   }
   return (
     <fieldset className="cf-card member-stack" disabled={action.busy}>
       <h2>정보 공개 동의</h2>
-      {privateView.lost ? (
-        <p role="alert">공개 상태를 다시 확인해 주세요.</p>
+      {privateView.lost || (seen && !editing && action.error?.status === 404) ? (
+        <>
+          <p role="alert">상대 정보를 닫았어요. 공개 상태를 다시 확인해 주세요.</p>
+          <button className="svc-btn outline" onClick={open}>
+            공개 상태 다시 확인
+          </button>
+        </>
       ) : (
         <>
           <div className="member-actions">
@@ -169,7 +189,8 @@ export function DisclosurePanel({
                       className="svc-btn primary"
                       disabled={
                         !!person &&
-                        (!person.name.trim() || !person.phone.trim())
+                        (!person.name.trim() || !person.phone.trim() ||
+                          !original || !contactChanged(original, person))
                       }
                       onClick={() => setPrompt(true)}
                     >
@@ -198,7 +219,10 @@ export function DisclosurePanel({
                         className="svc-btn outline"
                         onClick={() => {
                           reset();
-                          action.run((s) => personal(user, s), setPerson);
+                          action.run((s) => personal(user, s), (contact) => {
+                            setOriginal(contact);
+                            setPerson(contact);
+                          });
                         }}
                       >
                         성명·연락처 수정
@@ -283,7 +307,7 @@ export function DisclosurePanel({
         >
           <p>
             {person
-              ? "정보를 변경하면 이전 동의가 종료돼요. 각 면접에서 다시 동의해 주세요."
+              ? "정보를 변경하면 내가 한 기존 동의가 종료돼요. 각 면접에서 다시 동의해 주세요."
               : "일정과 동의는 유지돼요. 장소 변경 사실을 강사에게 알려요."}
           </p>
         </ConfirmationDialog>
