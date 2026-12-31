@@ -98,6 +98,12 @@ function receipt(input: unknown) {
 }
 /** 서버의 신고 사유 길이 제한을 입력과 제출 단계에서 공유한다. */
 export const reportReasonLimit = 2000;
+
+/** 기한이 끝났다는 서버 응답만 구분한다. 권한 오류나 다른 충돌로 종료 시각을 추측하지 않는다. */
+export function reportPeriodEnded(error: ApiError | null) {
+  return error?.status === 409 && error.code === "REPORT_PERIOD_ENDED";
+}
+
 /** 신고 원문과 대상 사본을 클라이언트에서 합치지 않는다. */
 export async function submitReport(
   user: WebMember,
@@ -143,10 +149,13 @@ export async function reply(
     }),
   );
   if (d.reportNo !== reportNo) throw invalidResponse(200);
+  const status = choice(d.status, ["NEW", "REVIEWING", "RESOLVED"] as const);
+  const message = nullable(d.reporterReply);
   return {
     reportNo,
-    status: choice(d.status, ["NEW", "REVIEWING", "RESOLVED"] as const),
-    reporterReply: nullable(d.reporterReply),
+    status,
+    // 종결 후 서버가 원문을 대체한 표시값을 운영자의 답변으로 보여 주지 않는다.
+    reporterReply: status === "RESOLVED" && message !== "파기됨" ? message : null,
   };
 }
 /** 회원이 확인한 최종 제출에서만 비밀번호를 전송한다. */
