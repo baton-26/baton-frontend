@@ -18,6 +18,8 @@ export function ReportLookup({
   const [input, setInput] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof reply>>>();
   const [feedback, setFeedback] = useState("");
+  // 현재 화면에서 확인한 접수 번호만 기억한다. 브라우저 저장소나 URL에 남기지 않는다.
+  const [recent, setRecent] = useState<string[]>([]);
   const field = useRef<HTMLInputElement>(null);
   const number = receipt ?? input;
   const action = useMemberAction();
@@ -36,9 +38,22 @@ export function ReportLookup({
   }
 
   /** 이전 답변을 비우고 신고 접수와 별개로 본인에게 허용된 결과만 요청한다. */
-  function lookup() {
+  function lookup(value: string) {
+    if (action.busy) return;
+    const id = value.trim().toUpperCase();
     setResult(undefined);
-    action.run((signal) => reply(user, number, signal), setResult);
+    if (!receipt) {
+      setInput(id);
+      // 조회 권한이 달라졌을 수도 있어 이번 확인이 성공한 경우에만 다시 넣는다.
+      setRecent((items) => items.filter((item) => item !== id));
+    }
+    action.run(
+      (signal) => reply(user, id, signal),
+      (response) => {
+        setResult(response);
+        if (!receipt) setRecent((items) => [response.reportNo, ...items]);
+      },
+    );
   }
 
   return (
@@ -78,11 +93,12 @@ export function ReportLookup({
           type="button"
           className="svc-btn outline"
           disabled={action.busy || !number.trim()}
-          onClick={lookup}
+          onClick={() => lookup(number)}
         >
           {receipt ? "처리 결과 바로 조회" : "처리 결과 조회"}
         </button>
       </div>
+      {action.busy && <p role="status">처리 결과를 확인하고 있어요.</p>}
       {feedback && <p role="status">{feedback}</p>}
       <ActionMessage action={action} />
       {result && (
@@ -94,6 +110,39 @@ export function ReportLookup({
             <p>{result.reporterReply || "현재 확인할 수 있는 답변 원문이 없어요."}</p>
           )}
         </div>
+      )}
+      {!receipt && recent.length > 0 && (
+        <section className="member-stack" aria-label="이 화면에서 조회한 번호">
+          <h3>이 화면에서 조회한 번호</h3>
+          <p>번호를 누르면 최신 결과를 다시 조회해요. 새로고침하면 이 목록은 사라져요.</p>
+          <div className="member-actions">
+            {recent.map((id) => (
+              <button
+                type="button"
+                key={id}
+                className="svc-btn outline"
+                disabled={action.busy}
+                aria-label={id + " 다시 조회"}
+                onClick={() => lookup(id)}
+              >
+                {id}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="svc-btn outline"
+              disabled={action.busy}
+              onClick={() => {
+                setRecent([]);
+                setInput("");
+                setResult(undefined);
+                action.clear();
+              }}
+            >
+              조회 기록 지우기
+            </button>
+          </div>
+        </section>
       )}
     </div>
   );

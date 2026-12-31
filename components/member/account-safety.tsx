@@ -24,6 +24,10 @@ export function AccountSafety({
     "unblock" | "edit" | "review" | SafetyReport | null
   >(null);
   const [target, setTarget] = useState(data.targets[0]?.number ?? "");
+  const [filter, setFilter] = useState("전체");
+  const reports = data.reports.filter(
+    (row) => filter === "전체" || filter === row.status,
+  );
   const [reason, setReason] = useState("");
   const [request, setRequest] = useState("");
   const [pending, start] = useTransition();
@@ -68,6 +72,7 @@ export function AccountSafety({
         } else {
           const id = await fileReport(target, reason, request);
           if (!id) throw new Error();
+          setFilter("전체");
           setFeedback("신고를 접수했어요. 접수 번호 " + id);
         }
         setReason("");
@@ -109,7 +114,23 @@ export function AccountSafety({
       <section className="svc-panel member-safety">
         <h2>신고 처리 내역</h2>
         <p>신고를 선택하면 현재 처리 상태를 볼 수 있어요.</p>
-        {data.reports.map((row) => (
+        <label className="svc-field">
+          처리 상태
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          >
+            {["전체", "접수", "검토 중", "처리 완료"].map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <p role="status">
+          {reports.length
+            ? "신고 " + reports.length + "건"
+            : "해당하는 신고 내역이 없어요."}
+        </p>
+        {reports.map((row) => (
           <button
             className="member-report-row"
             key={row.id}
@@ -120,9 +141,12 @@ export function AccountSafety({
               <b>{row.category} 신고</b>
               <small>{row.id}</small>
             </span>
-            <Pill tone="amber">{row.status}</Pill>
+            <Pill tone={row.status === "처리 완료" ? "gray" : "amber"}>
+              {row.status}
+            </Pill>
           </button>
         ))}
+        <p>신고 종결 30일 후에는 신고 사유와 답변 등 원문이 삭제돼요.</p>
         {data.targets.length > 0 && (
           <Action
             variant="outline"
@@ -187,9 +211,11 @@ export function AccountSafety({
                   {dialog.target} · {dialog.category} 신고
                 </p>
                 <p>
-                  {dialog.status === "검토 중"
-                    ? "운영자가 신고 내용을 확인하고 있어요."
-                    : "신고를 접수했어요. 운영자가 내용을 확인할 예정이에요."}
+                  {dialog.status === "처리 완료"
+                    ? "처리 완료 후 보관 기간이 지나 답변 원문을 볼 수 없어요."
+                    : dialog.status === "검토 중"
+                      ? "운영자가 신고 내용을 확인하고 있어요."
+                      : "신고를 접수했어요. 운영자가 내용을 확인할 예정이에요."}
                 </p>
               </>
             ) : (
