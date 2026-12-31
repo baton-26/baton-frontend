@@ -52,7 +52,7 @@ export function AccountContact({ user }: { user: WebMember }) {
       className="mail-card account-contact cf-form-page"
       aria-label="강사 기본 정보"
     >
-      <h1>성명과 연락처</h1>
+      <h2>성명과 연락처</h2>
       <p>면접 일정이 확정되고 양쪽이 정보 공개에 동의하면 상대에게 보여요.</p>
       {!input ? (
         <button className="auth-submit" disabled={action.busy} onClick={reload}>

@@ -1,8 +1,3 @@
-.member-actions .member-chip[aria-current="page"] {
-  border-color: var(--cf-blue);
-  background: #edf2ff;
-  color: #304dc1;
-}
 .notice-items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -41,9 +36,6 @@
 .notice-entry time,
 .notice-copy > span {
   color: var(--cf-muted);
-}
-.member-topbar .member-actions a[href="/notifications"] {
-  gap: 5px;
 }
 @media (max-width: 660px) {
   .notice-entry {

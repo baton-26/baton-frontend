@@ -4,11 +4,11 @@
 .svc-auth-page,
 .svc-legal-page,
 .svc-design-index {
-  --s-blue: #3e60da;
-  --s-ink: #182139;
-  --s-muted: #748097;
-  --s-border: #e5e9f1;
-  --s-pale: #f5f7fb;
+  --s-blue: var(--baton-blue);
+  --s-ink: var(--baton-ink);
+  --s-muted: var(--baton-muted);
+  --s-border: var(--baton-border);
+  --s-pale: var(--baton-background);
   color: var(--s-ink);
   font-family: var(--font-noto-sans-kr), var(--font-geist-sans), sans-serif;
 }
@@ -225,9 +225,9 @@
   margin: 8px 0 0;
 }
 .svc-btn {
-  min-height: 42px;
+  min-height: var(--control-height);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   padding: 0 16px;
   display: inline-flex;
   align-items: center;
@@ -237,10 +237,10 @@
   background: var(--s-blue);
   color: #fff;
   font:
-    700 13px var(--font-noto-sans-kr),
+    700 var(--text-body) var(--font-noto-sans-kr),
     sans-serif;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
 }
 .svc-btn.primary {
   background: var(--s-blue);
@@ -254,9 +254,6 @@
   background: #fff;
   color: #41516e;
   border: 1px solid #dce2ec;
-}
-.svc-btn:hover {
-  filter: brightness(0.97);
 }
 .svc-notice {
   display: flex;
@@ -385,6 +382,10 @@
   margin: 0;
   font-weight: 700;
 }
+.svc-job-title > .svc-status,
+.svc-job-title > svg {
+  flex: none;
+}
 .svc-job-title > svg {
   margin-left: auto;
   color: var(--baton-muted, #4f5c73);
@@ -413,32 +414,6 @@
 .svc-job-bottom b {
   color: var(--baton-muted, #4f5c73);
   font-weight: 600;
-}
-.svc-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: 20px;
-  background: #eef2ff;
-  color: #3e60da;
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.svc-status > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.svc-status.amber {
-  background: #fff5e8;
-  color: #a36a12;
-}
-.svc-status.green {
-  background: #eaf7f0;
-  color: #31825e;
 }
 .svc-list-row {
   min-height: 59px;
@@ -1593,13 +1568,14 @@
     text-overflow: ellipsis;
   }
   .svc-notice {
-    align-items: flex-start;
-  }
-  .svc-notice p {
-    font-size: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 10px;
   }
   .svc-notice > a {
-    font-size: 10px;
+    grid-column: 2;
+    min-height: 44px;
   }
   .svc-actions.right {
     flex-wrap: wrap;

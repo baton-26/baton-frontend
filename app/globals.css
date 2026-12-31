@@ -40,13 +40,45 @@
   --secondary: #f2f5ff;
   --secondary-foreground: #3e60da;
   --muted: #f5f7fb;
-  --muted-foreground: #727d94;
+  --muted-foreground: #58667e;
   --accent: #edf1ff;
   --accent-foreground: #3e60da;
-  --border: #e6eaf2;
-  --input: #e6eaf2;
+  --border: #e0e6f0;
+  --input: #e0e6f0;
   --ring: #3e60da;
   --radius: 0.8rem;
+  /* 공개 화면과 실제 회원·미리보기에서 같은 Figma 색상과 크기를 사용한다. */
+  --baton-ink: var(--foreground);
+  --baton-body: #34425c;
+  --baton-muted: var(--muted-foreground);
+  --baton-subtle: var(--muted-foreground);
+  --baton-surface: var(--card);
+  --baton-background: var(--muted);
+  --baton-border: var(--border);
+  --baton-stroke: var(--border);
+  --baton-blue: var(--primary);
+  --baton-link: #304dbb;
+  --baton-tint: var(--accent);
+  --baton-success: #166754;
+  --baton-warning: #89510f;
+  --baton-danger: #b43840;
+  --control-height: 48px;
+  --control-radius: 10px;
+  --panel-radius: 16px;
+  --panel-padding: 24px;
+  --page-title: 28px;
+  --page-leading: 40px;
+  --panel-title: 18px;
+  --text-body: 15px;
+  --text-label: 13px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-title: 24px;
+    --page-leading: 34px;
+    --panel-padding: 20px;
+  }
 }
 
 * {
@@ -512,7 +544,7 @@ button {
   height: 1px;
   flex: 1;
   margin-left: 15px;
-  background: #e6eaf2;
+  background: var(--baton-border);
 }
 .step h3 {
   margin: 17px 0 7px;
@@ -1162,6 +1194,40 @@ button {
 }
 
 .route-loading,
+.member-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--panel-padding);
+  color: var(--baton-body);
+  background: var(--baton-surface);
+  border: 1px solid var(--baton-border);
+  border-radius: var(--panel-radius);
+  font-weight: 500;
+}
+.route-loading {
+  width: min(552px, 100% - 32px);
+  margin: auto;
+}
+.route-loading::before,
+.member-loading::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid var(--baton-border);
+  border-top-color: var(--baton-blue);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route-loading::before,
+  .member-loading::before {
+    animation: baton-loading 0.8s linear infinite;
+  }
+}
+@keyframes baton-loading {
+  to { transform: rotate(360deg); }
+}
 .missing-page {
   width: min(100% - 40px, 1120px);
   margin-inline: auto;

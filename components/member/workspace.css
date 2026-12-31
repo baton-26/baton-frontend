@@ -1,43 +1,140 @@
+/* 실제 로그인 화면에서도 시안과 같은 역할 메뉴와 콘텐츠 기준선을 유지한다. */
 .member-workspace {
-  background: #f6f8fc;
-  min-height: 100dvh;
-  font-size: 14px;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  flex: 1;
+  background: var(--baton-background);
+  font-size: var(--text-body);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.member-topbar {
+.member-sidebar {
+  grid-row: 1 / -1;
+  padding: 18px 16px;
+  background: var(--baton-surface);
+  border-right: 1px solid var(--baton-border);
+}
+.member-sidebar .svc-brand {
+  padding-inline: 10px;
+  margin-bottom: 26px;
+}
+.member-sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+.member-sidebar strong,
+.member-heading > span {
+  color: var(--baton-muted);
+  font-size: var(--text-label);
+  line-height: 20px;
+}
+.member-sidebar strong {
+  padding: 0 12px 8px;
+}
+.member-sidebar nav a,
+.member-site-link {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  border-radius: var(--control-radius);
+  color: var(--baton-body);
+  font-weight: 500;
+}
+.member-sidebar a:hover,
+.member-site-link:hover {
+  background: var(--baton-background);
+}
+.member-sidebar a[aria-current] {
+  font-weight: 700;
+  background: var(--baton-tint);
+  color: var(--baton-link);
+}
+.member-topbar,
+.member-shortcuts,
+.member-shortcuts a {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  background: white;
-  padding: 12px max(16px, calc((100% - 960px) / 2));
-  border-bottom: 1px solid var(--cf-border);
 }
-.member-topbar nav {
-  gap: 18px;
+.member-topbar {
+  min-height: 68px;
+  padding: 8px 32px;
+  background: var(--baton-surface);
+  border-bottom: 1px solid var(--baton-border);
+  font-size: 14px;
 }
-.member-topbar nav a {
-  display: inline-flex;
-  align-items: center;
+.member-home-link {
+  color: var(--baton-muted);
+}
+.member-location {
+  font-weight: 700;
+}
+.member-location::before {
+  content: "/";
+  font-weight: 400;
+  margin-right: 12px;
+  color: var(--baton-muted);
+}
+.member-shortcuts {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.member-shortcuts a {
+  justify-content: center;
+  gap: 6px;
   min-height: 44px;
-  color: #4f5c73;
-  font-weight: 600;
+  min-width: 44px;
+  padding: 6px 10px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--baton-border);
+  color: var(--baton-body);
+}
+.member-shortcuts a:last-child,
+.member-shortcuts a:hover {
+  background: var(--baton-tint);
+  color: var(--baton-link);
 }
 .member-content {
-  width: min(960px, 100% - 40px);
+  width: min(100%, 1200px);
+  min-width: 0;
   margin: 0 auto;
-  padding: 44px 0 80px;
+  padding: 28px 32px 64px;
+}
+.member-heading {
+  display: grid;
+  gap: 6px;
 }
 .member-heading h1 {
-  font-size: clamp(24px, 4vw, 32px);
-  letter-spacing: -0.04em;
-  line-height: 1.3;
+  font-size: var(--page-title);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: var(--page-leading);
 }
 .member-heading p {
-  margin: 8px 0;
-  color: var(--cf-muted);
+  margin: 0;
+  color: var(--baton-muted);
+}
+.member-content > .mail-card {
+  width: 100%;
+  max-width: 760px;
+  padding: var(--panel-padding);
+  margin: 0;
+  box-shadow: none;
+}
+.member-content > .mail-card > a:not(.auth-submit) {
+  justify-content: flex-start;
+  text-align: start;
+  color: var(--baton-link);
+}
+.member-content .member-load-error {
+  justify-items: start;
+  gap: 16px;
+}
+.member-load-error p {
+  color: var(--baton-danger);
 }
 .member-workspace fieldset {
   border: 0;
@@ -49,7 +146,7 @@
 .member-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 20px;
   align-content: start;
 }
 .member-actions,
@@ -64,45 +161,35 @@
   justify-content: space-between;
 }
 .member-content h2 {
-  font-size: 19px;
+  font-size: var(--panel-title);
+  line-height: 26px;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .member-content h3 {
   font-size: 16px;
 }
-.member-content .svc-btn,
 .member-chip {
   display: inline-flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 44px;
   max-width: 100%;
-  padding: 10px 17px;
-  border-radius: 10px;
+  padding: 8px 16px;
+  border: 1px solid var(--baton-border);
+  border-radius: var(--control-radius);
+  background: var(--baton-surface);
+  color: var(--baton-body);
   font-size: 14px;
   font-weight: 700;
-  white-space: normal;
-  line-height: 1.5;
-  gap: 6px;
 }
-.member-chip,
-.member-content .svc-btn.outline {
-  background: white;
-  border: 1px solid var(--cf-border);
-  color: #40516b;
+.member-chip:is([aria-pressed="true"], [aria-current="page"], :hover:not(:disabled)) {
+  border-color: var(--baton-blue);
+  background: var(--baton-tint);
+  color: var(--baton-link);
 }
-.member-chip[aria-pressed="true"],
-.member-content .svc-btn.primary {
-  background: var(--cf-blue);
-  border: 1px solid var(--cf-blue);
-  color: white;
-}
-.member-content .svc-btn.danger {
-  color: #ae3438;
-  background: white;
-  border: 1px solid #f2c6c8;
-}
-.member-content button:disabled {
+.member-content button:disabled:not(.svc-btn, .cf-button) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -111,25 +198,13 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  min-height: 42px;
+  min-height: 44px;
 }
-.member-content .member-check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--cf-blue);
-  flex-shrink: 0;
-}
-.member-response,
-.member-badge {
-  background: #edf2ff;
-  color: #294bb9;
-  border-radius: 10px;
+.member-response {
+  background: var(--baton-tint);
+  color: var(--baton-link);
+  border-radius: var(--control-radius);
   padding: 12px 16px;
-}
-.member-badge {
-  font-size: 13px;
-  font-weight: 700;
-  padding: 5px 10px;
 }
 .member-snapshot {
   display: grid;
@@ -179,9 +254,6 @@
   display: grid;
   place-items: center;
 }
-.hiring-dialog .member-dialog-actions .outline:not(:focus-visible) {
-  outline: none;
-}
 .hiring-summary {
   padding: 16px;
   margin-block: 18px;
@@ -213,28 +285,57 @@
 .hiring-dialog .member-dialog-actions .svc-btn {
   min-height: 48px;
 }
-@media (max-width: 650px) {
+@media (max-width: 1100px) {
+  .member-workspace {
+    grid-template-columns: 202px minmax(0, 1fr);
+  }
+  .member-content,
+  .member-topbar {
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 720px) {
+  .member-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .member-sidebar,
+  .member-home-link,
+  .member-location::before {
+    display: none;
+  }
+  .member-topbar {
+    min-height: 64px;
+    padding-inline: 16px;
+    gap: 10px;
+  }
+  .member-shortcuts {
+    gap: 6px;
+  }
   .member-content {
-    width: calc(100% - 28px);
-    padding-top: 26px;
+    padding: 20px 16px 40px;
+    gap: 16px;
   }
-  .member-content .cf-card {
-    padding: 18px 14px;
-    border-radius: 14px;
-  }
+}
+@media (max-width: 650px) {
   .member-content .cf-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .member-content .svc-btn,
   .member-chip {
     padding: 9px 12px;
   }
   .member-content .member-actions {
     gap: 8px;
   }
-  .member-topbar {
-    font-size: 13px;
+  .member-shortcuts a {
+    padding-inline: 8px;
+  }
+  .member-shortcuts .member-inbox-label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
   .member-snapshot div {
     grid-template-columns: 1fr;

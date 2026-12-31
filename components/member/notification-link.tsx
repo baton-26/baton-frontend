@@ -26,7 +26,7 @@ export function NotificationLink({ user }: { user: WebMember }) {
   return (
     <Link href="/notifications" prefetch={false}>
       <Bell size={16} aria-hidden />
-      알림함
+      <span className="member-inbox-label">알림함</span>
       {count !== undefined && count > 0 && (
         <span className="member-badge">{count}</span>
       )}

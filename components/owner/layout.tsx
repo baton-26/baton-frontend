@@ -179,20 +179,8 @@ export function AppFrame({
 export function Label({ children }: { children: React.ReactNode }) {
   return <div className="svc-label">{children}</div>;
 }
-/** 업무 진행 상태를 색상과 텍스트로 전달한다. */
-export function Status({
-  children,
-  tone = "blue",
-}: {
-  children: React.ReactNode;
-  tone?: string;
-}) {
-  return (
-    <span className={`svc-status ${tone}`}>
-      <span /> {children}
-    </span>
-  );
-}
+export { StatusBadge as Status } from "../status-badge";
+
 /** 페이지 제목과 설명, 대표 동작을 묶는다. */
 export function PageHeading({
   eyebrow,

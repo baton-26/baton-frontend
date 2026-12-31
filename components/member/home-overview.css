@@ -9,9 +9,9 @@
   gap: 12px;
   min-width: 0;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--panel-radius);
   border: 1px solid var(--cf-border);
-  background: white;
+  background: var(--baton-surface);
 }
 .home-summary h2 a,
 .home-summary strong {
@@ -22,12 +22,12 @@
 }
 .home-summary h2 a:hover,
 .home-summary > a:hover b {
-  color: #304dc1;
+  color: var(--baton-link);
   text-decoration: underline;
 }
 .home-summary strong {
   justify-content: flex-start;
-  color: #304dc1;
+  color: var(--baton-link);
   font-size: 16px;
 }
 .home-summary > a {
@@ -40,8 +40,10 @@
 .home-summary p {
   color: var(--cf-muted);
   font-size: 14px;
+  word-break: keep-all;
 }
-@media (max-width: 760px) {
+/* 사이드바가 보이는 태블릿에서도 면접 시간과 응답 기한을 읽을 폭을 남긴다. */
+@media (max-width: 960px) {
   .home-overview {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
@@ -51,6 +53,6 @@
     padding: 16px;
   }
   .home-summary h2 a {
-    min-height: 40px;
+    min-height: 44px;
   }
 }

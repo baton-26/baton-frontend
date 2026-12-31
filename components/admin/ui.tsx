@@ -1,21 +1,8 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 export { PageHeading as Heading } from "../owner/layout";
-/** 운영 상태를 글자와 색상으로 표시한다. */
-export function Chip({
-  children,
-  tone = "blue",
-}: {
-  children: React.ReactNode;
-  tone?: "blue" | "amber" | "green" | "red" | "gray";
-}) {
-  return (
-    <span className={`admin-chip ${tone}`}>
-      <i />
-      {children}
-    </span>
-  );
-}
+export { StatusBadge as Chip } from "../status-badge";
+
 
 /** 검수·조율·신고 처리에 쓰는 버튼의 공통 모양과 상태를 적용한다. */
 export function AdminButton({

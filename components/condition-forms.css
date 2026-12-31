@@ -2,13 +2,13 @@
 .cf-form-page,
 .wr-picker,
 .cf-dialog {
-  --cf-blue: #3e60da;
-  --cf-ink: #17223b;
-  --cf-muted: #637086;
-  --cf-border: #dce3ee;
+  --cf-blue: var(--baton-blue);
+  --cf-ink: var(--baton-ink);
+  --cf-muted: var(--baton-muted);
+  --cf-border: var(--baton-border);
   color: var(--cf-ink);
 }
-.cf-form-page button,
+.cf-form-page :where(button),
 .cf-form-page input,
 .cf-form-page select,
 .cf-form-page textarea,
@@ -94,11 +94,11 @@
   min-width: 0;
 }
 .cf-card {
-  background: white;
-  border: 1px solid #e1e7f0;
-  border-radius: 18px;
-  padding: 28px;
   min-width: 0;
+  background: var(--baton-surface);
+  border: 1px solid var(--baton-border);
+  border-radius: var(--panel-radius);
+  padding: var(--panel-padding);
 }
 .cf-section-head {
   display: flex;
@@ -147,9 +147,9 @@
   min-width: 0;
 }
 .cf-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 22px;
 }
 .cf-other-subject {
   display: grid;
@@ -177,19 +177,18 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 46px;
-  background: white;
-  border: 1px solid #cdd6e3;
-  border-radius: 9px;
+  min-height: var(--control-height);
+  background: var(--baton-surface);
+  border: 1px solid var(--baton-border);
+  border-radius: var(--control-radius);
   color: var(--cf-ink);
-  padding: 11px 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  box-shadow: 0 1px 2px #17223b03;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.5;
 }
 .cf-field input:disabled {
   background: #f4f6fa !important;
-  color: #8290a2 !important;
+  color: var(--baton-muted) !important;
   cursor: not-allowed;
 }
 .cf-field textarea {
@@ -205,7 +204,7 @@
   color: var(--cf-muted);
 }
 .cf-error {
-  color: #b13640;
+  color: var(--baton-danger);
 }
 .cf-invalid > input,
 .cf-invalid > textarea,
@@ -667,37 +666,6 @@
   display: flex;
   gap: 8px;
 }
-.cf-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  border: 1px solid transparent;
-  padding: 11px 16px;
-  border-radius: 9px;
-  font-size: 13px !important;
-  white-space: nowrap;
-  font-weight: 700 !important;
-  text-decoration: none;
-}
-.cf-button.primary {
-  background: #3e60da;
-  color: white;
-  border-color: #3e60da;
-}
-.cf-button.primary:hover {
-  background: #304fbf;
-}
-.cf-button.quiet {
-  background: white;
-  color: #54637c;
-}
-.cf-button.outline {
-  background: white;
-  color: #45546f;
-  border-color: #d5dfed;
-}
 .cf-save-message {
   font-size: 13px;
   color: #376747;
@@ -835,9 +803,6 @@
     grid-template-columns: minmax(0, 1fr) 260px;
     gap: 18px;
   }
-  .cf-card {
-    padding: 23px;
-  }
   .cf-grid {
     gap: 20px 14px;
   }
@@ -897,10 +862,6 @@
     font-size: 13px;
     gap: 10px;
     margin-bottom: 18px;
-  }
-  .cf-card {
-    padding: 22px 18px;
-    border-radius: 14px;
   }
   .cf-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -984,10 +945,6 @@
   }
   .cf-save-bar > .cf-button {
     margin-left: auto;
-  }
-  .cf-button {
-    padding: 10px 13px;
-    min-height: 44px;
   }
   .cf-preview dl {
     grid-template-columns: 1fr;
