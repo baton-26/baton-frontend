@@ -8,7 +8,7 @@ export type SafetyReport = {
   id: string;
   target: string;
   category: string;
-  status: "접수" | "검토 중";
+  status: "접수" | "검토 중" | "처리 완료";
 };
 /** 계정별 서버 저장 자료다. 신고 사유와 중복 방지 키는 화면으로 내보내지 않는다. */
 export type SafetyRecord = {
@@ -45,6 +45,12 @@ export function safetyView(member: Member, record: SafetyRecord) {
         target,
       })),
       initial,
+      // 종결 후 원문 보관 기간이 지난 예시에는 신고 사유나 답변을 넣지 않는다.
+      {
+        ...initial,
+        id: "RPT-2026-0037",
+        status: "처리 완료",
+      } satisfies SafetyReport,
     ],
   };
 }
