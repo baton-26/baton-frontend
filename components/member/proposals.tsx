@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { publicNumber } from "../job-identifiers";
 import { Heading, Pill } from "./ui";
 import {
   EmptyRecommendations,
@@ -37,6 +39,12 @@ export function Proposals({
   const historyUrl = !past && items.some(isPast) ? pastUrl : undefined;
   return (
     <div className="rec-page">
+      {jobId && (
+        <Link href={"/owner/jobs/" + jobId} className="svc-back" prefetch={false}>
+          <ArrowLeft size={16} aria-hidden />
+          {publicNumber(jobId)} 구인 상세
+        </Link>
+      )}
       <Heading
         eyebrow={owner ? "원장 서비스" : "강사 서비스"}
         title={owner ? (jobId ? "추천된 익명 강사" : "추천함") : "추천 공고함"}

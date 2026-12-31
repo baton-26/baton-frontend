@@ -276,6 +276,15 @@ function JobPanel({
         <span className="member-badge">
           {job ? jobStates[job.status] : statusLabels[school.status]}
         </span>
+        {job && !draft && !editing && !action.busy && (
+          <Link
+            className="svc-btn outline"
+            href="/proposals"
+            prefetch={false}
+          >
+            전체 추천 강사 보기
+          </Link>
+        )}
         {reset && !job && (
           <button
             className="svc-btn outline"

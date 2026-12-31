@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { currentBoardSession } from "@/app/jobs/_lib/board-server";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
-import { ownerWorkspace } from "@/app/owner/_lib/academy-store";
+import { ownerWorkspace, recruitmentAccess } from "@/app/owner/_lib/academy-store";
+import { ownerRecruitments } from "@/app/owner/_lib/owner-recruitments";
 import { mainAcademyId } from "@/components/owner/academy-types";
 import { InterviewFrame } from "./interview-frame";
 import { MatchDetail } from "@/components/member/match-detail";
@@ -19,6 +20,12 @@ export async function ownerRecommendations(jobId?: string) {
     return [];
   return recommendations(session, jobId);
 }
+/** URL로 바로 들어와도 현재 학원 소유의 공고에만 접근할 수 있다. */
+async function requireOwnerJob(jobId: string) {
+  const { jobs } = await ownerRecruitments(await recruitmentAccess());
+  if (!jobs.some((job) => job.id === jobId)) notFound();
+}
+
 /** 공고별 추천 또는 로그인한 역할의 추천함을 같은 목록으로 연결한다. */
 export async function Inbox({
   jobId,
@@ -37,6 +44,7 @@ export async function Inbox({
     : session.role === "guest"
       ? requestedRole
       : session.role;
+  if (jobId) await requireOwnerJob(jobId);
   const items =
     session.role !== role || empty ? [] : await recommendations(session, jobId);
   const content = (
@@ -75,6 +83,7 @@ export async function DetailScreen({
   const item = await matchDetail(number, session);
   if (!item || (jobId && (item.role !== "owner" || item.ownerJobId !== jobId)))
     notFound();
+  if (jobId) await requireOwnerJob(jobId);
   const content = <MatchDetail item={item} />;
   return (
     <div className="rec-private">

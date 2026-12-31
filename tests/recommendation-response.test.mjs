@@ -36,9 +36,9 @@ const { roundStatus, roundId } =
   await import("../app/matches/_lib/condition-round.ts");
 const { hasDisclosure, reviseInterview } =
   await import("../app/matches/_lib/interview-change.ts");
-const { findParticipantMatch, matchDetail, submitIntent } =
+const { findParticipantMatch, matchDetail, submitIntent, recommendations } =
   await import("../app/matches/_lib/match-store.ts");
-const { isPast, formatMatchDeadline, anonymousTitle } =
+const { isPast, formatMatchDeadline, anonymousTitle, recommendationUrl } =
   await import("../components/member/recommendations.ts");
 const { nextSchedule } =
   await import("../app/matches/_lib/schedule-transition.ts");
@@ -98,6 +98,22 @@ test("같은 번호와 기한을 역할에 맞게 표시하고 응답 변경과 
   assert.notEqual(roundId(match, { number: 2 }), roundId(match, { number: 1 }));
   assert.equal(isPast({ status: "unmatched" }), true);
   assert.equal(isPast({ status: "waiting" }), false);
+});
+
+test("공고별 추천은 해당 원장과 공고에 한정하고 배정 순서와 상세 경로를 지킨다", async () => {
+  const owner = { role: "owner", accountId: "owner-main" };
+  const numbers = ["482131", "482304", "482286", "482167", "482209", "470185", "482510"];
+  const rounds = Object.fromEntries(
+    numbers.map((number) => [number, { revision: 0, intents: {} }]),
+  );
+  const rows = await recommendations(owner, "job-101", { rounds });
+  assert.deepEqual(rows.map((item) => item.number), numbers);
+  for (const row of rows) {
+    assert.equal(recommendationUrl(row), "/owner/jobs/job-101/candidates/teacher-" + row.number);
+  }
+  for (const id of ["job-102", "job-103", "job-104"]) {
+    assert.deepEqual(await recommendations(owner, id, { rounds }), []);
+  }
 });
 
 test("당사자가 아닌 계정은 없는 번호와 동일하게 상세 및 저장이 거부된다", async () => {
