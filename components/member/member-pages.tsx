@@ -20,6 +20,9 @@ const accountTabs = {
   alerts: "알림 설정",
   security: "로그인·보안",
   safety: "차단·신고",
+  consents: "약관 및 동의 관리",
+  "consents-changed": "약관 및 동의 관리",
+  "consents-error": "약관 및 동의 관리",
 } as const;
 
 /** 서버에서 확인한 회원에게 본인 계정·알림과 해당 역할의 메뉴를 제공한다. */
@@ -78,6 +81,8 @@ export async function MemberPages({
           : null
       }
       tab={accountTab}
+      showRevision={state === "consents-changed" || state === "consents-error"}
+      retryExample={state === "consents-error"}
     />
   ) : (
     <Notifications

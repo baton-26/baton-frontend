@@ -78,6 +78,27 @@ const documents = {
   ],
 };
 
+/** 버전 비교를 위한 검토용 이전 문서다. 현재 문서에 이전 번호만 붙이지 않는다. */
+const previous = {
+  terms: [
+    service[0],
+    service[1],
+    [
+      "이용 흐름",
+      "서로 조건을 확인하고 면접을 희망하면 일정을 정해요. 개인 정보는 양측이 별도로 동의한 뒤에 공개돼요.",
+    ],
+    service[3],
+  ],
+  collection: [
+    [
+      "수집 항목과 목적",
+      "가입한 이메일은 계정 관리와 인증에, 사업자등록번호는 학원 인증에 사용해요. 보관 기간은 검토 중이에요.",
+    ],
+    collection[2],
+    collection[3],
+  ],
+};
+
 /** 문서 열람은 선택에 영향을 주지 않는다. 가입 중인 항목에만 명시적 동의 동작을 제공한다. */
 export function ReviewDocument({
   name,
@@ -90,12 +111,16 @@ export function ReviewDocument({
   checked?: boolean;
   onAccept?: () => void;
   onClose: () => void;
-  version?: string;
+  version?: "0.1" | "0.2";
 }) {
   const dialog = useModalDialog();
   const heading = useId();
   const title = name === "privacy" ? "개인정보 처리방침" : consentLabels[name];
-  const canAccept = name !== "privacy" && onAccept;
+  const canAccept = name !== "privacy" && version === "0.2" && onAccept;
+  const sections =
+    version === "0.1" && (name === "terms" || name === "collection")
+      ? previous[name]
+      : documents[name];
   return (
     <dialog
       ref={dialog}
@@ -134,7 +159,7 @@ export function ReviewDocument({
         </div>
         <details>
           <summary>목차</summary>
-          {documents[name].map(([title], index) => (
+          {sections.map(([title], index) => (
             <button
               type="button"
               key={title}
@@ -144,7 +169,7 @@ export function ReviewDocument({
             </button>
           ))}
         </details>
-        {documents[name].map(([title, body], index) => (
+        {sections.map(([title, body], index) => (
           <section key={title}>
             <h3 id={heading + index} tabIndex={-1}>
               0{index + 1}　{title}
