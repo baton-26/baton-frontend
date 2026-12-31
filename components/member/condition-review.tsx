@@ -1,7 +1,5 @@
 import type { Impact } from "@/app/_lib/api/condition-impact";
 import type { conditionNotice } from "@/app/_lib/api/recommendations";
-import type { WebMember } from "@/app/_lib/api/session";
-import { resolveRegions } from "./region-names";
 import { Facts } from "./work-controls";
 /** 다른 쪽의 선택 내역 없이 대상별 영향만 표시한다. */
 export function ImpactList({ impact }: { impact: Impact }) {
@@ -49,22 +47,4 @@ export function ChangeNotice({
       {change.payPreferencesChanged && <p>희망 급여를 변경했어요.</p>}
     </section>
   );
-}
-/** 지역 변경이 있으면 코드 대신 두 근무지의 이름을 보여 준다. */
-export async function localizeChange(
-  user: WebMember,
-  change: ReturnType<typeof conditionNotice>,
-  signal: AbortSignal,
-) {
-  if (!("근무 지역" in change.before) || !("근무 지역" in change.after))
-    return change;
-  const a = change.before["근무 지역"],
-    b = change.after["근무 지역"];
-  if (!a || !b || a === b) return change;
-  const [from, to] = await resolveRegions(user, [a, b], signal);
-  return {
-    ...change,
-    before: { ...change.before, "근무 지역": from.label },
-    after: { ...change.after, "근무 지역": to.label },
-  };
 }

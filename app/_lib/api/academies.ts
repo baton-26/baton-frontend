@@ -1,6 +1,7 @@
 import { memberRequest, type WebMember } from "./session";
 import { invalidResponse } from "./problem";
 import {
+  appendPage,
   integer,
   nullable,
   readPage,
@@ -54,6 +55,16 @@ export function listAcademies(
   cursor?: string,
 ) {
   return readPage(user, root, summary, signal, cursor);
+}
+
+/** 공고마다 학원을 구별할 수 있도록 본인 소유 학원 요약만 읽는다. */
+export async function listAllAcademies(user: WebMember, signal: AbortSignal) {
+  let page = await listAcademies(user, signal);
+  while (page.nextCursor) {
+    const next = await listAcademies(user, signal, page.nextCursor);
+    page = appendPage(page, next);
+  }
+  return page.items;
 }
 
 /** 학원을 전환할 때 목록에서 선택한 학원의 현재 정보를 조회한다. */

@@ -10,6 +10,7 @@ import {
   ConditionSelect,
 } from "../condition-controls";
 import { useSessionError } from "../web-session";
+import type { RegionLists } from "./region-names";
 import { selectLocalities, type SelectedRegion } from "./region-selection";
 
 /** 부모 선택 전, 조회 중, 정상 응답과 실패를 구분한다. 빈 배열도 정상 응답이다. */
@@ -23,10 +24,12 @@ type RegionList =
 function useRegionList(
   { id, role }: WebMember,
   parent: Region | null | undefined,
+  initialLists?: RegionLists,
 ): RegionList {
   const handleError = useSessionError();
   const parentId = parent === null ? null : parent?.id;
   const level = parent?.level;
+  const initial = parentId === undefined ? undefined : initialLists?.get(parentId);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     parentId: string | null;
@@ -34,7 +37,7 @@ function useRegionList(
   }>();
 
   useEffect(() => {
-    if (parentId === undefined) return;
+    if (parentId === undefined || initial) return;
     const controller = new AbortController();
     const { signal } = controller;
     const target = parentId && level ? { id: parentId, level } : null;
@@ -48,7 +51,7 @@ function useRegionList(
       },
     );
     return () => controller.abort();
-  }, [id, role, parentId, level, attempt, handleError]);
+  }, [id, role, parentId, level, initial, attempt, handleError]);
 
   /** 실패한 단계만 다시 시도하고 상위 단계와 다른 시·군·구의 선택은 유지한다. */
   function retry() {
@@ -57,6 +60,7 @@ function useRegionList(
   }
 
   if (parentId === undefined) return { status: "idle" };
+  if (initial) return { status: "ready", items: initial };
   // 부모가 바뀐 렌더에서 이전 요청의 목록이 잠시라도 선택되지 않게 한다.
   if (result?.parentId !== parentId) return { status: "loading" };
   if (!result.items) return { status: "failed", retry };
@@ -168,11 +172,13 @@ function RegionStep({
 /** 학원과 구인은 한 곳, 강사 희망 지역은 여러 곳을 회원 폼에 전달한다. */
 export function MemberRegionPicker({
   user,
+  initialLists,
   multiple,
   value,
   onChange,
 }: {
   user: WebMember;
+  initialLists?: RegionLists;
   multiple: boolean;
   value: SelectedRegion[];
   onChange: (regions: SelectedRegion[]) => void;
@@ -182,11 +188,11 @@ export function MemberRegionPicker({
   );
   const [cityId, setCityId] = useState(value[0]?.parentId ?? "");
   const [error, setError] = useState("");
-  const provinces = useRegionList(user, null);
+  const provinces = useRegionList(user, null, initialLists);
   const province = selectedParent(provinces, provinceId);
-  const cities = useRegionList(user, province);
+  const cities = useRegionList(user, province, initialLists);
   const city = selectedParent(cities, cityId);
-  const towns = useRegionList(user, city);
+  const towns = useRegionList(user, city, initialLists);
   // 시·군·구 전체를 저장한 경우 개별 동을 편집할 때만 읍·면·동 목록으로 풀어 쓴다.
   const active =
     towns.status === "ready" && value.some((item) => item.id === city?.id)

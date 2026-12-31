@@ -20,6 +20,7 @@ import {
   ConditionField,
   ConditionSection,
 } from "../condition-controls";
+import type { RegionLists } from "../member/region-names";
 import { MemberRegionPicker } from "../member/region-picker";
 import type { SelectedRegion } from "../member/region-selection";
 import { ProfileAvailability } from "../instructor/profile-availability";
@@ -39,6 +40,7 @@ export function JobFields({
   user,
   details: d,
   places,
+  regionLists,
   change,
   error,
   draft,
@@ -46,6 +48,7 @@ export function JobFields({
   user: WebMember;
   details: JobDetails;
   places: SelectedRegion[];
+  regionLists: RegionLists;
   change: (d: JobDetails, regions?: SelectedRegion[]) => void;
   error: (k: string) => string | undefined;
   draft: boolean;
@@ -167,6 +170,7 @@ export function JobFields({
             user={user}
             multiple={false}
             value={places}
+            initialLists={regionLists}
             onChange={(next) =>
               patch({ workRegionId: next[0]?.id ?? null }, next)
             }

@@ -1,11 +1,13 @@
-import { JobList } from "@/components/owner/member-jobs";
+import { JobList } from "@/components/owner/job-list";
 import { PrivatePage } from "@/app/_lib/private-page";
 import { ownerRecommendations } from "@/app/matches/_lib/screens";
 import { previewOptions } from "@/app/_preview";
-import { OwnerPages } from "@/components/owner-pages";
 
 /** S12·S55의 학원 전환 메뉴를 직접 열어 볼 수 있게 한다. */
 async function OwnerHome({ searchParams }: PageProps<"/owner">) {
+  // 개발용 편집기와 예시 공고 코드를 실제 회원 홈 번들에 포함하지 않는다.
+  if (process.env.NODE_ENV !== "development") return null;
+  const { OwnerPages } = await import("@/components/owner-pages");
   const { state } = await previewOptions(searchParams);
   return (
     <OwnerPages
