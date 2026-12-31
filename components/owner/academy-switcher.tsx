@@ -128,7 +128,7 @@ export function AcademySwitcher({
         className="oa-trigger"
         aria-label={"학원 전환 · " + academy.label}
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => {
           setError("");
           setOpen(!open);

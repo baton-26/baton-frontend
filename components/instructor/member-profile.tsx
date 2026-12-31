@@ -18,6 +18,7 @@ import type { SelectedRegion } from "../member/region-selection";
 import {
   MemberWorkspace,
   ActionMessage,
+  useConditionErrorFocus,
   useMemberAction,
 } from "../member/workspace";
 import { ProfileFields } from "./profile-fields";
@@ -92,6 +93,7 @@ function ProfileEditor({
   const [prompt, setPrompt] = useState<keyof typeof prompts>();
   const [refreshNeeded, setRefreshNeeded] = useState(false);
   const action = useMemberAction();
+  const form = useConditionErrorFocus(action.busy, errors, action.error);
   const searching = saved.searchStatus === "SEARCHING";
   const dirty = JSON.stringify(editable(saved)) !== JSON.stringify(input);
   /** 구직 중지 시에도 저장 전의 편집 내용을 잃지 않는다. */
@@ -190,7 +192,7 @@ function ProfileEditor({
   }
   return (
     <>
-      <fieldset className="member-stack" disabled={action.busy}>
+      <fieldset ref={form} className="member-stack" disabled={action.busy}>
         <section className="cf-card member-stack">
           <div className="member-row">
             <h2>구직 상태</h2>

@@ -180,6 +180,8 @@ function AuthForm({
   const [restart, setRestart] = useState("");
   const socialRequest = useRef<AbortController | null>(null);
   const submitting = useRef(false);
+  const card = useRef<HTMLElement>(null);
+  const focusError = useRef(false);
 
   useEffect(() => {
     /** 뒤로 가기로 기존 로그인 화면을 복원하면 세션 재확인 전 이전 제공자 선택을 지운다. */
@@ -216,6 +218,16 @@ function AuthForm({
   const consentInvalid =
     mode === "signup" &&
     ((attempted && !requiredConsent) || Boolean(termsError));
+  useEffect(() => {
+    // 오류 문구가 연결되고 입력이 다시 활성화된 뒤 제출 한 번에 한 곳만 안내한다.
+    if (pending || !focusError.current) return;
+    focusError.current = false;
+    const target = card.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]:enabled, .auth-role-cards[aria-describedby] button[aria-pressed="true"], [role="alert"][tabindex="-1"]',
+    );
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [pending, attempted, errors, notice, restart]);
   const signupClosed = mode === "signup" && !signupEnabled;
   const canStartSocial = providers.length > 0 && !signupClosed && !socialSignup;
   // 복귀 주소에는 제공자가 없다. 저장소를 쓸 수 없으면 특정 계정으로 단정하지 않는다.
@@ -332,16 +344,7 @@ function AuthForm({
       (!socialSignup && (!emailValid || passwordMessage)) ||
       (mode === "signup" && !requiredConsent)
     ) {
-      // 긴 모바일 가입 폼에서도 첫 오류가 난 입력으로 바로 돌아간다.
-      const first =
-        !socialSignup && !emailValid
-          ? "email"
-          : !socialSignup && passwordMessage
-            ? "password"
-            : "checkbox";
-      event.currentTarget
-        .querySelector<HTMLInputElement>('input[type="' + first + '"]')
-        ?.focus();
+      focusError.current = true;
       return;
     }
     // 화면 전환 또는 서버 응답까지 Enter와 버튼 클릭이 겹쳐도 한 번만 전송한다.
@@ -375,6 +378,7 @@ function AuthForm({
       const user = await login({ email, password, rememberMe: remember });
       enterAccount(user, returnTo);
     } catch (error) {
+      focusError.current = true;
       if (
         socialSignup &&
         (!(error instanceof ApiError) || error.code !== "REQUEST_INVALID")
@@ -488,7 +492,7 @@ function AuthForm({
               </span>
             </div>
           </aside>
-          <section className="auth-card" aria-labelledby="auth-title">
+          <section ref={card} className="auth-card" aria-labelledby="auth-title">
             <div className="auth-card-heading">
               <span className="svc-label">바톤 계정</span>
               <h1 id="auth-title">
@@ -549,7 +553,7 @@ function AuthForm({
             )}
             {restart ? (
               <div className="auth-waiting">
-                <p role="alert">{restart}</p>
+                <p role="alert" tabIndex={-1}>{restart}</p>
                 <a className="auth-submit" href={loginHref}>
                   로그인 화면으로
                 </a>
@@ -574,6 +578,7 @@ function AuthForm({
                     className="auth-role-cards"
                     role="group"
                     aria-label="가입 역할"
+                    aria-describedby={roleError ? "auth-role-error" : undefined}
                   >
                     <button
                       type="button"
@@ -612,7 +617,7 @@ function AuthForm({
                   </div>
                 )}
                 {roleError && (
-                  <small className="auth-error" role="alert">
+                  <small id="auth-role-error" className="auth-error" role="alert">
                     {roleError.message}
                   </small>
                 )}
@@ -643,6 +648,7 @@ function AuthForm({
                         <span id="auth-email-label">이메일</span>
                         <input
                           aria-labelledby="auth-email-label"
+                          required
                           autoComplete="email"
                           type="email"
                           value={email}
@@ -668,6 +674,7 @@ function AuthForm({
                         <span id="auth-password-label">비밀번호</span>
                         <input
                           aria-labelledby="auth-password-label"
+                          required
                           autoComplete={
                             mode === "signup"
                               ? "new-password"
@@ -713,6 +720,7 @@ function AuthForm({
                         <input
                           type="checkbox"
                           checked={requiredConsent}
+                          required
                           onChange={(event) => {
                             setRequiredConsent(event.target.checked);
                             clearField("agreedTerms");
@@ -791,7 +799,7 @@ function AuthForm({
                     </div>
                   )}
                   {notice && (
-                    <p className="auth-notice" role="status">
+                    <p className="auth-notice" role="alert" tabIndex={-1}>
                       {notice}
                     </p>
                   )}

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ConditionField } from "../condition-controls";
 /** 서버에 보낼 코드와 화면 이름을 분리하는 단일 선택란이다. */
 export function CodeField({
@@ -18,11 +18,14 @@ export function CodeField({
   required?: boolean;
   disabled?: boolean;
 }) {
+  const feedbackId = useId();
   return (
-    <ConditionField label={name} required={required} error={error}>
+    <ConditionField label={name} required={required} error={error} feedbackId={feedbackId}>
       <select
         disabled={disabled}
         aria-label={name}
+        aria-required={required}
+        aria-describedby={error ? feedbackId : undefined}
         aria-invalid={error ? true : undefined}
         value={value ?? ""}
         onChange={(e) => change(e.target.value)}
@@ -59,8 +62,11 @@ export function Entry({
   disabled?: boolean;
   hint?: string;
 }) {
+  const feedbackId = useId();
   const attrs = {
     "aria-label": name,
+    "aria-required": required,
+    "aria-describedby": error || hint ? feedbackId : undefined,
     "aria-invalid": error ? true : undefined,
     value: value ?? "",
     maxLength: max,
@@ -72,6 +78,7 @@ export function Entry({
       error={error}
       required={required}
       hint={hint}
+      feedbackId={feedbackId}
       wide={type === "textarea"}
     >
       {type === "textarea" ? (

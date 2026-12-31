@@ -114,6 +114,10 @@
   border: 1px solid var(--baton-border);
   background: var(--baton-surface);
 }
+/* 모바일 메뉴와 확인창에서 끝까지 스크롤해도 배경은 움직이지 않는다. */
+html:has(.baton-shell dialog:modal) {
+  overflow: hidden;
+}
 .baton-shell :is(.cf-dialog, .member-dialog) {
   border-radius: 18px;
   overflow-wrap: anywhere;
@@ -121,6 +125,28 @@
   padding: clamp(20px, 4vw, 28px);
   max-block-size: calc(100dvh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.baton-shell .member-dialog > h2 {
+  margin-inline-end: 44px;
+  min-height: 36px;
+}
+.baton-shell :is(.svc2-modal-close, .cf-dialog-head > button) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.baton-shell .svc2-modal-close {
+  inset: 10px 10px auto auto;
+}
+@media (max-width: 480px) {
+  .baton-shell :is(.cf-dialog-actions, .member-dialog-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .baton-shell :is(.cf-dialog, .member-dialog)::backdrop {
   background: rgb(24 33 57 / 48%);
@@ -149,7 +175,7 @@
   border-color: var(--baton-blue);
 }
 .baton-shell :is(.cf-field, .svc-field, .auth-field, .admin-field)
-  :is(input, select, textarea, .cf-popover-trigger)[aria-invalid="true"] {
+  :is(input, select, textarea, .cf-popover-trigger):is([aria-invalid="true"], [data-invalid="true"]) {
   border-color: var(--baton-danger);
   box-shadow: 0 0 0 2px #b4384014;
 }
@@ -180,9 +206,19 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.baton-shell :is(input, textarea, select, button, a):focus-visible {
+.baton-shell :is(input, textarea, select, button, a, [tabindex="-1"]):focus-visible {
   outline: 3px solid var(--baton-blue);
   outline-offset: 3px;
+}
+.baton-shell :is(button, a, input, textarea, select, [tabindex]) {
+  scroll-margin-block: 12px;
+}
+.baton-shell :is(.auth-error, .auth-notice, .cf-error, .cf-hint, [role="alert"]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.baton-shell :is(.auth-field, .auth-consents, .auth-card) {
+  min-width: 0;
 }
 .baton-shell .svc-page-heading h1 {
   font-size: var(--page-title);
@@ -365,9 +401,6 @@
   }
   .auth-options {
     gap: 0 8px;
-  }
-  .baton-shell .consent-flow {
-    flex-wrap: wrap;
   }
 }
 
@@ -611,7 +644,7 @@
 .auth-social-grid + .auth-notice {
   margin-top: 12px;
 }
-.auth-prototype .auth-social-grid[data-active="true"] button {
+.auth-prototype .auth-social-grid button {
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -714,12 +747,14 @@
 }
 @media (max-width: 680px) {
   .auth-prototype .auth-social-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .auth-prototype .auth-social-grid button {
     justify-content: flex-start;
     padding-inline: 14px;
     flex-direction: row;
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .auth-social-grid small {
     display: block;

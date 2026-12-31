@@ -4,6 +4,7 @@ import { PreviewNotice } from "@/components/preview-notice";
 import type { Metadata, Viewport } from "next";
 import { siteOrigin } from "@/app/_lib/seo";
 import { SiteFooter } from "@/components/site-footer";
+import { SkipToContent } from "@/components/skip-to-content";
 import "./globals.css";
 import "@/components/baton-prototype.css";
 import "@/components/instructor-prototype.css";
@@ -42,6 +43,7 @@ export default function RootLayout({
     <html lang="ko">
       <body className="font-sans antialiased">
         <div className="baton-shell">
+          <SkipToContent />
           {process.env.NODE_ENV === "development" && (
             <Suspense fallback={null}>
               <PreviewStatus />

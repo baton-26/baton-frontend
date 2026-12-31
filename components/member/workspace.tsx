@@ -71,6 +71,26 @@ export function useMemberAction(onConflict?: () => void) {
   return { busy, error, notice, run, field, clear };
 }
 
+/** 긴 구인·구직 폼에서 저장이 끝나면 화면 순서상 첫 오류를 보여 준다. */
+export function useConditionErrorFocus(
+  busy: boolean,
+  errors: Record<string, string>,
+  requestError: ApiError | null,
+) {
+  const form = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (busy || (!requestError && !Object.keys(errors).length)) return;
+    const field = form.current?.querySelector<HTMLElement>(
+      '.cf-invalid :is(input, textarea, select, button):enabled, [aria-invalid="true"]:enabled',
+    );
+    // 제출 버튼이 비활성화되어 초점을 잃은 경우에도 일반 서버 오류를 건너뛰지 않는다.
+    const target = field ?? form.current?.querySelector<HTMLElement>('[role="alert"][tabindex="-1"]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [busy, errors, requestError]);
+  return form;
+}
+
 /** 처리 중과 실패를 분리해 전달하고 버전 충돌 시 현재 입력은 자동으로 덮어쓰지 않는다. */
 export function ActionMessage({
   action,
@@ -80,7 +100,7 @@ export function ActionMessage({
   const { busy, error, notice } = action;
   if (error)
     return (
-      <p className="cf-error" role="alert">
+      <p className="cf-error" role="alert" tabIndex={-1}>
         {error.message}
       </p>
     );
