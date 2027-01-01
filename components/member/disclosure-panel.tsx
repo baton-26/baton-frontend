@@ -1,9 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import type { WebMember } from "@/app/_lib/api/session";
 import {
   consent,
-  consentStatus,
-  counterpart,
   review,
   personal,
   cleanContact,
@@ -15,66 +13,8 @@ import {
 import { ActionMessage, useMemberAction } from "./workspace";
 import { Entry, Facts } from "./work-controls";
 import { ConfirmationDialog } from "./confirmation-dialog";
-import { useSessionError } from "../web-session";
-/** 열람 중에는 동의 상태만 다시 확인한다. 원문 요청은 이 효과에서 실행하지 않는다. */
-function usePrivateView(user: WebMember, id: string) {
-  const [value, setValue] = useState<Awaited<ReturnType<typeof counterpart>>>();
-  const [lost, setLost] = useState(false);
-  const version = useRef(0),
-    handle = useSessionError();
-  /** 뒤늦게 도착한 원문도 폐기한다. */
-  function hide() {
-    version.current++;
-    setValue(undefined);
-  }
-  useEffect(() => {
-    window.addEventListener("pagehide", hide);
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      document.removeEventListener("visibilitychange", hide);
-    };
-  }, []);
-  useEffect(() => {
-    if (!value) return;
-    const controller = new AbortController(),
-      ticket = version.current;
-    let timer: ReturnType<typeof setTimeout>;
-    /** 조회 실패 시에도 이전 정보를 화면에 남기지 않는다. */
-    async function check() {
-      try {
-        const state = await consentStatus(user, id, controller.signal);
-        if (controller.signal.aborted || ticket !== version.current) return;
-        if (state.bothConsented) {
-          timer = setTimeout(check, 4000);
-          return;
-        }
-      } catch (error) {
-        if (controller.signal.aborted || ticket !== version.current) return;
-        handle(error);
-      }
-      hide();
-      setLost(true);
-    }
-    void check();
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [user, id, value, handle]);
-  /** 감사 기록이 생기는 조회는 명시적 클릭에만 연결한다. */
-  function reveal(action: ReturnType<typeof useMemberAction>) {
-    hide();
-    const ticket = version.current;
-    action.run(
-      (s) => counterpart(user, id, s),
-      (next) => {
-        if (version.current === ticket && !document.hidden) setValue(next);
-      },
-    );
-  }
-  return { value, lost, hide, reveal, clearLost: () => setLost(false) };
-}
+import { CounterpartPanel } from "./counterpart-panel";
+
 /** 현재 면접에서 동의할 내 정보와 상대 열람을 명확히 구분한다. */
 export function DisclosurePanel({
   user,
@@ -91,18 +31,15 @@ export function DisclosurePanel({
     [person, setPerson] = useState<Awaited<ReturnType<typeof personal>>>();
   const [original, setOriginal] = useState<typeof person>();
   const [prompt, setPrompt] = useState(false),
-    action = useMemberAction(),
-    privateView = usePrivateView(user, id);
+    action = useMemberAction();
   const editing = person !== undefined || place !== undefined;
   // 오래 열린 화면에서 동의가 거절되면 최신 안내를 보기 전에는 다시 제출할 수 없다.
   const staleReview =
     seen && !editing && action.error?.status === 409 &&
     action.error.code === "STATE_CONFLICT";
-  const accessLost =
-    privateView.lost || (seen && !editing && action.error?.status === 404);
+  const accessLost = seen && !editing && action.error?.status === 404;
   /** 동의나 연락처가 바뀔 수 있는 동작 전에 상대 정보를 비운다. */
   function reset() {
-    privateView.hide();
     setAgree(false);
     setPlace(undefined);
     setPerson(undefined);
@@ -114,13 +51,11 @@ export function DisclosurePanel({
   function open() {
     reset();
     setSeen(undefined);
-    privateView.clearLost();
     action.run((s) => review(user, id, s), setSeen);
   }
   /** 연락처 변경 후 이전 미리보기는 버린다. 장소 변경은 일정 상세를 갱신한다. */
   function update() {
     setPrompt(false);
-    privateView.hide();
     if (person && original && contactChanged(original, person)) {
       action.run(
         (s) => updateContact(user, cleanContact(person), s),
@@ -273,30 +208,7 @@ export function DisclosurePanel({
                       확인할 수 있어요.
                     </p>
                   ) : (
-                    <>
-                      <p>
-                        양쪽 모두 동의했어요. 상대 정보를 열람하면 기록이
-                        남아요.
-                      </p>
-                      {privateView.value ? (
-                        <>
-                          <Facts rows={privateView.value} />
-                          <button
-                            className="svc-btn outline"
-                            onClick={privateView.hide}
-                          >
-                            상대 정보 닫기
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          className="svc-btn primary"
-                          onClick={() => privateView.reveal(action)}
-                        >
-                          상대 정보 열람
-                        </button>
-                      )}
-                    </>
+                    !action.busy && <CounterpartPanel user={user} id={id} />
                   )}
                 </>
               )}

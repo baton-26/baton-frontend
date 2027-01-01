@@ -32,13 +32,27 @@ function contact(value: unknown, academy: boolean) {
       }
     : { 성명: nullable(d.name), 전화번호: nullable(d.phone) };
 }
-/** 양쪽 동의가 모두 유효한 경우에만 열람 버튼을 표시한다. */
+/** 미리보기와 동의 제출은 동의 여부만 반환한다. 열람 권한은 별도로 확인한다. */
 function status(value: unknown) {
   const d = record(value),
     myConsent = flag(d.myConsent),
     bothConsented = flag(d.bothConsented);
   if (bothConsented && !myConsent) throw invalidResponse(200);
   return { myConsent, bothConsented };
+}
+/** 비교 값은 해석하거나 화면에 표시하지 않고 같은 회원·매칭 안에서만 비교한다. */
+function revision(value: unknown) {
+  const version = str(value);
+  if (!version.trim()) throw invalidResponse(200);
+  return version;
+}
+/** 원장이 받는 강사 정보에는 장소 변경 값이 없다. */
+function versions(user: WebMember, data: Record<string, unknown>) {
+  return {
+    disclosureVersion: revision(data.disclosureVersion),
+    venueRevision:
+      user.role === "INSTRUCTOR" ? revision(data.venueRevision) : null,
+  };
 }
 /** 원문과 동의에 쓰는 버전 정보를 분리한다. */
 export function readReview(user: WebMember, value: unknown) {
@@ -92,13 +106,35 @@ export async function consentStatus(
   id: string,
   signal: AbortSignal,
 ) {
-  return status(
+  const data = record(
     await memberRequest(user, path(id) + "/status", {
       signal,
       expectedStatus: 200,
     }),
   );
+  const consent = status(data);
+  if (!flag(data.canViewCounterpart))
+    return { ...consent, canViewCounterpart: false as const };
+  const viewableUntil = nullable(data.viewableUntil);
+  if (
+    !consent.bothConsented ||
+    (viewableUntil !== null &&
+      (!viewableUntil.endsWith("Z") ||
+        !Number.isFinite(Date.parse(viewableUntil))))
+  )
+    throw invalidResponse(200);
+  return {
+    ...consent,
+    canViewCounterpart: true as const,
+    viewableUntil,
+    ...versions(user, data),
+  };
 }
+/** 서버가 현재 열람을 허용한 응답에만 기한과 버전이 있다. */
+export type ReadAccess = Extract<
+  Awaited<ReturnType<typeof consentStatus>>,
+  { canViewCounterpart: true }
+>;
 /** 동의에 주소·전화번호 원문을 돌려보내지 않는다. */
 export async function consent(
   user: WebMember,
@@ -122,13 +158,16 @@ export async function counterpart(
   id: string,
   signal: AbortSignal,
 ) {
-  return contact(
+  const data = record(
     await memberRequest(user, path(id) + "/counterpart", {
       signal,
       expectedStatus: 200,
     }),
-    user.role === "INSTRUCTOR",
   );
+  return {
+    rows: contact(data, user.role === "INSTRUCTOR"),
+    ...versions(user, data),
+  };
 }
 /** 장소가 바뀌어도 동의 유지 여부는 서버 재조회 결과로 결정한다. */
 export async function relocate(
