@@ -1,4 +1,5 @@
 "use client";
+import { CounterpartPanel } from "./counterpart-panel";
 import { MatchSafety } from "./match-safety";
 import Link from "next/link";
 import { useCallback, useState } from "react";
@@ -309,7 +310,15 @@ function HiringForm({
   );
 }
 /** 선택한 매칭의 최신 상태를 불러오며 강사 이의 시 공개 동의 종료를 설명한다. */
-function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
+function ResultCard({
+  user,
+  initial,
+  onSelect,
+}: {
+  user: WebMember;
+  initial: Result;
+  onSelect?: () => void;
+}) {
   const [row, setRow] = useState(initial),
     [changed, setChanged] = useState(false),
     [pending, setPending] = useState<"CONFIRM" | "DISPUTE">();
@@ -332,12 +341,20 @@ function ResultCard({ user, initial }: { user: WebMember; initial: Result }) {
       )}
       {row.due && <p>확인 기한 · {deadline(row.due)}</p>}
       {row.confirmed && <p>확정 · {moment(row.confirmed)}</p>}
-      {(row.status === "HIRED" || row.status === "AWAITING_CONFIRMATION") && (
-        <p className="member-response">
-          양쪽의 공개 동의가 유지되면 채용 확정 후 최대 7일간 상대 연락처를
-          볼 수 있어요. 차단·정지·탈퇴 등으로 열람 권한이 사라지면 즉시 비공개로 바뀌어요.
-        </p>
-      )}
+      {user.role !== "OPERATOR" &&
+        !action.busy &&
+        !pending &&
+        row.status !== "NOT_HIRED" &&
+        row.status !== "UNDER_REVIEW" &&
+        (onSelect ? (
+          <div className="member-actions">
+            <button className="svc-btn outline" onClick={onSelect}>
+              연락처 공개 상태 확인
+            </button>
+          </div>
+        ) : (
+          <CounterpartPanel key={row.id} user={user} id={row.id} />
+        ))}
       <div className="member-actions">
         <button
           disabled={action.busy}
@@ -422,6 +439,8 @@ function ResultList({
   user: WebMember;
   initial: Awaited<ReturnType<typeof results>>;
 }) {
+  // 목록에서는 선택한 매칭 한 건만 조회하고 다른 건을 선택하면 이전 열람을 끝낸다.
+  const [selected, setSelected] = useState<string>();
   const [page, setPage] = useState(initial),
     action = useMemberAction();
   return (
@@ -430,7 +449,12 @@ function ResultList({
         <p className="cf-card">아직 기록된 면접이 없어요.</p>
       )}
       {page.items.map((row) => (
-        <ResultCard key={row.id} initial={row} user={user} />
+        <ResultCard
+          key={row.id}
+          initial={row}
+          user={user}
+          onSelect={selected === row.id ? undefined : () => setSelected(row.id)}
+        />
       ))}
       {page.nextCursor && (
         <button

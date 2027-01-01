@@ -31,21 +31,72 @@ test("동의 요청은 버전과 선택만 보내며 원문 열람을 자동 실
     [{ agree: true, preview }],
   );
 });
-test("상태 재조회와 감사 대상 열람을 분리하고 상대 공개 필드만 반환한다", async (t) => {
+const access = {
+  ...status,
+  canViewCounterpart: true,
+  viewableUntil: "2027-01-08T06:00:00Z",
+  disclosureVersion: "v1",
+  venueRevision: "room1",
+};
+test("열람 상태는 원문을 요청하지 않고 강사는 학원 공개 항목과 두 비교 값만 받는다", async (t) => {
   const calls = requests(
     t,
-    Response.json(status),
+    Response.json({ ...access, ...own }),
     Response.json({
       ...own,
       academyName: "학원",
       academyContact: "1234",
       venue: "별관",
+      disclosureVersion: "v2",
+      venueRevision: "room2",
     }),
   );
-  await api.consentStatus(user, id, signal);
+  assert.deepEqual(await api.consentStatus(user, id, signal), access);
   assert.equal(calls.length, 1);
-  assert.equal(Object.keys(await api.counterpart(user, id, signal)).length, 3);
+  assert.match(calls[0].url, /disclosure\/status$/);
+  assert.deepEqual(await api.counterpart(user, id, signal), {
+    rows: { 학원명: "학원", "학원 연락처": "1234", "면접 장소": "별관" },
+    disclosureVersion: "v2",
+    venueRevision: "room2",
+  });
   assert.match(calls[1].url, /disclosure\/counterpart$/);
+});
+test("원장에게는 장소 버전이 필요 없고 강사의 성명·전화번호만 표시한다", async (t) => {
+  const owner = { id, role: "OWNER" };
+  const allowed = { ...access, viewableUntil: null, venueRevision: null };
+  requests(t, Response.json(allowed),
+    Response.json({ ...own, disclosureVersion: "v1", venue: "잘못 포함된 장소" }));
+  assert.deepEqual(await api.consentStatus(owner, id, signal), allowed);
+  assert.deepEqual(await api.counterpart(owner, id, signal), {
+    rows: { 성명: own.name, 전화번호: own.phone },
+    disclosureVersion: "v1",
+    venueRevision: null,
+  });
+});
+test("동의가 유지돼도 열람 불가라면 버전과 기한을 보관하지 않는다", async (t) => {
+  requests(t, Response.json({ ...access, canViewCounterpart: false }));
+  assert.deepEqual(await api.consentStatus(user, id, signal), {
+    ...status,
+    canViewCounterpart: false,
+  });
+});
+test("열람 권한이나 기한·버전을 검증하지 못하면 열람에 사용하지 않는다", async (t) => {
+  const malformed = [
+    status,
+    { ...access, bothConsented: false },
+    { ...access, viewableUntil: "invalid" },
+    { ...access, viewableUntil: undefined },
+    { ...access, disclosureVersion: " " },
+    { ...access, venueRevision: null },
+  ];
+  requests(t, ...malformed.map((data) => Response.json(data)),
+    Response.json({ ...access, venueRevision: undefined }),
+    Response.json({ ...access, disclosureVersion: undefined }));
+  for (let i = 0; i < malformed.length; i++) {
+    await assert.rejects(api.consentStatus(user, id, signal));
+  }
+  await assert.rejects(api.counterpart(user, id, signal));
+  await assert.rejects(api.counterpart({ id, role: "OWNER" }, id, signal));
 });
 test("변경 후 내 공개 정보 재확인은 새 버전만 읽고 동의나 상대 열람을 실행하지 않는다", async (t) => {
   const next = { ...preview, revision: 2, accountInfoVersion: 3 };
