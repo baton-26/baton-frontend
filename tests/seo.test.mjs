@@ -557,9 +557,12 @@ test("구글·네이버 로그인과 가입은 각 서버 설정을 따르며 �
 test("회원·운영자의 하위 경로도 운영 빌드에서 시연용 기록과 개인정보가 내려가지 않는다", async () => {
   const Cookie = "baton-board-preview=" + "a".repeat(64);
   const restricted =
-    /QA-근거|강사 확인 대기|양측 열람 종료|010-0000-1042|연락처 복사|운영자 전용 이력|history@baton\.example|신고 사유를 적어 주세요/;
+    /QA-근거|강사 확인 대기|양측 열람 종료|010-0000-1042|연락처 복사|운영자 전용 이력|history@baton\.example|신고 사유를 적어 주세요|동의한 v0\.1|가입할 때 동의한 항목|동의 이력이 없어요/;
   for (const path of [
     "/account?state=safety",
+    "/account?state=consents",
+    "/account?state=consents-changed",
+    "/account?state=consents-error",
     "/account?state=alerts",
     "/notifications?tab=interview",
     "/admin/matches/482131/result?state=operator-past",
@@ -583,5 +586,13 @@ test("회원·운영자의 하위 경로도 운영 빌드에서 시연용 기록
       visible.push(notice);
     }
     assert.equal(new Set(visible).size, 1, suffix);
+  }
+});
+
+test("운영에서는 검토용 약관을 요청해도 현행 가입 설정만 표시한다",async () => {
+  for (const state of ["consents", "consents-changed"]) {
+    const { body } = await request("/auth?mode=signup&state=" + state);
+    assert.ok(!body.includes("실제 가입이나 정보 저장은"));
+    assert.ok(!body.includes("만 19세 이상입니다."));
   }
 });

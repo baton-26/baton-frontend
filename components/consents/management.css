@@ -1,0 +1,60 @@
+.consent-management {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+.consent-management > .svc-panel,
+.consent-management .consent-record {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 10px;
+}
+.consent-management .consent-record {
+  width: 100%;
+  border-top: 1px solid var(--baton-border);
+  padding-top: 18px;
+  margin-top: 8px;
+}
+.consent-management h3 {
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.consent-management p {
+  color: var(--baton-muted);
+  line-height: 1.65;
+}
+.consent-management .consent-example {
+  background: var(--baton-background);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+}
+.consent-management .consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.consent-management .consent-actions .svc-btn {
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.consent-management label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.consent-management input[type="checkbox"] {
+  flex: 0 0 18px;
+  height: 18px;
+  accent-color: var(--baton-link);
+}
+.consent-management [role="alert"] {
+  color: var(--baton-danger);
+}

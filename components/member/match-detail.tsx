@@ -9,14 +9,15 @@ import {
 } from "./recommendation-list";
 import { ChangePanel } from "./condition-change";
 import { MatchResponse } from "./match-response";
-import { anonymousTitle, type RecommendationDetail } from "./recommendations";
+import { anonymousTitle, isPast, type RecommendationDetail } from "./recommendations";
 
 /** 권한이 확인된 당사자에게만 익명 조건·차이와 자신의 응답 동작을 보여 준다. */
 export function MatchDetail({ item }: { item: RecommendationDetail }) {
   const owner = item.role === "owner";
-  const back = owner
+  const list = owner
     ? "/owner/jobs/" + item.ownerJobId + "/candidates"
-    : "/proposals?role=instructor";
+    : "/proposals";
+  const back = isPast(item) ? list + "?tab=past" : list;
   return (
     <div className="rec-page">
       <Link href={back} className="svc-back">
