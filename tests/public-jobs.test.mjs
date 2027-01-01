@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { id, memberModule, requests, signal } from "./member-api.mjs";
 
-const { boardSearch, listPublicJobs, getPublicJob } =
+const { boardSearch, listHomeJobs, listPublicJobs, getPublicJob } =
   await memberModule("public-jobs");
 const instructor = { id, role: "INSTRUCTOR" };
 const filters = {
@@ -38,6 +38,28 @@ const teaching = {
   startOn: null,
   startNegotiable: true,
 };
+
+test("강사 홈은 공고 세 건의 공개 요약만 읽고 급여를 반올림하지 않는다", async (t) => {
+  const items = [
+    { ...summary, teaching },
+    {
+      ...summary,
+      publicNo: 6,
+      payUnit: "PER_LESSON",
+      payMin: 80000,
+      payMax: 80000,
+    },
+    { ...summary, publicNo: 5, payMin: 22550 },
+  ];
+  const calls = requests(t, Response.json({ items, nextCursor: "5" }));
+  const cards = await listHomeJobs(instructor, signal);
+  assert.equal(calls[0].url, "/api/v1/public-jobs?size=3");
+  assert.equal("teaching" in cards[0], false);
+  assert.deepEqual(
+    cards.map((job) => job.pay),
+    ["시급 2.2–3만 원", "회당 8만 원", "시급 22,550원–30,000원"],
+  );
+});
 
 test("비회원·원장·운영자는 강사용 필터와 추가 응답 필드를 사용하지 않는다", async (t) => {
   const raw = {

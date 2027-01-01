@@ -1,127 +1,165 @@
-import Link from "next/link";
-import { ArrowRight, Check, FileText, ShieldCheck } from "lucide-react";
+"use client";
 
-/** 공개 홈에서 미리 보는 회원 역할. */
+import { useMemo } from "react";
+import { useBoardRead } from "@/app/jobs/_lib/board-read";
+import { listHomeJobs } from "@/app/_lib/api/public-jobs";
+import { recommendations, matchNumber } from "@/app/_lib/api/recommendations";
+import { interviews } from "@/app/_lib/api/interviews";
+import { listJobs } from "@/app/_lib/api/jobs";
+import {
+  pendingRecommendations,
+  upcoming,
+  type HomeLink,
+} from "@/app/_lib/api/home";
+import type { WebMember } from "@/app/_lib/api/session";
+import { useSessionError, useWebMember } from "./web-session";
+import { AccountHero, RoleHome } from "./home-hero";
+import { HomeJobs } from "./home-jobs";
+
+/** 공개 안내와 회원 홈에서 사용하는 두 업무 역할이다. */
 export type MemberRole = "owner" | "instructor";
-/** Define role-specific destinations once so the header and landing actions stay aligned. */
-export function memberLinks(role: MemberRole, name?: string) {
-  const owner = role === "owner";
-  return {
-    owner,
-    name: name ?? (owner ? "원장" : "강사"),
-    greeting: (name ? name + " " : "") + (owner ? "원장님" : "강사님"),
-    roleName: owner ? "원장 계정" : "강사 계정",
-    home: owner ? "/owner" : "/instructor",
-    primary: owner ? "/owner/jobs/new" : "/proposals?role=instructor",
-    primaryLabel: owner ? "새 구인 등록하기" : "추천 공고 확인하기",
-    profile: owner ? "/owner/academy" : "/instructor/profile",
-    profileLabel: owner ? "학원 정보" : "내 프로필",
-  };
-}
 
-/** 메인에서 바로 열 수 있는 서버 집계와 익명 다음 행동이다. */
-export type HomeActivity = {
-  badge: string;
-  metrics: { label: string; count: number; href: string }[];
-  next?: { title: string; label: string; detail: string; href: string };
-};
-/** 로그인한 회원에게 공개 가능한 진행 현황만 요약한다. */
-export function MemberOverview({
-  role,
-  name,
-  activity,
+/** 공개된 공고만 서버 순서대로 읽고 강사 전용 상세 조건은 홈의 상태에 보관하지 않는다. */
+export function LiveHomeJobs({
+  user = null,
+  handleError,
 }: {
-  role: MemberRole;
-  name?: string;
-  activity?: HomeActivity;
+  user?: WebMember | null;
+  handleError?: (error: unknown) => boolean;
 }) {
-  const member = memberLinks(role, name);
+  const read = useMemo(
+    () => (signal: AbortSignal) => listHomeJobs(user, signal),
+    [user],
+  );
+  const board = useBoardRead(read, user ? "session" : "visible", handleError);
   return (
-    <section className="member-overview" aria-label="로그인 후 내 활동 요약">
-      <div className="member-overview-top">
-        <span>MY BATON</span>
-        <span className="member-status">
-          <Check size={12} />
-          {activity?.badge ?? "역할 미리보기"}
-        </span>
-      </div>
-      <div className="member-welcome">
-        <h2>
-          {member.greeting},<br />
-          다시 만나 반가워요.
-        </h2>
-        <p>진행 중인 연결을 이어가 볼까요?</p>
-      </div>
-      {activity && (
-        <div className="member-metrics">
-          {activity.metrics.map((metric) => (
-            <Link href={metric.href} key={metric.label}>
-              <span>{metric.label}</span>
-              <b>
-                {metric.count}
-                <small>건</small>
-              </b>
-              <ArrowRight size={15} />
-            </Link>
-          ))}
-        </div>
-      )}
-      <div className="member-next-heading">
-        <span>지금 확인할 일</span>
-        <Link href={"/proposals?role=" + role}>
-          모두 보기 <ArrowRight size={13} />
-        </Link>
-      </div>
-      <Link
-        className="member-next-card"
-        href={activity?.next?.href ?? "/proposals?role=" + role}
-        prefetch={false}
-      >
-        <span className="member-next-icon">
-          <FileText size={20} />
-        </span>
-        <span>
-          <small>{activity?.next?.label ?? "내 추천"}</small>
-          <b>
-            {activity?.next?.title ??
-              (member.owner ? "추천된 익명 강사 보기" : "추천 공고함 열기")}
-          </b>
-          <span>
-            {activity?.next?.detail ??
-              (activity
-                ? "지금 응답할 추천이 없어요."
-                : "익명 조건과 응답 기한을 확인해 주세요.")}
-          </span>
-        </span>
-        <ArrowRight size={17} />
-      </Link>
-      <Link className="member-dashboard-link" href={member.home}>
-        {member.owner ? "내 구인과 진행 현황 보기" : "내 추천과 희망 조건 보기"}
-        <ArrowRight size={16} />
-      </Link>
-      <p className="member-overview-privacy">
-        <ShieldCheck size={14} /> 상대의 이름·연락처는 양측 공개 동의 전 비공개
-      </p>
-    </section>
+    <HomeJobs jobs={board.data} retry={board.error ? board.retry : undefined} />
   );
 }
 
-/** Make the hero actions useful for the signed-in role instead of repeating signup choices. */
-export function MemberHeroActions({ role }: { role: MemberRole }) {
-  const member = memberLinks(role);
+/** 실제로 조율할 수 있는 면접과 확정된 다음 면접을 구분한다. */
+async function interviewLink(
+  user: WebMember,
+  signal: AbortSignal,
+): Promise<HomeLink | undefined> {
+  const { items } = await interviews(user, signal);
+  const row =
+    items.find(
+      (item) => item.state === "SCHEDULING" && !item.academyUnderReview,
+    ) ?? upcoming(items, Date.now())[0];
+  if (!row) return;
+  const selectable =
+    row.state === "SCHEDULING" &&
+    user.role === "INSTRUCTOR" &&
+    !row.needsProposal &&
+    !row.waiting &&
+    row.slots.some((slot) => slot.available);
+  return {
+    href: "/interviews?match=" + row.id,
+    title:
+      row.state === "CONFIRMED"
+        ? "면접 일정 확인"
+        : selectable
+          ? "면접 일정 선택"
+          : "면접 일정 조율",
+    detail: selectable
+      ? "면접 가능한 시간 고르기"
+      : matchNumber(user, row.matchNo),
+  };
+}
+
+/** 구인 제목은 본인 공고 관리에서만 표시하고 공개 미리보기와 분리한다. */
+async function ownerLink(
+  user: WebMember,
+  signal: AbortSignal,
+): Promise<HomeLink | undefined> {
+  const page = await listJobs(user, signal, "OPEN");
+  const job = page.items[0];
+  if (!job) return;
+  return {
+    title: "내 구인 관리",
+    detail: job.title || "BT-" + job.publicNo,
+    href: "/owner",
+  };
+}
+
+/** 추천과 면접, 내 구인을 독립적으로 읽어 한 조회의 실패가 다른 영역을 막지 않게 한다. */
+function PersonalHome({ user }: { user: WebMember }) {
+  const handleError = useSessionError();
+  const owner = user.role === "OWNER";
+  const reads = useMemo(
+    () => ({
+      pending: async (signal: AbortSignal) =>
+        pendingRecommendations(await recommendations(user, signal)),
+      interview: (signal: AbortSignal) => interviewLink(user, signal),
+      job: owner ? (signal: AbortSignal) => ownerLink(user, signal) : null,
+    }),
+    [user, owner],
+  );
+  const pending = useBoardRead(reads.pending, "session", handleError);
+  const meeting = useBoardRead(reads.interview, "manual", handleError);
+  const job = useBoardRead(reads.job, "manual", handleError);
+  const first = pending.data?.first;
+  const highlight =
+    !owner && first
+      ? {
+          title: [first.grades, first.subjects].filter(Boolean).join(" "),
+          detail: matchNumber(user, first.matchNo),
+          href: "/matches/" + first.id,
+        }
+      : job.data;
+
   return (
-    <div className="hero-ctas member-hero-ctas">
-      <Link className="button button-primary" href={member.primary}>
-        {member.primaryLabel}
-        <ArrowRight size={17} />
-      </Link>
-      <Link
-        className="button button-secondary"
-        href={member.owner ? "/owner" : "/instructor/profile"}
-      >
-        {member.owner ? "내 구인 관리" : "희망 조건 수정"}
-        <ArrowRight size={17} />
-      </Link>
-    </div>
+    <>
+      {pending.data ? (
+        <RoleHome
+          role={owner ? "owner" : "instructor"}
+          activity={{
+            count: pending.data.count,
+            more: pending.data.more,
+            interview: meeting.data,
+            highlight,
+          }}
+        />
+      ) : pending.error ? (
+        <AccountHero />
+      ) : (
+        <div className="bh-wrap bh-wait" role="status">
+          추천 현황을 확인하고 있어요.
+        </div>
+      )}
+      {[
+        { name: "추천", result: pending },
+        { name: "면접", result: meeting },
+        { name: "구인", result: job },
+      ].map(
+        ({ name, result }) =>
+          result.error && (
+            <div className="bh-wrap bh-error" key={name} role="alert">
+              {name} 현황을 불러오지 못했어요.
+              <button className="svc-btn outline" onClick={result.retry}>
+                {name} 다시 시도
+              </button>
+            </div>
+          ),
+      )}
+    </>
+  );
+}
+
+/** 실제 세션을 사용하는 홈은 운영자에게 회원 전용 조회를 보내지 않는다. */
+export function LiveMemberHome() {
+  const user = useWebMember();
+  const handleError = useSessionError();
+  if (!user) return null;
+  return (
+    <>
+      {user.role === "OPERATOR" ? (
+        <AccountHero />
+      ) : (
+        <PersonalHome user={user} />
+      )}
+      <LiveHomeJobs user={user} handleError={handleError} />
+    </>
   );
 }
