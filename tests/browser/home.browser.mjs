@@ -57,6 +57,21 @@ async function publicJobs(page) {
   );
 }
 
+/** 상단 바로가기는 사라져도 하단의 이용 안내와 기존 앵커는 유지한다. */
+async function checkHomeNavigation(page) {
+  const menu = page.getByRole("navigation", { name: "주요 메뉴" });
+  await menu.getByRole("link", { name: /공고 (둘러)?보기/ }).waitFor();
+  assert.equal(await menu.getByText("이용 방법", { exact: true }).count(), 0);
+  assert.equal(await menu.locator('a[href="#how"]').count(), 0);
+
+  const guide = page.locator("#how");
+  await guide.getByText("바톤 이용 방법", { exact: true }).waitFor();
+  await guide.getByRole("table", { name: "조건 비교 예시" }).waitFor();
+  await guide
+    .getByRole("heading", { name: "내 정보는 언제 공개되나요?" })
+    .waitFor();
+}
+
 /** 회원이 상세를 열기 전까지 닫혀 있어야 하는 조건을 검사한다. */
 async function checkCards(page) {
   const cards = page.locator(".bh-card");
@@ -101,6 +116,27 @@ screenTest(
   },
 );
 
+screenTest(
+  "공고 전체 보기와 역할별 로그인에서 뒤로 가면 메인 주소와 본문이 함께 복원된다",
+  async ({ page, open }) => {
+    await list(page, homePath, []);
+    await list(page, "public-jobs", []);
+    await open("/");
+    const homeUrl = page.url();
+    for (const [link, heading] of [
+      [/전체 보기$/, "아직 등록된 공고가 없어요"],
+      ["학원으로 시작하기", "바톤에 로그인"],
+      ["강사로 시작하기", "바톤에 로그인"],
+    ]) {
+      await page.getByRole("link", { name: link }).click();
+      await page.getByRole("heading", { name: heading }).waitFor();
+      await page.goBack();
+      await page.getByRole("heading", { name: /좋은 만남은/ }).waitFor();
+      assert.equal(page.url(), homeUrl);
+    }
+  },
+);
+
 for (const [role, label, selected] of [
   ["owner", "학원으로 시작하기", "학원 원장님"],
   ["instructor", "강사로 시작하기", "강사님"],
@@ -111,8 +147,7 @@ for (const [role, label, selected] of [
       await publicJobs(page);
       await open("/");
       await checkCards(page);
-      await page.getByRole("link", { name: "이용 방법", exact: true }).click();
-      await page.waitForURL("**/#how");
+      await checkHomeNavigation(page);
       await fits();
       const link = page.getByRole("link", { name: label });
       await link.focus();
@@ -174,6 +209,7 @@ for (const role of ["OWNER", "INSTRUCTOR"]) {
         ]);
       await open("/");
       await checkCards(page);
+      await checkHomeNavigation(page);
       await page.getByText(owner ? "1명" : "1건", { exact: true }).waitFor();
       const activity = page.locator(".bh-tasks");
       await activity
