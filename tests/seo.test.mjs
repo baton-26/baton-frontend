@@ -509,8 +509,10 @@ test("회원용 응답은 검색에서 제외하고 비회원의 매칭 조회�
 
 test("운영 소개에는 조건 예시만 표시하고 양측 동의와 원장 일정 확정을 구분한다", async () => {
   const { body } = await request("/");
-  assert.match(body, /조건 매칭 예시/);
-  assert.doesNotMatch(body, /(?:TC|AC)-\d{6}|양측 확정/);
+  assert.match(body, /조건 비교 예시/);
+  assert.match(body, /원장님이 면접 일시와 장소를 확정해요/);
+  assert.match(body, /면접 일정을 확정한 뒤 양쪽 모두 동의할 때만 공개돼요/);
+  assert.doesNotMatch(body, /(?:TC|AC)-\d{6}|BT-\d+|양측 확정/);
   for (const path of ["/guide?role=owner", "/guide?role=instructor"]) {
     const guide = await request(path);
     assert.match(guide.body, /원장 일정 확정 → 양측 정보 공개 동의/);
