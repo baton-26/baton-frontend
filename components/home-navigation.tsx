@@ -58,9 +58,6 @@ export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
           <span className="bh-wide">공고 둘러보기</span>
           <span className="bh-small">공고 보기</span>
         </Link>
-        <a className={member ? "bh-wide" : undefined} href="#how">
-          이용 방법
-        </a>
         <Link className="bh-wide" href="/guide?role=owner">
           원장님 안내
         </Link>
