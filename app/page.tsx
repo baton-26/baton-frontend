@@ -13,6 +13,8 @@ import {
   publicPages,
 } from "@/app/_lib/seo";
 import { homeActivity } from "@/app/_lib/home-activity";
+import { homeJobs } from "@/app/_lib/api/home";
+import { visibleJobs } from "@/app/jobs/_lib/board-server";
 import { BoardSessionRefresh } from "@/app/jobs/_lib/session-refresh";
 
 /** 비회원 홈에서만 사이트 소유 확인값과 검색 정보를 제공한다. */
@@ -72,12 +74,16 @@ async function Screen() {
     );
   }
   const member = await currentMember();
+  // 시연 계정에서만 게시판과 같은 개발용 공고를 가져온다.
+  const preview = member && (await visibleJobs(member.role));
   return (
     <div className="rec-private">
       <BoardSessionRefresh area="matches" validUntil={member?.validUntil} />
       <BatonHome
         initialMemberRole={member?.role}
-        name={member?.profile.name}
+        previewJobs={
+          preview?.status === "preview" ? homeJobs(preview.jobs) : undefined
+        }
         activity={member ? await homeActivity(member) : undefined}
       />
     </div>

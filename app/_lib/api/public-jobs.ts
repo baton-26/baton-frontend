@@ -1,5 +1,10 @@
-import type { BoardJob, TeachingConditions } from "@/app/jobs/_lib/board-types";
+import type {
+  BoardJob,
+  BoardSummary,
+  TeachingConditions,
+} from "@/app/jobs/_lib/board-types";
 import { apiRequest } from "./client";
+import { homeJobLimit } from "./home";
 import { grades, subjects } from "./instructor-profile";
 import { flag, jobWork, money, payUnits, slot } from "./jobs";
 import {
@@ -104,23 +109,37 @@ function teachingConditions(value: unknown): TeachingConditions {
   };
 }
 
-/** 목록과 상세 모두 허용 목록으로 새 객체를 만든다. 관리 번호와 원본 응답은 남기지 않는다. */
-function publicJob(value: unknown, user: WebMember | null): BoardJob {
+/** 홈 카드에 정확히 표시할 수 있는 금액만 만 원으로 줄이고 그 외에는 원 단위를 유지한다. */
+function payRange(unit: string, min: number, max: number, compact: boolean) {
+  if (compact && min >= 10000 && min % 1000 === 0 && max % 1000 === 0) {
+    const amount = min === max ? min / 10000 : min / 10000 + "–" + max / 10000;
+    return (unit === "월급" ? "월" : unit) + " " + amount + "만 원";
+  }
+  return unit + " " + money(min) + (max > min ? "–" + money(max) : "");
+}
+
+/** 공개 필드만 꺼내서 관리 번호나 작성자가 직접 쓴 제목을 제외한다. */
+function publicSummary(value: unknown, compact: boolean): BoardSummary {
   const data = record(value);
   const publicNo = integer(data.publicNo, 1, 2147483647);
   const min = integer(data.payMin, 1);
   const max = integer(data.payMax, min);
   const unit = publicLabel(data.payUnit, payUnits);
-  const job: BoardJob = {
+  return {
     id: "BT-" + publicNo,
     daysLeft: integer(data.daysLeft),
     city: region(data.districtId, data.districtName),
     subjects: labels(data.subjects, subjects),
     lesson: publicLabel(data.workType, jobWork),
-    pay: unit + " " + money(min) + (max > min ? "–" + money(max) : ""),
+    pay: payRange(unit, min, max, compact),
   };
+}
+
+/** 강사에게 허용된 추가 조건은 게시판 목록과 상세에서만 사용한다. */
+function publicJob(value: unknown, user: WebMember | null): BoardJob {
+  const job: BoardJob = publicSummary(value, false);
   if (user?.role === "INSTRUCTOR")
-    job.teaching = teachingConditions(data.teaching);
+    job.teaching = teachingConditions(record(value).teaching);
   return job;
 }
 
@@ -128,6 +147,20 @@ function publicJob(value: unknown, user: WebMember | null): BoardJob {
 function request(user: WebMember | null, path: string, signal: AbortSignal) {
   const options = { signal, expectedStatus: 200 };
   return user ? memberRequest(user, path, options) : apiRequest(path, options);
+}
+
+/** 홈에는 첫 화면에 필요한 공개 공고만 요청하고 응답 순서를 그대로 유지한다. */
+export async function listHomeJobs(
+  user: WebMember | null,
+  signal: AbortSignal,
+) {
+  const data = record(
+    await request(user, "/public-jobs?size=" + homeJobLimit, signal),
+  );
+  return array(data.items, (item) => publicSummary(item, true)).slice(
+    0,
+    homeJobLimit,
+  );
 }
 
 /** 서버가 정한 순서와 다음 커서를 보존하며 같은 페이지를 반복하는 응답은 거부한다. */
