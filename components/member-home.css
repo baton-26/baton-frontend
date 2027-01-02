@@ -112,7 +112,17 @@
 }
 .bh-actions .button-primary { box-shadow: 0 5px 14px #0f24591a; }
 .bh-actions .button-secondary { color: var(--baton-link); border-color: #bfcffb; }
-.bh-wait { min-height: 390px; display: grid; place-items: center; color: var(--body); }
+/* 응답 순서에 따라 아래 공고를 밀지 않도록 실제 소개와 활동 카드의 배치를 공유한다. */
+.bh-wait { min-height: 284px; display: grid; align-content: center; gap: 20px; color: var(--body); }
+.bh-wait::before, .bh-wait::after, .bh-pending > div::after {
+  content: "";
+  display: block;
+  width: 60%;
+  height: 14px;
+  border-radius: 8px;
+  background: var(--baton-border);
+}
+.bh-wait::before { width: 75%; height: 36px; background: var(--baton-tint); }
 .bh-error { gap: 12px; flex-wrap: wrap; padding-block: 12px; }
 
 /* 로그인한 회원의 다음 행동 */
@@ -330,7 +340,7 @@
   .bh-hero .bh-actions .button { font-size: 14px; min-height: 50px; gap: 6px; }
   .bh-art { max-width: 300px; }
   .bh-member .bh-art { max-width: 230px; }
-  .bh-wait { min-height: 360px; }
+  .bh-wait { min-height: 260px; justify-items: center; width: 100%; }
   .bh-activity { padding-bottom: 32px; }
   .bh-tasks { display: block; padding: 6px 16px; border-radius: 18px; }
   .bh-tasks-heading { padding: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; }
@@ -402,6 +412,7 @@
   .bh-nav .brand-mark { width: 25px; height: 25px; }
   .bh-nav .bh-login.svc-btn, .bh-nav .svc-btn.primary { min-width: 60px; }
   .bh-hero h1 { font-size: 33px; }
+  .bh-wait { min-height: 250px; }
   .bh-hero .bh-actions .button { gap: 3px; font-size: 13px; padding-inline: 3px; }
   .bh-example { padding-inline: 8px; }
   .bh-example > div { padding-inline: 10px; }

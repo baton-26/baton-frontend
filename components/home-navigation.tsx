@@ -16,7 +16,7 @@ import { NotificationBell } from "./member/notification-bell";
 import { NotificationLink } from "./member/notification-link";
 import { MobileMenuDrawer } from "./mobile-menu-drawer";
 import { BatonBrand } from "./site-footer";
-import { useWebMember } from "./web-session";
+import { SessionView, useWebMember } from "./web-session";
 
 /** 강사의 모바일 전체 메뉴는 기존 회원 화면과 같은 접근 가능한 대화상자를 사용한다. */
 function InstructorMenu({ preview }: { preview: boolean }) {
@@ -87,14 +87,18 @@ export function HomeNavigation({ memberRole }: { memberRole?: MemberRole }) {
             {instructor && <InstructorMenu preview={!!memberRole} />}
           </div>
         ) : (
-          <Link
-            className="svc-btn primary bh-login"
-            href="/auth"
-            prefetch={false}
-          >
-            로그인
-            <ArrowRight size={17} className="bh-wide" aria-hidden />
-          </Link>
+          <SessionView
+            guest={
+              <Link
+                className="svc-btn primary bh-login"
+                href="/auth"
+                prefetch={false}
+              >
+                로그인
+                <ArrowRight size={17} className="bh-wide" aria-hidden />
+              </Link>
+            }
+          />
         )}
       </nav>
     </header>

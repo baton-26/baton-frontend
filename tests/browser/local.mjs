@@ -37,13 +37,14 @@ before(start, { timeout: 30000 });
 after(stop);
 
 /** 화면별로 새 브라우저 세션을 만들고 허용한 모의 API만 사용한다. */
-export function screenTest(title, scenario) {
+export function screenTest(title, scenario, { javaScriptEnabled = true } = {}) {
   for (const width of [320, 390, 1440]) {
     test(width + "px · " + title, { timeout: 45000 }, async (t) => {
       const context = await browser.newContext({
         viewport: { width, height: width < 768 ? 844 : 960 },
         hasTouch: width < 768,
         isMobile: width < 768,
+        javaScriptEnabled,
         serviceWorkers: "block",
       });
       t.after(() => context.close());
@@ -102,8 +103,8 @@ export function screenTest(title, scenario) {
           "화면 너비 초과",
         );
       }
-      /** 존재 여부만 확인하는 로컬 쿠키와 서버의 현재 회원 응답을 별도로 준비한다. */
-      async function member(role) {
+      /** 실제 계정이나 토큰 없이 세션 확인이 필요한 요청만 재현한다. */
+      async function sessionCookie() {
         await context.addCookies([
           {
             name: "__Host-baton-access",
@@ -114,6 +115,10 @@ export function screenTest(title, scenario) {
             sameSite: "Lax",
           },
         ]);
+      }
+      /** 존재 여부만 확인하는 로컬 쿠키와 서버의 현재 회원 응답을 별도로 준비한다. */
+      async function member(role) {
+        await sessionCookie();
         // 헤더의 알림 수는 본문과 병렬로 조회되며 본문 요청의 순서와 무관하다.
         await page.route(
           origin + "/api/v1/notifications/unread-count",
@@ -124,7 +129,7 @@ export function screenTest(title, scenario) {
         );
         reply("GET /auth/me", 200, { id, role });
       }
-      await scenario({ page, open, reply, calls, fits, member });
+      await scenario({ page, open, reply, calls, fits, member, sessionCookie });
       assert.deepEqual(unexpected, []);
       assert.deepEqual(
         responses.map((r) => r.path),
