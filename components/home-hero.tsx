@@ -19,6 +19,48 @@ import type { MemberRole } from "./member-home";
 /** 첫 화면의 역할 선택과 회원 업무를 같은 규격으로 제공한다. */
 type Action = [label: string, href: string];
 
+/** 세션 확인 전후에 같은 그림과 크기를 사용해 첫 화면의 자리를 유지한다. */
+function HomeArtwork({ member }: { member: boolean }) {
+  return (
+    <Image
+      className="bh-art"
+      src="/brand/home-matching.png"
+      alt=""
+      width={1280}
+      height={1024}
+      sizes={
+        member
+          ? "(max-width: 720px) 230px, (max-width: 1120px) 45vw, 520px"
+          : "(max-width: 720px) 300px, (max-width: 1200px) 47vw, 560px"
+      }
+      loading="eager"
+      fetchPriority="high"
+    />
+  );
+}
+
+/** 계정 상태나 건수를 추측하지 않고 추천과 활동이 들어갈 공간만 확보한다. */
+export function PendingHome({ message }: { message: string }) {
+  return (
+    <>
+      <div className="bh-wrap bh-hero bh-member">
+        <div className="bh-wait" role="status">
+          {message}
+        </div>
+        <HomeArtwork member />
+      </div>
+      <div className="bh-wrap bh-activity" aria-hidden="true">
+        <div className="bh-tasks bh-pending">
+          <div className="bh-tasks-heading" />
+          <div className="bh-task" />
+          <div className="bh-task" />
+          <div className="bh-task" />
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** 역할과 조회 상태가 달라도 같은 비율의 원본 그림과 두 가지 행동을 유지한다. */
 export function HomeHero({
   icon: Icon,
@@ -63,20 +105,7 @@ export function HomeHero({
           ))}
         </div>
       </div>
-      <Image
-        className="bh-art"
-        src="/brand/home-matching.png"
-        alt=""
-        width={1280}
-        height={1024}
-        sizes={
-          member
-            ? "(max-width: 720px) 230px, (max-width: 1120px) 45vw, 520px"
-            : "(max-width: 720px) 300px, (max-width: 1200px) 47vw, 560px"
-        }
-        loading="eager"
-        fetchPriority="high"
-      />
+      <HomeArtwork member={member} />
     </section>
   );
 }

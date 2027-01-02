@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PublicHeader } from "./public-header";
-import { SessionView } from "./web-session";
+import { PublicSessionNotice, SessionView } from "./web-session";
 import type { MemberRole } from "./member-home";
 import {
   ArrowRight,
@@ -101,6 +101,7 @@ export function GuidePrototype({
     <div className="guide-prototype">
       <PublicHeader role={role} memberRole={memberRole} />
       <main className="svc-public-page guide-page">
+        <PublicSessionNotice />
         <div className="guide-intro">
           <div>
             <span className="svc-label">바톤 이용 안내</span>

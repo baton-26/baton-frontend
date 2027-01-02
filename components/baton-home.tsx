@@ -7,7 +7,8 @@ import {
 import type { BoardSummary } from "@/app/jobs/_lib/board-types";
 import type { HomeActivity } from "@/app/_lib/api/home";
 import { HomeNavigation } from "./home-navigation";
-import { GuestHero, RoleHome } from "./home-hero";
+import { PublicSessionNotice, SessionView } from "./web-session";
+import { GuestHero, PendingHome, RoleHome } from "./home-hero";
 import { HomeJobs } from "./home-jobs";
 import { LiveHomeJobs, LiveMemberHome, type MemberRole } from "./member-home";
 
@@ -158,29 +159,37 @@ export function BatonHome({
   initialMemberRole,
   activity,
   previewJobs,
-  webMember = false,
 }: {
   initialMemberRole?: MemberRole;
   activity?: HomeActivity;
   previewJobs?: BoardSummary[];
-  webMember?: boolean;
 }) {
   return (
     <div className="baton-home" id="top">
       <HomeNavigation memberRole={initialMemberRole} />
       <main>
-        {webMember ? (
-          <LiveMemberHome />
-        ) : initialMemberRole && activity ? (
+        {initialMemberRole && activity ? (
           <>
             <RoleHome role={initialMemberRole} activity={activity} preview />
             <HomeJobs jobs={previewJobs ?? []} />
           </>
         ) : (
-          <>
-            <GuestHero />
-            <LiveHomeJobs />
-          </>
+          <SessionView
+            checking={
+              <PublicSessionNotice>
+                <PendingHome message="로그인 상태를 확인하고 있어요." />
+                <HomeJobs />
+              </PublicSessionNotice>
+            }
+            guest={
+              <>
+                <GuestHero />
+                <LiveHomeJobs />
+              </>
+            }
+          >
+            <LiveMemberHome />
+          </SessionView>
         )}
         <HowItWorks />
       </main>

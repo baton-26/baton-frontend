@@ -127,6 +127,71 @@ for (const agent of ["Yeti/1.1", "Googlebot/2.1", "facebookexternalhit/1.1"]) {
   });
 }
 
+/** 초기 표시와 무관한 스크립트·데이터는 빼고 브라우저가 바로 읽는 본문을 검사한다. */
+function initialContent(body, path) {
+  const html = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const route = html.split('class="baton-route-content">')[1]?.split("<footer")[0];
+  assert.ok(route, path);
+  assert.doesNotMatch(route, /화면을 불러오는 중입니다\.|<[^>]+\shidden(?:[=>\s])/i, path);
+  assert.equal(route.match(/<main\b/g)?.length, 1, path);
+  assert.equal(route.match(/<h1\b/g)?.length, 1, path);
+  return route;
+}
+
+test("일반 브라우저·Yeti·Googlebot 모두 스크립트 없이 공개 본문과 주요 링크를 받는다", async () => {
+  for (const agent of ["Mozilla/5.0 Chrome/131.0", "Yeti/1.1", "Googlebot/2.1"]) {
+    for (const { path } of pages) {
+      const { body, headers } = await request(path, { "User-Agent": agent });
+      assert.match(headers.get("cache-control"), /private.*no-store/, path);
+      const content = initialContent(body, path);
+      assert.ok(content.includes('href="/jobs"'), path);
+      if (path === "/") {
+        assert.match(content, /학원과 강사를 위한 비공개 매칭/);
+        assert.match(content, /좋은 만남은/);
+        assert.match(content, /바톤 이용 방법/);
+        assert.match(content, /조건 비교 예시/);
+        for (const role of ["owner", "instructor"])
+          assert.ok(content.includes('href="/auth?mode=login&amp;role=' + role + '"'));
+      } else {
+        assert.equal(content.match(/<article\b/g)?.length, 6, path);
+        assert.equal(content.match(/<details\b/g)?.length, 3, path);
+        assert.equal(content.includes("<h3>학원 확인</h3>"), path.endsWith("=owner"));
+        assert.equal(content.includes("<h3>희망 조건 등록</h3>"), path.endsWith("=instructor"));
+        assert.match(content, /가입하고 시작하기/);
+      }
+    }
+  }
+});
+
+test("로그인 확인 전에는 공통 설명만 보이고 쿠키·계정 메뉴·가입 권유는 노출하지 않는다", async () => {
+  for (const { path } of pages) {
+    for (const key of ["__Host-baton-access", "__Host-baton-refresh"]) {
+      const { body, headers } = await request(path, { Cookie: key + "=private-local-marker" });
+      const html = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+      assert.match(headers.get("cache-control"), /private.*no-store/, path);
+      assert.doesNotMatch(body, /private-local-marker/);
+      assert.doesNotMatch(html, /href="\/auth|href="\/account|가입하고 시작하기|좋은 만남은/);
+      assert.doesNotMatch(html, /<div hidden[^>]*id="S:/);
+      if (path === "/") {
+        assert.match(html, /로그인 상태를 확인하고 있어요/);
+        assert.match(html, /조건 비교 예시/);
+      } else {
+        assert.equal(initialContent(body, path).match(/<article\b/g)?.length, 6);
+      }
+    }
+  }
+});
+
+test("공개 본문을 고르는 내부 경로는 직접 요청해도 검색 주소가 되지 않는다", async () => {
+  for (const session of ["guest", "check"]) {
+    for (const view of ["home", "owner", "instructor"]) {
+      const { head } = await request("/public-view/" + session + "/" + view, {}, 404);
+      assert.match(head, /name="robots" content="noindex/);
+      assert.doesNotMatch(head, /rel="canonical"|-site-verification/);
+    }
+  }
+});
+
 /** 실제 HTML에 출력한 JSON-LD를 읽고 중복 선언을 검사한다. */
 function websiteFrom(body) {
   const scripts = [...body.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)];
