@@ -1,4 +1,4 @@
-/** 페이지 상태를 읽는 동안 보조기기에 진행 상태를 알린다. */
+/** 공개 본문을 가리지 않도록 요청별 로딩이 필요한 구간에서만 사용한다. */
 export default function Loading() {
   return (
     <p className="route-loading" role="status">

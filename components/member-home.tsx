@@ -13,7 +13,7 @@ import {
 } from "@/app/_lib/api/home";
 import type { WebMember } from "@/app/_lib/api/session";
 import { useSessionError, useWebMember } from "./web-session";
-import { AccountHero, RoleHome } from "./home-hero";
+import { AccountHero, PendingHome, RoleHome } from "./home-hero";
 import { HomeJobs } from "./home-jobs";
 
 /** 공개 안내와 회원 홈에서 사용하는 두 업무 역할이다. */
@@ -124,9 +124,7 @@ function PersonalHome({ user }: { user: WebMember }) {
       ) : pending.error ? (
         <AccountHero />
       ) : (
-        <div className="bh-wrap bh-wait" role="status">
-          추천 현황을 확인하고 있어요.
-        </div>
+        <PendingHome message="추천 현황을 확인하고 있어요." />
       )}
       {[
         { name: "추천", result: pending },

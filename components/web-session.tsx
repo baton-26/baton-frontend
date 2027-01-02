@@ -23,6 +23,11 @@ import { BatonBrand } from "./site-footer";
 
 const labels = { OWNER: "학원 원장", INSTRUCTOR: "강사", OPERATOR: "운영자" };
 const SessionContext = createContext<WebMember | null>(null);
+// 세션을 확인하는 동안 공개 본문은 유지하고 계정별 조작과 조회만 보류한다.
+const PublicCheckContext = createContext<{
+  message?: string;
+  retry: () => void;
+} | null>(null);
 const SessionErrorContext = createContext<((error: unknown) => boolean) | null>(
   null,
 );
@@ -48,11 +53,13 @@ type SessionState =
 /** 로그인과 로그아웃 탭의 변경을 반영하고, 새로고침 때만 받은 쿠키 힌트로 조회를 시작한다. */
 export function WebSession({
   restore = true,
+  publicContent,
   returnTo,
   guest,
   children,
 }: {
   restore?: boolean;
+  publicContent?: ReactNode;
   returnTo?: string;
   guest?: ReactNode;
   children?: ReactNode;
@@ -127,13 +134,33 @@ export function WebSession({
     };
   }, [attempt, restore, handleError]);
 
+  /** 인증 실패 후 사용자가 요청한 경우에만 세션을 다시 확인한다. */
+  function retry() {
+    setState({ status: "checking" });
+    setAttempt(attempt + 1);
+  }
+
+  // 세션 검증 전에는 공개 슬롯만 허용하고, 보호된 children과 정지 계정 처리는 그대로 둔다.
+  if (
+    publicContent &&
+    (state.status === "checking" ||
+      (state.status === "failed" && !state.suspended))
+  ) {
+    const message = state.status === "failed" ? state.message : undefined;
+    return (
+      <PublicCheckContext.Provider value={{ message, retry }}>
+        {publicContent}
+      </PublicCheckContext.Provider>
+    );
+  }
   if (state.status === "checking") return <Loading />;
-  if (state.status === "guest" && guest) return guest;
-  if (state.status === "signed-in" && children)
+  if (state.status === "guest" && (publicContent || guest))
+    return publicContent ?? guest;
+  if (state.status === "signed-in" && (publicContent || children))
     return (
       <SessionContext.Provider key={state.user.id} value={state.user}>
         <SessionErrorContext.Provider value={handleError}>
-          {children}
+          {publicContent ?? children}
         </SessionErrorContext.Provider>
       </SessionContext.Provider>
     );
@@ -173,14 +200,7 @@ export function WebSession({
             <>
               <h1>로그인 정보를 불러오지 못했어요</h1>
               <p role="alert">{state.message}</p>
-              <button
-                type="button"
-                className="auth-submit"
-                onClick={() => {
-                  setState({ status: "checking" });
-                  setAttempt(attempt + 1);
-                }}
-              >
+              <button type="button" className="auth-submit" onClick={retry}>
                 다시 시도
               </button>
             </>
@@ -208,15 +228,33 @@ export function WebSession({
   );
 }
 
+/** 일시적인 연결 실패를 로그인 만료와 구분하고 같은 공개 화면에서 다시 시도한다. */
+export function PublicSessionNotice({ children }: { children?: ReactNode }) {
+  const check = useContext(PublicCheckContext);
+  if (!check?.message) return children ?? null;
+  return (
+    <div className="bh-wrap bh-error" role="alert">
+      {check.message}
+      <button type="button" className="svc-btn outline" onClick={check.retry}>
+        다시 시도
+      </button>
+    </div>
+  );
+}
+
 /** 공개 페이지는 동일하게 유지하고 확인된 회원의 로그인 링크만 계정 메뉴로 바꾼다. */
 export function SessionView({
   children,
   guest,
+  checking = null,
 }: {
   children?: ReactNode;
   guest: ReactNode;
+  checking?: ReactNode;
 }) {
-  return useWebMember() ? (children ?? null) : guest;
+  const member = useWebMember();
+  if (useContext(PublicCheckContext)) return checking;
+  return member ? (children ?? null) : guest;
 }
 
 /** 서버에서 확인한 역할과 내 계정 전용 설정을 표시한다. */
